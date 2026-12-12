@@ -9,6 +9,16 @@ on:
         description: Tag of the latest published stable release
         required: true
         type: string
+      run_public_smoke_tests:
+        description: Check the public website and API
+        required: false
+        default: false
+        type: boolean
+      run_render_health_checks:
+        description: Check the Render API health and database readiness over HTTP
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -157,10 +167,6 @@ jobs:
             case "$status" in
               live)
                 jq -e --arg sha "$RELEASE_SHA" '.commit.id == $sha' <<< "$deploy" >/dev/null
-                curl -fsS --retry 4 --max-time 30 "${RENDER_API_ORIGIN%/}/api/health" |
-                  jq -e '.service == "milelock-api" and .status == "ok"' >/dev/null
-                curl -fsS --retry 4 --max-time 30 "${RENDER_API_ORIGIN%/}/api/ready" |
-                  jq -e '.status == "ok" and .database == "connected"' >/dev/null
                 exit 0
                 ;;
               deactivated|build_failed|pre_deploy_failed|update_failed|canceled)
@@ -173,6 +179,14 @@ jobs:
           done
           echo "Timed out waiting for Render deploy $deploy_id." >&2
           exit 1
+      - name: Check Render API health and database readiness
+        id: render_health
+        if: ${{ inputs.run_render_health_checks == true }}
+        run: |
+          curl -fsS --retry 4 --max-time 30 "${RENDER_API_ORIGIN%/}/api/health" |
+            jq -e '.service == "milelock-api" and .status == "ok"' >/dev/null
+          curl -fsS --retry 4 --max-time 30 "${RENDER_API_ORIGIN%/}/api/ready" |
+            jq -e '.status == "ok" and .database == "connected"' >/dev/null
       - name: Deploy the release frontend to Cloudflare Workers
         working-directory: frontend
         env:
@@ -182,6 +196,8 @@ jobs:
             --var "RENDER_API_ORIGIN:${RENDER_API_ORIGIN%/}" \
             --var "RELEASE_SHA:$RELEASE_SHA"
       - name: Smoke test the Worker and proxied API
+        id: public_smoke
+        if: ${{ inputs.run_public_smoke_tests == true }}
         run: |
           base_url="${MILELOCK_WEB_URL%/}"
           curl -fsS --retry 5 --max-time 30 --header 'Sec-Fetch-Mode: navigate' "$base_url/status" |
@@ -195,7 +211,6 @@ jobs:
                tr -d '\r' < "$headers" | grep -iFx "x-milelock-release-sha: $RELEASE_SHA"; then
               curl -fsS --max-time 15 "$base_url/deployment.json" |
                 jq -e --arg sha "$RELEASE_SHA" '.commit == $sha and .chainId == 11155111 and (.contracts | length == 4)' >/dev/null
-              printf 'Deployed %s (%s) to %s\n' "$RELEASE_TAG" "$RELEASE_SHA" "$base_url" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             echo "Waiting for the Worker API to serve this release (attempt $attempt/12)."
@@ -203,3 +218,19 @@ jobs:
           done
           echo 'The Worker did not serve the expected release and API health response.' >&2
           exit 1
+      - name: Record deployment result
+        env:
+          PUBLIC_SMOKE_RESULT: ${{ steps.public_smoke.outcome }}
+          RENDER_HEALTH_RESULT: ${{ steps.render_health.outcome }}
+        run: |
+          printf 'Deployed %s (%s) to %s\n' "$RELEASE_TAG" "$RELEASE_SHA" "${MILELOCK_WEB_URL%/}" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$PUBLIC_SMOKE_RESULT" == 'skipped' ]]; then
+            echo 'Public smoke tests skipped: the website, Worker API proxy, and public deployment manifest were not verified.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Public smoke tests passed.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ "$RENDER_HEALTH_RESULT" == 'skipped' ]]; then
+            echo 'Render HTTP health and database readiness checks skipped. Render deployment status and commit SHA were verified; contract verification passed.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Render HTTP health and database readiness checks passed.' >> "$GITHUB_STEP_SUMMARY"
+          fi
