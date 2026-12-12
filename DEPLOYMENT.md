@@ -6,18 +6,20 @@
 - **自动发布**。给本次要发版的 PR 加 `release:publish`，再合并到 `main`。CI 全绿后工作流发布 Release，并显式触发 `Deploy release`。如果更新的提交已先到达 `main`，旧 CI 结果会跳过，这时可以发布最新草稿。
 - **重新部署**。在 Actions 中重新运行失败的任务，或者在 `Deploy release` 选 `Run workflow` 并填当前最新稳定版的 tag。这会重新部署同一个 tag，不产生新 Release。
 
-部署只接受最新稳定版。它会核对 tag 对应的提交属于 `main`，并且该提交的三项 CI 均已通过。工作流先构建前端产物，再指定同一个 SHA 部署 Render。Render 报告目标提交已上线且健康检查通过后，才部署 Cloudflare Worker。最后检查 `/status` 的 SPA 回退、`/api/health` 的代理返回值和 Worker 返回的发布 SHA。
+这是课程演示环境，部署只接受最新稳定版。工作流核对 tag 对应的提交属于 `main`，并且该提交的三项 CI 均已通过。它先构建前端，再在 Ethereum Sepolia 部署并检查四个合约，之后按同一个 SHA 部署 Render 和 Cloudflare Workers。最终检查 SPA 路由、API 代理和公开的 `/deployment.json` 是否指向本次发布。
 
 ## 平台配置
 
 1. **Render**。将 GitHub 私有仓库连接到 Render，通过 [render.yaml](render.yaml) 创建 Blueprint，或用相同配置创建 Python Web Service。确认已关闭 Auto-Deploy。记下服务 ID（`srv-...`）和 HTTPS 根地址。数据库启用后，将 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD` 配置在 Render 服务中。现有健康检查只验证 API，对外发布数据库功能时也要验证 `/api/ready`。
 2. **Cloudflare**。开通账户的 `workers.dev` 子域，建立可编辑 Workers 的 API Token。Wrangler 通过 [frontend/wrangler.jsonc](frontend/wrangler.jsonc) 配置名为 `milelock` 的 Worker。默认公开 URL 为 `https://milelock.<账户子域>.workers.dev`。如果使用已绑定的自定义域，填该域名。由 GitHub Actions 部署，Cloudflare 侧无需另外开启基于 Git 的自动部署。
-3. **GitHub**。在仓库的 Settings → Secrets and variables → Actions 保存以下内容。仓库级变量和 Secrets 即可使用，也可以集中配置在 `production` environment。
+3. **GitHub**。在仓库的 Settings → Secrets and variables → Actions 保存以下内容。仓库级变量和 Secrets 即可使用，也可以集中配置在 `demo` environment。
 
 | 类型 | 名称 | 值 |
 | --- | --- | --- |
 | Secret | `CLOUDFLARE_API_TOKEN` | 可编辑目标账户 Workers 的 Cloudflare API Token |
 | Secret | `RENDER_API_KEY` | 能部署目标服务的 Render API Key |
+| Secret | `SEPOLIA_RPC_URL` | 以太坊 Sepolia 的 RPC URL，链 ID 必须为 `11155111` |
+| Secret | `SEPOLIA_DEPLOYER_PRIVATE_KEY` | 独立的测试网部署账户私钥，使用 `0x` 前缀，并给账户充值 Sepolia ETH 以支付部署 gas |
 | Variable | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID |
 | Variable | `RENDER_SERVICE_ID` | Render 的 `srv-...` 服务 ID |
 | Variable | `RENDER_API_ORIGIN` | Render 服务的 HTTPS 根地址，如 `https://milelock-api.onrender.com` |
@@ -25,10 +27,14 @@
 
 Release Drafter 使用 GitHub 自动提供的 `GITHUB_TOKEN`。无需另外设置 PAT。自动发布的 Release 会显式调用 `workflow_dispatch`，因为内置 token 发布的 Release 不会自动触发另一个 `release` 工作流。
 
-## 手动部署 Solidity 合约
+## Sepolia 合约与 MetaMask
 
-合约变更时，在发版前用 [README 的 Remix 部署流程](README.md#用-remix-部署)将四个合约部署到测试网并完成绑定。把对应源码提交、链 ID、合约地址、交易哈希和 ABI 记录在随版本提交的部署记录中。前后端改动无需重复部署合约。部署账户和签名仍在 MetaMask，GitHub Actions 不保存钱包私钥，也不发送链上交易。
+Release 会通过 Foundry 将四个合约部署到 Sepolia，并在同一笔交易里完成两项合约绑定。部署脚本随后重新读取链上代码和绑定关系。只有校验通过后才继续发布网站。相同的合约构建会得到相同的一组合约地址，重跑或只改前后端时会复用现有合约和状态。
+
+部署账户只用来发部署交易。组员在自己的 MetaMask 启用测试网络，选择 Ethereum Sepolia，准备 Sepolia ETH，然后在 MileLock 首页连接钱包。首页会显示项目登记、托管、变更单和争议裁决的合约地址，也可以直接打开 Sepolia 区块浏览器。地址清单可从网站的 `/deployment.json` 或对应 GitHub Actions 运行的产物下载。
+
+要演示业务交易，可在 Remix 用与该发布相同的 `MileLock.sol` 编译 ABI，再连接 Sepolia MetaMask，将首页上的已有地址通过 **Add Contract** 加载到 Remix。从 [README 的演示步骤](README.md#在-remix-走一遍)执行创建项目、托管、验收、放款或分账。服务方与仲裁员也使用各自的 Sepolia 钱包。网站目前提供钱包连接和部署信息，业务交易可以在 Remix 完成。
 
 ## PR 验证
 
-任何 PR 都跑原来的三项 CI。Frontend 还会运行 Worker 测试和 Wrangler dry run，仅验证静态文件、转发逻辑和打包。PR 本身不会创建 Release 或部署到云端。
+任何 PR 都跑原来的三项 CI。Frontend 还会运行 Worker 测试和 Wrangler dry run，验证静态文件、转发和打包。Contracts 在本机 Anvil 部署并重跑同一合约版本，验证只广播一笔部署交易且合约地址保持一致。PR 本身不会发布 Release、向 Sepolia 广播或部署到云端。

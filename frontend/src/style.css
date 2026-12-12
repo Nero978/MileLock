@@ -46,3 +46,12 @@ body {
   overflow-wrap: anywhere;
   font-family: monospace;
 }
+.deployment-card {
+  margin-block: 1rem 2rem;
+}
+.deployment-card dt {
+  font-weight: 600;
+}
+.deployment-card dd {
+  margin: 0 0 0.75rem;
+}

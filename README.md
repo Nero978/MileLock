@@ -47,7 +47,7 @@ npm run dev
 ## 用 Remix 部署
 
 1. 打开 [Remix](https://app.remix.live)，上传 [contracts/src/MileLock.sol](contracts/src/MileLock.sol)。选 Solidity **0.8.28**、EVM **Cancun**，开启优化并设为 **200 runs**，然后编译。
-2. 在 Deploy & Run 选择 Remix VM。使用 MetaMask 连接测试网时，选择浏览器扩展环境。四个合约都用同一部署账户部署，部署时 `Value` 设为 0。
+2. 在 Deploy & Run 选择 Remix VM，可用下面的步骤本地部署。使用已发布的 Sepolia 合约时，连接 MetaMask 的 Sepolia 网络，在 Deploy & Run 通过 Add Contract 加载首页的四个地址，然后直接走业务演示。
 3. 部署 `ProjectRegistry`，再以 Registry 地址为参数部署 `MilestoneEscrow`。
 4. 以 Escrow 地址为参数，分别部署 `ChangeOrderManager` 和 `DisputeResolution`。
 5. 用部署账户调用 Registry 的 `setChangeOrders(managerAddress)` 和 Escrow 的 `setDisputeResolution(resolutionAddress)`。这两次绑定各只能设置一次。
@@ -64,4 +64,4 @@ npm run dev
 
 ## 发版与部署
 
-使用 [发布与部署说明](DEPLOYMENT.md) 配置 GitHub Actions、Cloudflare Workers 和 Render。合约仍按上述步骤通过 Remix 手动部署。
+使用 [发布与部署说明](DEPLOYMENT.md) 配置 GitHub Actions、Sepolia、Cloudflare Workers 和 Render。Remix 也可连接 MetaMask 与已部署的 Sepolia 合约交互。

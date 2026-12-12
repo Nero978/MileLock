@@ -15,16 +15,16 @@ permissions:
   checks: read
 
 concurrency:
-  group: milelock-production
+  group: milelock-demo
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy to Render and Cloudflare
+    name: Deploy to Sepolia, Render, and Cloudflare
     if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment: production
+    environment: demo
     defaults:
       run:
         shell: bash
@@ -91,6 +91,25 @@ jobs:
         run: |
           npm ci
           npm run build
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.10.1
+      - name: Deploy and verify contracts on Sepolia
+        env:
+          FOUNDRY_CACHE_PATH: ${{ runner.temp }}/milelock-foundry-cache
+          SEPOLIA_RPC_URL: ${{ secrets.SEPOLIA_RPC_URL }}
+          SEPOLIA_DEPLOYER_PRIVATE_KEY: ${{ secrets.SEPOLIA_DEPLOYER_PRIVATE_KEY }}
+        run: |
+          bash contracts/script/deploy-sepolia.sh
+          jq --arg release "$RELEASE_TAG" --arg commit "$RELEASE_SHA" \
+            '. + {release: $release, commit: $commit}' \
+            contracts/out/sepolia-deployment.json > frontend/dist/deployment.json
+      - name: Save the release deployment addresses
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sepolia-${{ env.RELEASE_TAG }}-attempt-${{ github.run_attempt }}
+          path: frontend/dist/deployment.json
+          if-no-files-found: error
       - name: Deploy and verify the release commit on Render
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
@@ -142,6 +161,8 @@ jobs:
             if curl -fsS --max-time 15 --dump-header "$headers" "$base_url/api/health" |
                  jq -e '.service == "milelock-api" and .status == "ok"' >/dev/null &&
                tr -d '\r' < "$headers" | grep -iFx "x-milelock-release-sha: $RELEASE_SHA"; then
+              curl -fsS --max-time 15 "$base_url/deployment.json" |
+                jq -e --arg sha "$RELEASE_SHA" '.commit == $sha and .chainId == 11155111 and (.contracts | length == 4)' >/dev/null
               printf 'Deployed %s (%s) to %s\n' "$RELEASE_TAG" "$RELEASE_SHA" "$base_url" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
