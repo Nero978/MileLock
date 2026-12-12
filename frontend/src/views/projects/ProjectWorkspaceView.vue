@@ -539,17 +539,21 @@ function saveTerms(form, milestone, promptMilestone = false) {
         v-for="item in pendingHere"
         :key="item.id"
         theme="success"
+        :close-btn="true"
         :message="t('terms.retry')"
       >
-        <template #operation
-          ><t-button
+        <template #operation>
+          <t-button
             variant="text"
+            size="small"
             :loading="retrying"
             :disabled="busy"
             @click="syncContent(item).then(refresh)"
-            >{{ t('status.retry') }}</t-button
-          ></template
-        >
+          >
+            <template #icon><RefreshIcon /></template>
+            {{ t('ui.refresh') }}
+          </t-button>
+        </template>
       </t-alert>
       <t-card v-if="loadingDeployment || !walletReady || (loading && !project)">
         <t-skeleton
