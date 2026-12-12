@@ -23,6 +23,7 @@
 | Secret | `MYSQL_DATABASE` | 已创建的 MySQL 数据库名 |
 | Secret | `MYSQL_USER` | MySQL 用户名，该账户需能运行迁移 |
 | Secret | `MYSQL_PASSWORD` | 演示环境的 MySQL 密码 |
+| Secret | `AUTH_JWT_SECRET` | JWT 签名密钥，可通过 `openssl rand -hex 32` 生成 |
 | Secret | `SEPOLIA_RPC_URL` | 以太坊 Sepolia 的 RPC URL，链 ID 必须为 `11155111` |
 | Secret | `SEPOLIA_DEPLOYER_PRIVATE_KEY` | 独立的测试网部署账户私钥，使用 `0x` 前缀，并给账户充值 Sepolia ETH 以支付部署 gas |
 | Variable | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID |
@@ -30,7 +31,7 @@
 | Variable | `RENDER_API_ORIGIN` | Render 服务的 HTTPS 根地址，如 `https://milelock-api.onrender.com` |
 | Variable | `MILELOCK_WEB_URL` | Cloudflare Worker 的公开 HTTPS 根地址，同时作为 Render 的 `AUTH_ORIGIN` |
 
-工作流同时将 Render 的 `AUTH_COOKIE_SECURE` 设为 `true`。GitHub 变量和 Secrets 的改动会在下一次运行发布工作流时同步。要对现有的最新稳定版应用配置，可以在 **Deploy release** 选择 **Run workflow** 并填写该 tag。本地环境继续读取 `backend/.env`。
+工作流将 `AUTH_JWT_SECRET` 同步到 Render。旧版 Cookie 会话需要重新用钱包签名登录。GitHub 变量和 Secrets 的改动会在下一次运行发布工作流时同步。要对现有的最新稳定版应用配置，可以在 **Deploy release** 选择 **Run workflow** 并填写该 tag。本地环境继续读取 `backend/.env`。
 
 Release Drafter 使用 GitHub 自动提供的 `GITHUB_TOKEN`。无需另外设置 PAT。自动发布的 Release 会显式调用 `workflow_dispatch`，因为内置 token 发布的 Release 不会自动触发另一个 `release` 工作流。
 
@@ -50,3 +51,7 @@ Release 会通过 Foundry 将四个合约部署到 Sepolia，并在同一笔交�
 ## 数据库版本
 
 组员需要准备现成的 MySQL 数据库和有 DDL 权限的数据库用户。开发时更新 SQLAlchemy 表定义后，在 `backend/` 运行 `uv run alembic revision --autogenerate -m "describe change"`，审查生成的迁移，再执行 `uv run alembic upgrade head` 和 `uv run alembic check`。提交迁移文件和对应模型变更。发布环境由 Render 启动命令自动升级。
+
+## JWT 会话
+
+签名成功时按钱包地址注册或查找用户。Access Token 有效期为 12 小时，Refresh Token 从登录起有效 7 天。刷新会轮换 Refresh Token，临近第 7 天时，Access Token 的有效期也以该会话结束时间为上限。前端通过 Axios 请求 API，使用 `localStorage` 保存两枚 Token。退出会撤销该会话。

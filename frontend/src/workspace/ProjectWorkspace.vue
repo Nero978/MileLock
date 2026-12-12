@@ -21,7 +21,8 @@ import { useDapp } from './useDapp.js'
 import WalletCard from './WalletCard.vue'
 
 const { t } = useI18n({ useScope: 'global' })
-const { account, wallet, onSepolia, deployment, loadingDeployment, authenticated } = useDapp()
+const { account, wallet, onSepolia, deployment, loadingDeployment, walletMatchesSession } =
+  useDapp()
 const route = useRoute()
 const router = useRouter()
 
@@ -105,8 +106,8 @@ watch([deployment, canRead], ([manifest, readable]) => {
   if (manifest && !readable) MessagePlugin.info(t('work.connectPrompt'))
 })
 
-watch([canRead, authenticated], ([readable, isAuthenticated]) => {
-  if (readable && !isAuthenticated) MessagePlugin.warning(t('work.auth.required'))
+watch([canRead, walletMatchesSession], ([readable, matchesSession]) => {
+  if (readable && !matchesSession) MessagePlugin.warning(t('work.auth.required'))
 })
 
 async function refresh() {
@@ -159,7 +160,7 @@ function submitProjectSearch({ validateResult }) {
 }
 
 async function execute(operation, options = {}) {
-  if (busy.value || !canRead.value || !authenticated.value) return
+  if (busy.value || !canRead.value || !walletMatchesSession.value) return
   busy.value = true
   transaction.value = { key: 'work.tx.sign', hash: '' }
   try {
@@ -240,7 +241,7 @@ function addMilestone({ validateResult }) {
       <Card v-if="canRead" :title="t('work.balances')">
         <p>{{ t('work.withdrawable', { amount: formatEther(credits) }) }}</p>
         <Button
-          :disabled="busy || credits === 0n || !authenticated"
+          :disabled="busy || credits === 0n || !walletMatchesSession"
           @click="execute(({ escrow }) => escrow.withdraw())"
         >
           {{ t('work.withdraw') }}
@@ -285,7 +286,10 @@ function addMilestone({ validateResult }) {
       </a>
 
       <template v-if="canRead">
-        <Card v-if="authenticated && route.name === 'project-new'" :title="t('work.createProject')">
+        <Card
+          v-if="walletMatchesSession && route.name === 'project-new'"
+          :title="t('work.createProject')"
+        >
           <Form class="workspace-form" :data="newProject" @submit="createProject">
             <div class="form-columns">
               <FormItem :label="t('work.roles.freelancer')" name="freelancer" :rules="requiredRule">
@@ -315,7 +319,7 @@ function addMilestone({ validateResult }) {
             </template>
           </dl>
           <Form
-            v-if="authenticated && role === 'client' && !project.accepted"
+            v-if="walletMatchesSession && role === 'client' && !project.accepted"
             class="workspace-form"
             :data="terms"
             @submit="addMilestone"
@@ -326,7 +330,7 @@ function addMilestone({ validateResult }) {
             <Button type="submit" :disabled="busy">{{ t('work.addMilestone') }}</Button>
           </Form>
           <Button
-            v-if="authenticated && role === 'freelancer' && !project.accepted"
+            v-if="walletMatchesSession && role === 'freelancer' && !project.accepted"
             :disabled="busy || !project.milestoneCount"
             @click="
               execute(({ registry }) => registry.acceptProject(project.id, project.milestoneCount))
@@ -355,7 +359,7 @@ function addMilestone({ validateResult }) {
           :milestone="activeMilestone"
           :role="role"
           :accepted="project.accepted"
-          :enabled="authenticated"
+          :enabled="walletMatchesSession"
           :busy="busy"
           @execute="execute"
         />

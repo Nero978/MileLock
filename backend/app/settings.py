@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     mysql_user: str = "milelock"
     mysql_password: SecretStr = SecretStr("")
     auth_origin: AnyHttpUrl = AnyHttpUrl("http://localhost:5173")
-    auth_cookie_secure: bool = True
+    auth_jwt_secret: SecretStr = SecretStr("")
 
     @field_validator("auth_origin")
     @classmethod
@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     @property
     def origin(self) -> str:
         return str(self.auth_origin).rstrip("/")
+
+    @property
+    def jwt_key(self) -> str | None:
+        key = self.auth_jwt_secret.get_secret_value()
+        return key if len(key.encode()) >= 32 else None
 
     def database_url(self) -> URL:
         if not self.mysql_host:

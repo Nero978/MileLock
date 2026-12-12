@@ -1,13 +1,15 @@
+import { createPinia } from 'pinia'
 import { createApp, watch } from 'vue'
 import 'tdesign-vue-next/es/style/index.css'
 import App from './App.vue'
 import { createAppI18n, localeStorageKey, resolveLocale } from './i18n/index.js'
 import { router } from './router/index.js'
-import { initializeTheme } from './composables/useTheme.js'
+import { useThemeStore } from './stores/theme.js'
 import './styles/theme.css'
 import './styles/common.css'
 
-initializeTheme()
+const pinia = createPinia()
+useThemeStore(pinia).initialize()
 
 let savedLocale = null
 try {
@@ -34,4 +36,4 @@ function updateTitle() {
 router.afterEach(updateTitle)
 watch(i18n.global.locale, updateTitle)
 
-createApp(App).use(i18n).use(router).mount('#app')
+createApp(App).use(pinia).use(i18n).use(router).mount('#app')
