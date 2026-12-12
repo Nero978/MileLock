@@ -53,7 +53,7 @@ function saved(user) {
     </div>
     <div class="row">
       <span>{{ t('profile.registered') }}</span>
-      <div class="numeric">{{ new Date(user.created_at * 1000).toLocaleString(locale) }}</div>
+      <div>{{ new Date(user.created_at * 1000).toLocaleString(locale) }}</div>
     </div>
   </t-card>
   <EditNicknameDialog v-model="rename" :nickname="user.nickname" @saved="saved" />
