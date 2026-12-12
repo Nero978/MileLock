@@ -1,0 +1,48 @@
+body {
+  margin: 0;
+  color: #15243a;
+  background: #f2f5f9;
+  font-family: system-ui, sans-serif;
+}
+.shell {
+  width: min(64rem, calc(100% - 2rem));
+  margin-inline: auto;
+}
+.site-header {
+  background: #fff;
+  border-bottom: 1px solid #d9e1ec;
+}
+.navigation {
+  min-height: 4rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.navigation a {
+  color: #1e405f;
+  text-decoration: none;
+}
+.navigation .brand {
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+.navigation a:focus-visible,
+.navigation a:hover {
+  text-decoration: underline;
+}
+.intro {
+  margin-block: clamp(2rem, 7vw, 5rem) 2rem;
+}
+.intro h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  letter-spacing: -0.045em;
+}
+.intro p {
+  color: #40566f;
+}
+.wallet-address {
+  overflow-wrap: anywhere;
+  font-family: monospace;
+}
