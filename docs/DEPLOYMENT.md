@@ -6,7 +6,7 @@
 - **自动发布**。给本次要发版的 PR 加 `release:publish`，再合并到 `main`。CI 全绿后工作流发布 Release，并显式触发 `Deploy release`。如果更新的提交已先到达 `main`，旧 CI 结果会跳过，这时可以发布最新草稿。
 - **重新部署**。在 Actions 中重新运行失败的任务，或者在 `Deploy release` 选 `Run workflow` 并填当前最新稳定版的 tag。这会重新部署同一个 tag，不产生新 Release。
 
-这是课程演示环境，部署只接受最新稳定版。工作流核对 tag 对应的提交属于 `main`，并且该提交的三项 CI 均已通过。它先构建前端，再在 Ethereum Sepolia 部署并检查四个合约，之后按同一个 SHA 部署 Render 和 Cloudflare Workers。最终检查 SPA 路由、API 代理和公开的 `/deployment.json` 是否指向本次发布。
+这是课程演示环境，部署只接受最新稳定版。工作流核对 tag 对应的提交属于 `main`，并且该提交的三项 CI 均已通过。它先构建前端，再在 Ethereum Sepolia 部署并检查四个合约，之后按同一个 SHA 部署 Render 和 Cloudflare Workers。
 
 ## 平台配置
 
