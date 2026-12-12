@@ -1,20 +1,15 @@
 import { createApp, watch } from 'vue'
-import { createRouter, createWebHistory } from 'vue-router'
 import 'tdesign-vue-next/es/style/index.css'
 import App from './App.vue'
-import HomeView from './HomeView.vue'
-import { createAppI18n, localeStorageKey, resolveLocale } from './i18n.js'
-import StatusView from './StatusView.vue'
-import './style.css'
+import { createAppI18n, localeStorageKey, resolveLocale } from './i18n/index.js'
+import { router } from './router/index.js'
+import { initializeTheme } from './composables/useTheme.js'
+import './styles/theme.css'
+import './styles/base.css'
+import './styles/layouts.css'
+import './styles/pages.css'
 
-const router = createRouter({
-  history: createWebHistory(),
-  routes: [
-    { path: '/', component: HomeView },
-    { path: '/status', component: StatusView },
-    { path: '/projects', component: () => import('./workspace/ProjectWorkspace.vue') },
-  ],
-})
+initializeTheme()
 
 let savedLocale = null
 try {
@@ -33,5 +28,12 @@ watch(i18n.global.locale, (locale) => {
     // The selected language still applies for the current page.
   }
 })
+
+function updateTitle() {
+  const key = router.currentRoute.value.meta.titleKey
+  document.title = key ? `${i18n.global.t(key)} · MileLock` : 'MileLock'
+}
+router.afterEach(updateTitle)
+watch(i18n.global.locale, updateTitle)
 
 createApp(App).use(i18n).use(router).mount('#app')

@@ -1,7 +1,7 @@
 <script setup>
 import { ZeroHash, formatEther } from 'ethers'
-import { Button, Card, Tag } from 'tdesign-vue-next'
-import { computed, ref } from 'vue'
+import { Button, Card, Form, FormItem, Input, Tag, Textarea } from 'tdesign-vue-next'
+import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ChangeOrders from './ChangeOrders.vue'
 import { states } from './contracts.js'
@@ -16,9 +16,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['execute'])
 const { t, locale } = useI18n({ useScope: 'global' })
-const delivery = ref('')
-const evidence = ref('')
-const award = ref('')
+const delivery = reactive({ reference: '' })
+const evidence = reactive({ reference: '' })
+const award = reactive({ amount: '' })
+const requiredRule = computed(() => [{ required: true, message: t('form.required') }])
 const state = computed(() => Number(props.milestone.state))
 const participant = computed(() => ['client', 'freelancer'].includes(props.role))
 const alreadyDelivered = computed(() => props.milestone.deliveryHash !== ZeroHash)
@@ -45,19 +46,24 @@ function escrowAction(method, ...args) {
   emit('execute', ({ escrow }) => escrow[method](props.milestone.id, ...args))
 }
 
-function submitDelivery() {
+function submitDelivery({ validateResult }) {
+  if (validateResult !== true) return
   emit('execute', ({ escrow }) =>
-    escrow.submit(props.milestone.id, props.milestone.version, toHash(delivery.value)),
+    escrow.submit(props.milestone.id, props.milestone.version, toHash(delivery.reference)),
   )
 }
 
-function submitEvidence(method) {
-  emit('execute', ({ disputes }) => disputes[method](props.milestone.id, toHash(evidence.value)))
+function submitEvidence(method, { validateResult }) {
+  if (validateResult !== true) return
+  emit('execute', ({ disputes }) =>
+    disputes[method](props.milestone.id, toHash(evidence.reference)),
+  )
 }
 
-function decide() {
+function decide({ validateResult }) {
+  if (validateResult !== true) return
   emit('execute', ({ disputes }) =>
-    disputes.rule(props.milestone.id, toAmount(award.value, 0n, props.milestone.balance)),
+    disputes.rule(props.milestone.id, toAmount(award.amount, 0n, props.milestone.balance)),
   )
 }
 </script>
@@ -94,18 +100,22 @@ function decide() {
           {{ t('work.fund', { amount: formatEther(milestone.amount) }) }}
         </Button>
       </div>
-      <form
+      <Form
         v-if="role === 'freelancer' && state === states.funded"
         class="workspace-form"
-        @submit.prevent="submitDelivery"
+        :data="delivery"
+        @submit="submitDelivery"
       >
-        <label>
-          <span>{{ t('work.deliveryRef') }}</span>
-          <textarea v-model="delivery" required maxlength="1000" rows="2" />
-        </label>
+        <FormItem :label="t('work.deliveryRef')" name="reference" :rules="requiredRule">
+          <Textarea
+            v-model="delivery.reference"
+            :autosize="{ minRows: 2, maxRows: 4 }"
+            maxlength="1000"
+          />
+        </FormItem>
         <p class="input-hint">{{ t('work.hashNote') }}</p>
         <Button type="submit" :disabled="busy">{{ t('work.submit') }}</Button>
-      </form>
+      </Form>
       <div v-if="role === 'client' && state === states.submitted" class="workspace-actions">
         <Button :disabled="busy" @click="escrowAction('approve', milestone.deliveryHash)">{{
           t('work.approve')
@@ -117,31 +127,44 @@ function decide() {
           >{{ t('work.rework') }}</Button
         >
       </div>
-      <form
+      <Form
         v-if="canDispute || (participant && state === states.disputed)"
         class="workspace-form"
-        @submit.prevent="submitEvidence(canDispute ? 'openDispute' : 'submitEvidence')"
+        :data="evidence"
+        @submit="submitEvidence(canDispute ? 'openDispute' : 'submitEvidence', $event)"
       >
-        <label>
-          <span>{{ t('work.evidenceRef') }}</span>
-          <textarea v-model="evidence" required maxlength="1000" rows="2" />
-        </label>
+        <FormItem :label="t('work.evidenceRef')" name="reference" :rules="requiredRule">
+          <Textarea
+            v-model="evidence.reference"
+            :autosize="{ minRows: 2, maxRows: 4 }"
+            maxlength="1000"
+          />
+        </FormItem>
         <p class="input-hint">{{ t('work.hashNote') }}</p>
         <Button type="submit" variant="outline" :disabled="busy">
           {{ t(canDispute ? 'work.openDispute' : 'work.submitEvidence') }}
         </Button>
-      </form>
-      <form
+      </Form>
+      <Form
         v-if="role === 'arbitrator' && state === states.disputed"
         class="workspace-form"
-        @submit.prevent="decide"
+        :data="award"
+        @submit="decide"
       >
-        <label>
-          <span>{{ t('work.freelancerShare', { amount: formatEther(milestone.balance) }) }}</span>
-          <input v-model="award" required inputmode="decimal" maxlength="80" placeholder="0.01" />
-        </label>
+        <FormItem
+          :label="t('work.freelancerShare', { amount: formatEther(milestone.balance) })"
+          name="amount"
+          :rules="requiredRule"
+        >
+          <Input
+            v-model="award.amount"
+            maxlength="80"
+            :input-props="{ inputmode: 'decimal' }"
+            placeholder="0.01"
+          />
+        </FormItem>
         <Button type="submit" :disabled="busy">{{ t('work.rule') }}</Button>
-      </form>
+      </Form>
     </template>
   </Card>
   <ChangeOrders

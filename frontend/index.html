@@ -5,6 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/brand/milelock-icon.svg" />
     <link rel="apple-touch-icon" href="/brand/milelock-icon.png" />
+    <script>
+      try {
+        const setting = localStorage.getItem('milelock-theme')
+        const dark =
+          setting === 'dark' ||
+          (!['light', 'dark'].includes(setting) &&
+            matchMedia('(prefers-color-scheme: dark)').matches)
+        if (dark) document.documentElement.setAttribute('theme-mode', 'dark')
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+      } catch {
+        if (matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.setAttribute('theme-mode', 'dark')
+      }
+    </script>
+    <style>
+      html {
+        background: #f3f3f3;
+      }
+      html[theme-mode='dark'] {
+        background: #181818;
+      }
+    </style>
     <title>MileLock</title>
   </head>
   <body>

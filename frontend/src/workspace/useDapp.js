@@ -4,6 +4,29 @@ import { chainId, isDeployment } from './contracts.js'
 
 const dappKey = Symbol('milelock')
 
+async function authRequest(path, body) {
+  const response = await fetch('/api/auth/' + path, {
+    cache: 'no-store',
+    ...(body === undefined
+      ? {}
+      : {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+  })
+  if (!response.ok) {
+    const error = new Error('Wallet login request failed')
+    error.status = response.status
+    throw error
+  }
+  return response.status === 204 ? null : response.json()
+}
+
+export function getAuthSession() {
+  return authRequest('session')
+}
+
 export function provideDapp() {
   const wallet = window.ethereum
   const account = ref('')
@@ -20,25 +43,6 @@ export function provideDapp() {
   const deployment = ref(null)
   const loadingDeployment = ref(true)
   const onSepolia = computed(() => network.value === '0x' + chainId.toString(16))
-
-  async function authRequest(path, body) {
-    const response = await fetch('/api/auth/' + path, {
-      cache: 'no-store',
-      ...(body === undefined
-        ? {}
-        : {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          }),
-    })
-    if (!response.ok) {
-      const error = new Error('Wallet login request failed')
-      error.status = response.status
-      throw error
-    }
-    return response.status === 204 ? null : response.json()
-  }
 
   async function signIn() {
     walletMessage.value = ''
@@ -138,7 +142,7 @@ export function provideDapp() {
   onMounted(async () => {
     void loadDeployment()
     const version = sessionVersion
-    void authRequest('session')
+    void getAuthSession()
       .then((session) => {
         if (version === sessionVersion) sessionAddress.value = session.address
       })
@@ -163,7 +167,7 @@ export function provideDapp() {
     wallet?.removeListener?.('chainChanged', updateNetwork)
   })
 
-  provide(dappKey, {
+  const dapp = {
     account,
     onSepolia,
     wallet,
@@ -178,7 +182,9 @@ export function provideDapp() {
     signingIn,
     signIn,
     signOut,
-  })
+  }
+  provide(dappKey, dapp)
+  return dapp
 }
 
 export function useDapp() {

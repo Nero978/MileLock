@@ -1,16 +1,23 @@
 body {
   margin: 0;
-  color: #15243a;
-  background: #f2f5f9;
+  color: var(--td-text-color-primary);
+  background: var(--td-bg-color-page);
   font-family: system-ui, sans-serif;
 }
 .shell {
-  width: min(64rem, calc(100% - 2rem));
+  width: min(72rem, calc(100% - 2rem));
   margin-inline: auto;
 }
+.app-layout {
+  min-height: 100vh;
+}
+.site-content {
+  flex: 1;
+}
 .site-header {
-  background: #fff;
-  border-bottom: 1px solid #d9e1ec;
+  height: auto;
+  background: var(--td-bg-color-container);
+  border-bottom: 1px solid var(--td-component-border);
 }
 .navigation {
   min-height: 4rem;
@@ -21,16 +28,8 @@ body {
   gap: 1rem;
   padding-block: 0.5rem;
 }
-.navigation a {
-  color: #1e405f;
-  text-decoration: none;
-}
 .navigation .brand {
   line-height: 0;
-}
-.navigation a:focus-visible,
-.navigation a:hover {
-  text-decoration: underline;
 }
 .intro {
   margin-block: clamp(2rem, 7vw, 5rem) 2rem;
@@ -41,7 +40,7 @@ body {
   letter-spacing: -0.045em;
 }
 .intro p {
-  color: #40566f;
+  color: var(--td-text-color-secondary);
 }
 .wallet-address {
   overflow-wrap: anywhere;
@@ -56,31 +55,23 @@ body {
 .deployment-card dd {
   margin: 0 0 0.75rem;
 }
-.navigation-actions,
-.language-picker {
+.navigation-actions {
   display: flex;
   align-items: center;
 }
 .navigation-actions {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.75rem 1rem;
 }
-.language-picker {
-  gap: 0.5rem;
-  font-size: 0.875rem;
-}
-.language-picker select {
-  padding: 0.375rem 0.5rem;
-  color: inherit;
-  font: inherit;
-  background: #fff;
-  border: 1px solid #b7c5d5;
-  border-radius: 0.375rem;
+.site-menu {
+  width: auto;
 }
 
 .workspace-link {
   display: inline-block;
-  color: #174ca1;
+  color: var(--td-brand-color);
   font-weight: 650;
   margin-block: 0.5rem;
 }
@@ -101,29 +92,21 @@ body {
 .workspace-form {
   margin-block: 0.75rem;
 }
-.workspace-form label,
+.workspace-form .t-form__item,
 .milestone-picker {
   display: grid;
   gap: 0.35rem;
   min-width: 0;
 }
-.workspace-form input,
-.workspace-form textarea,
-.milestone-picker select {
+.workspace-form .t-input,
+.workspace-form .t-textarea,
+.workspace-form .t-date-picker,
+.workspace-form .t-select,
+.milestone-picker .t-select {
   width: 100%;
   min-width: 0;
-  box-sizing: border-box;
-  padding: 0.55rem;
-  font: inherit;
-  background: #fff;
-  color: inherit;
-  border: 1px solid #b7c5d5;
-  border-radius: 0.4rem;
 }
-.workspace-form textarea {
-  resize: vertical;
-}
-.workspace-form button {
+.workspace-form .t-button {
   justify-self: start;
 }
 .workspace-form h3,
@@ -144,16 +127,11 @@ body {
 }
 .input-hint {
   font-size: 0.875rem;
-  color: #40566f;
+  color: var(--td-text-color-secondary);
 }
-.workspace-notice {
-  padding: 0.75rem 1rem;
-  background: #edf4ff;
-  border: 1px solid #cbdcf7;
-  border-radius: 0.4rem;
-}
-.workspace-notice a {
-  margin-inline-start: 0.5rem;
+.transaction-link {
+  display: inline-block;
+  margin-bottom: 0.75rem;
 }
 .project-list,
 .proposal-list {
@@ -168,7 +146,7 @@ body {
   padding: 0.5rem 0;
 }
 .proposal-list li {
-  border-top: 1px solid #d9e1ec;
+  border-top: 1px solid var(--td-component-border);
   padding-block: 0.65rem;
 }
 .project-roles dd,

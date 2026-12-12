@@ -8,6 +8,7 @@ export default [
   js.configs.recommended,
   ...vue.configs['flat/recommended'],
   { files: ['src/**/*.{js,vue}'], languageOptions: { globals: globals.browser } },
+  { files: ['test/**/*.js'], languageOptions: { globals: { ...globals.node, ...globals.worker } } },
   { files: ['worker/**/*.js'], languageOptions: { globals: globals.worker } },
   prettier,
 ]

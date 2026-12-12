@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import worker from './index.js'
+import worker from '../worker/index.js'
 
 test('serves the SPA through the static assets binding', async () => {
   const request = new Request('https://milelock.example/status')

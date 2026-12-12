@@ -3,11 +3,17 @@ import { Button, Card } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useDapp } from './useDapp.js'
 
+defineProps({
+  title: {
+    type: String,
+    default: null,
+  },
+})
+
 const { t } = useI18n({ useScope: 'global' })
 const {
   account,
   onSepolia,
-  walletMessage,
   connecting,
   switching,
   connectWallet,
@@ -20,7 +26,7 @@ const {
 </script>
 
 <template>
-  <Card :title="t('wallet.title')">
+  <Card :title="title ?? t('wallet.title')">
     <template v-if="account">
       <p class="wallet-address">{{ account }}</p>
       <div v-if="onSepolia">
@@ -37,6 +43,5 @@ const {
       </Button>
     </template>
     <Button v-else :loading="connecting" @click="connectWallet">{{ t('wallet.connect') }}</Button>
-    <p v-if="walletMessage" role="status">{{ t(walletMessage) }}</p>
   </Card>
 </template>
