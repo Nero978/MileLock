@@ -1,6 +1,5 @@
 <script setup>
 import { computed } from 'vue'
-import { Menu, MenuItem } from 'tdesign-vue-next'
 import { AddCircleIcon, DashboardIcon, RootListIcon, WalletIcon } from 'tdesign-icons-vue-next'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -19,8 +18,8 @@ const items = computed(() => [
 
 <template>
   <nav class="workspace-navigation" :aria-label="t('ui.workspaceNav')">
-    <Menu class="workspace-menu" width="100%" :value="activeMenu">
-      <MenuItem
+    <t-menu class="workspace-menu" width="100%" :value="activeMenu">
+      <t-menu-item
         v-for="item in items"
         :key="item.name"
         :value="item.name"
@@ -31,8 +30,8 @@ const items = computed(() => [
       >
         <template #icon><component :is="item.icon" /></template>
         {{ item.label }}
-      </MenuItem>
-    </Menu>
+      </t-menu-item>
+    </t-menu>
   </nav>
 </template>
 

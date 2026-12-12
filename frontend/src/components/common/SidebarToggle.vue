@@ -1,7 +1,5 @@
 <script setup>
 import { computed } from 'vue'
-import { Button } from 'tdesign-vue-next'
-import { MenuFoldIcon, MenuUnfoldIcon } from 'tdesign-icons-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useSidebarStore } from '../../stores/sidebar.js'
 
@@ -12,7 +10,7 @@ const label = computed(() => t(expanded.value ? 'ui.closeSidebar' : 'ui.openSide
 </script>
 
 <template>
-  <Button
+  <t-button
     theme="default"
     variant="text"
     shape="square"
@@ -23,5 +21,5 @@ const label = computed(() => t(expanded.value ? 'ui.closeSidebar' : 'ui.openSide
     @click="sidebar.toggle"
   >
     <template #icon><MenuFoldIcon v-if="expanded" /><MenuUnfoldIcon v-else /></template>
-  </Button>
+  </t-button>
 </template>

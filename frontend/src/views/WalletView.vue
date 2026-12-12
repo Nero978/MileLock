@@ -1,13 +1,12 @@
 <script setup>
-import { Paragraph, Title } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
 import WalletCard from '../components/common/WalletCard.vue'
 const { t } = useI18n({ useScope: 'global' })
 </script>
 <template>
   <section class="intro">
-    <Title level="h1">{{ t('wallet.title') }}</Title>
-    <Paragraph>{{ t('login.note') }}</Paragraph>
+    <t-title level="h1">{{ t('wallet.title') }}</t-title>
+    <t-paragraph>{{ t('login.note') }}</t-paragraph>
   </section>
   <div class="wallet-page"><WalletCard /></div>
 </template>

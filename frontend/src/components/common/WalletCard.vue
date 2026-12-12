@@ -1,5 +1,4 @@
 <script setup>
-import { Button, Card } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useDapp } from '../../composables/useDapp.js'
 
@@ -26,24 +25,26 @@ const {
 </script>
 
 <template>
-  <Card :title="title ?? t('wallet.title')">
+  <t-card :title="title ?? t('wallet.title')">
     <template v-if="account">
       <p class="wallet-address">{{ account }}</p>
       <div v-if="onSepolia">
         <p>{{ t('wallet.connected') }}</p>
-        <Button v-if="walletMatchesSession" variant="outline" @click="signOut">
+        <t-button v-if="walletMatchesSession" variant="outline" @click="signOut">
           {{ t('work.auth.signOut') }}
-        </Button>
-        <Button v-else :loading="signingIn" @click="signIn">
+        </t-button>
+        <t-button v-else :loading="signingIn" @click="signIn">
           {{ t('work.auth.signIn') }}
-        </Button>
+        </t-button>
       </div>
-      <Button v-else :loading="switching" @click="switchToSepolia">
+      <t-button v-else :loading="switching" @click="switchToSepolia">
         {{ t('wallet.switchToSepolia') }}
-      </Button>
+      </t-button>
     </template>
-    <Button v-else :loading="connecting" @click="connectWallet">{{ t('wallet.connect') }}</Button>
-  </Card>
+    <t-button v-else :loading="connecting" @click="connectWallet">{{
+      t('wallet.connect')
+    }}</t-button>
+  </t-card>
 </template>
 
 <style scoped>

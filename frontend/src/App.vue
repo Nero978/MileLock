@@ -1,5 +1,4 @@
 <script setup>
-import { ConfigProvider, MessagePlugin } from 'tdesign-vue-next'
 import enUS from 'tdesign-vue-next/es/locale/en_US.mjs'
 import zhCN from 'tdesign-vue-next/es/locale/zh_CN.mjs'
 import zhTW from 'tdesign-vue-next/es/locale/zh_TW.mjs'
@@ -16,7 +15,7 @@ watch(walletMessage, (message) => {
 </script>
 
 <template>
-  <ConfigProvider :global-config="componentLocales[locale]">
+  <t-config-provider :global-config="componentLocales[locale]">
     <RouterView />
-  </ConfigProvider>
+  </t-config-provider>
 </template>

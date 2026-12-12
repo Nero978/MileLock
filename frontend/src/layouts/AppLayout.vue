@@ -1,5 +1,4 @@
 <script setup>
-import { Aside, Content, Drawer, Layout } from 'tdesign-vue-next'
 import { onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -24,17 +23,17 @@ onUnmounted(sidebar.closeMobile)
 </script>
 
 <template>
-  <Layout class="app-layout">
+  <t-layout class="app-layout">
     <SkipLink />
     <SiteHeader />
-    <Layout class="app-frame">
-      <Aside v-if="!sidebar.isMobile && !sidebar.collapsed" class="app-sidebar" width="232px">
+    <t-layout class="app-frame">
+      <t-aside v-if="!sidebar.isMobile && !sidebar.collapsed" class="app-sidebar" width="232px">
         <div class="sidebar-toolbar">
           <SidebarToggle />
         </div>
         <WorkspaceSidebar id="workspace-navigation" />
-      </Aside>
-      <Drawer
+      </t-aside>
+      <t-drawer
         v-if="sidebar.isMobile"
         :visible="sidebar.mobileOpen"
         :header="t('ui.workspaceNav')"
@@ -48,15 +47,15 @@ onUnmounted(sidebar.closeMobile)
         @close="sidebar.closeMobile"
       >
         <WorkspaceSidebar id="workspace-mobile-navigation" @navigate="sidebar.closeMobile" />
-      </Drawer>
-      <Content id="main-content" ref="mainContent" class="app-main" tabindex="-1">
+      </t-drawer>
+      <t-content id="main-content" ref="mainContent" class="app-main" tabindex="-1">
         <div v-if="sidebar.isMobile || sidebar.collapsed" class="content-toolbar">
           <SidebarToggle />
         </div>
         <RouterView />
-      </Content>
-    </Layout>
-  </Layout>
+      </t-content>
+    </t-layout>
+  </t-layout>
 </template>
 
 <style scoped>

@@ -1,6 +1,5 @@
 <script setup>
 import { ZeroHash, formatEther } from 'ethers'
-import { Button, Card, Form, FormItem, Input, Tag, Textarea } from 'tdesign-vue-next'
 import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatUnixSeconds } from '../../utils/dateTime.js'
@@ -65,11 +64,11 @@ function decide({ validateResult }) {
 </script>
 
 <template>
-  <Card :title="t('work.milestoneNumber', { id: String(milestone.id) })">
+  <t-card :title="t('work.milestoneNumber', { id: String(milestone.id) })">
     <div class="milestone-summary">
-      <Tag :theme="state === states.disputed ? 'danger' : 'primary'" variant="light">
+      <t-tag :theme="state === states.disputed ? 'danger' : 'primary'" variant="light">
         {{ t('work.states.' + state) }}
-      </Tag>
+      </t-tag>
       <span>{{ t('work.version', { version: String(milestone.version) }) }}</span>
     </div>
     <dl class="detail-grid">
@@ -89,80 +88,80 @@ function decide({ validateResult }) {
 
     <template v-if="enabled && accepted">
       <div v-if="role === 'client' && state === states.open" class="workspace-actions">
-        <Button
+        <t-button
           :disabled="busy"
           @click="escrowAction('fund', milestone.version, { value: milestone.amount })"
         >
           {{ t('work.fund', { amount: formatEther(milestone.amount) }) }}
-        </Button>
+        </t-button>
       </div>
-      <Form
+      <t-form
         v-if="role === 'freelancer' && state === states.funded"
         class="workspace-form"
         :data="delivery"
         @submit="submitDelivery"
       >
-        <FormItem :label="t('work.deliveryRef')" name="reference" :rules="requiredRule">
-          <Textarea
+        <t-form-item :label="t('work.deliveryRef')" name="reference" :rules="requiredRule">
+          <t-textarea
             v-model="delivery.reference"
             :autosize="{ minRows: 2, maxRows: 4 }"
             maxlength="1000"
           />
-        </FormItem>
+        </t-form-item>
         <p class="input-hint">{{ t('work.hashNote') }}</p>
-        <Button type="submit" :disabled="busy">{{ t('work.submit') }}</Button>
-      </Form>
+        <t-button type="submit" :disabled="busy">{{ t('work.submit') }}</t-button>
+      </t-form>
       <div v-if="role === 'client' && state === states.submitted" class="workspace-actions">
-        <Button :disabled="busy" @click="escrowAction('approve', milestone.deliveryHash)">{{
+        <t-button :disabled="busy" @click="escrowAction('approve', milestone.deliveryHash)">{{
           t('work.approve')
-        }}</Button>
-        <Button
+        }}</t-button>
+        <t-button
           :disabled="busy"
           variant="outline"
           @click="escrowAction('requestRework', milestone.deliveryHash)"
-          >{{ t('work.rework') }}</Button
+          >{{ t('work.rework') }}</t-button
         >
       </div>
-      <Form
+      <t-form
         v-if="canDispute || (participant && state === states.disputed)"
         class="workspace-form"
         :data="evidence"
         @submit="submitEvidence(canDispute ? 'openDispute' : 'submitEvidence', $event)"
       >
-        <FormItem :label="t('work.evidenceRef')" name="reference" :rules="requiredRule">
-          <Textarea
+        <t-form-item :label="t('work.evidenceRef')" name="reference" :rules="requiredRule">
+          <t-textarea
             v-model="evidence.reference"
             :autosize="{ minRows: 2, maxRows: 4 }"
             maxlength="1000"
           />
-        </FormItem>
+        </t-form-item>
         <p class="input-hint">{{ t('work.hashNote') }}</p>
-        <Button type="submit" variant="outline" :disabled="busy">
+        <t-button type="submit" variant="outline" :disabled="busy">
           {{ t(canDispute ? 'work.openDispute' : 'work.submitEvidence') }}
-        </Button>
-      </Form>
-      <Form
+        </t-button>
+      </t-form>
+      <t-form
         v-if="role === 'arbitrator' && state === states.disputed"
         class="workspace-form"
         :data="award"
         @submit="decide"
       >
-        <FormItem
+        <t-form-item
           :label="t('work.freelancerShare', { amount: formatEther(milestone.balance) })"
           name="amount"
           :rules="requiredRule"
         >
-          <Input
+          <t-input
             v-model="award.amount"
             maxlength="80"
             :input-props="{ inputmode: 'decimal' }"
             placeholder="0.01"
           />
-        </FormItem>
-        <Button type="submit" :disabled="busy">{{ t('work.rule') }}</Button>
-      </Form>
+        </t-form-item>
+        <t-button type="submit" :disabled="busy">{{ t('work.rule') }}</t-button>
+      </t-form>
     </template>
-  </Card>
+  </t-card>
   <ChangeOrders
     v-if="milestone.proposals.length || (enabled && accepted && canChange)"
     :milestone="milestone"

@@ -1,12 +1,11 @@
 <script setup>
-import { Link } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n({ useScope: 'global' })
 </script>
 
 <template>
-  <Link class="skip-link" href="#main-content" theme="primary">{{ t('ui.skipContent') }}</Link>
+  <t-link class="skip-link" href="#main-content" theme="primary">{{ t('ui.skipContent') }}</t-link>
 </template>
 
 <style scoped>

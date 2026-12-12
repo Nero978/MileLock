@@ -1,5 +1,4 @@
 <script setup>
-import { Card } from 'tdesign-vue-next'
 import { FileSafetyIcon, LockOnIcon, UsergroupIcon } from 'tdesign-icons-vue-next'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n({ useScope: 'global' })
@@ -16,11 +15,11 @@ const features = [
       <p>{{ t('home.featureDescription') }}</p>
     </div>
     <div class="feature-grid">
-      <Card v-for="feature in features" :key="feature.title" class="feature-card">
+      <t-card v-for="feature in features" :key="feature.title" class="feature-card">
         <component :is="feature.icon" class="feature-icon" aria-hidden="true" />
         <h3>{{ t(feature.title) }}</h3>
         <p>{{ t(feature.description) }}</p>
-      </Card>
+      </t-card>
     </div>
   </section>
 </template>

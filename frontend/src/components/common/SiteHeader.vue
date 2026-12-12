@@ -1,7 +1,6 @@
 <script setup>
 import { storeToRefs } from 'pinia'
-import { Button, Dropdown, HeadMenu, Header, MenuItem } from 'tdesign-vue-next'
-import { DesktopIcon, MoonIcon, SunnyIcon, TranslateIcon } from 'tdesign-icons-vue-next'
+import { DesktopIcon, MoonIcon, SunnyIcon } from 'tdesign-icons-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { localeOptions } from '../../i18n/index.js'
@@ -47,40 +46,40 @@ async function logout() {
 }
 </script>
 <template>
-  <Header class="site-header" role="banner">
+  <t-header class="site-header" role="banner">
     <nav :aria-label="t('nav.main')">
-      <HeadMenu class="site-menu" expand-type="normal" :value="activeMenu">
+      <t-head-menu class="site-menu" expand-type="normal" :value="activeMenu">
         <template #logo>
           <RouterLink class="brand" to="/" aria-label="MileLock">
             <img src="/brand/milelock-logo.svg" alt="MileLock" width="153" height="36" />
           </RouterLink>
         </template>
 
-        <MenuItem
+        <t-menu-item
           value="workspace"
           to="/dashboard"
           router-link
           :aria-current="activeMenu === 'workspace' ? 'page' : undefined"
         >
           {{ t('work.title') }}
-        </MenuItem>
-        <MenuItem
+        </t-menu-item>
+        <t-menu-item
           value="status"
           to="/status"
           router-link
           :aria-current="activeMenu === 'status' ? 'page' : undefined"
         >
           {{ t('nav.systemStatus') }}
-        </MenuItem>
+        </t-menu-item>
 
         <template #operations>
-          <Dropdown
+          <t-dropdown
             :options="themes"
             trigger="click"
             placement="bottom-right"
             @click="({ value }) => setTheme(value)"
           >
-            <Button
+            <t-button
               class="preference-button"
               variant="text"
               theme="default"
@@ -89,15 +88,15 @@ async function logout() {
               :title="t('ui.theme') + ': ' + t('ui.' + setting)"
             >
               <template #icon><component :is="themeIcon" :size="20" /></template>
-            </Button>
-          </Dropdown>
-          <Dropdown
+            </t-button>
+          </t-dropdown>
+          <t-dropdown
             :options="languages"
             trigger="click"
             placement="bottom-right"
             @click="({ value }) => (locale = value)"
           >
-            <Button
+            <t-button
               class="preference-button"
               variant="text"
               theme="default"
@@ -106,16 +105,16 @@ async function logout() {
               :title="t('nav.language')"
             >
               <template #icon><TranslateIcon :size="20" /></template>
-            </Button>
-          </Dropdown>
-          <Button v-if="authenticated" variant="outline" @click="logout">{{
+            </t-button>
+          </t-dropdown>
+          <t-button v-if="authenticated" variant="outline" @click="logout">{{
             t('work.auth.signOut')
-          }}</Button>
-          <Button v-else @click="router.push('/login')">{{ t('home.login') }}</Button>
+          }}</t-button>
+          <t-button v-else @click="router.push('/login')">{{ t('home.login') }}</t-button>
         </template>
-      </HeadMenu>
+      </t-head-menu>
     </nav>
-  </Header>
+  </t-header>
 </template>
 
 <style scoped>

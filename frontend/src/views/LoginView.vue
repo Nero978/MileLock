@@ -1,5 +1,4 @@
 <script setup>
-import { Link, MessagePlugin } from 'tdesign-vue-next'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -41,7 +40,7 @@ watch(
       <h2>{{ t('home.summaryTitle') }}</h2>
       <p>{{ t('home.summaryDescription') }}</p>
       <RouterLink v-slot="{ href, navigate }" to="/" custom>
-        <Link theme="primary" :href="href" @click="navigate">{{ t('ui.backHome') }}</Link>
+        <t-link theme="primary" :href="href" @click="navigate">{{ t('ui.backHome') }}</t-link>
       </RouterLink>
     </div>
     <div class="login-page">

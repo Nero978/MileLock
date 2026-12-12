@@ -1,31 +1,32 @@
 <script setup>
-import { Content, Footer, Layout, Link } from 'tdesign-vue-next'
 import SiteHeader from '../components/common/SiteHeader.vue'
 import SkipLink from '../components/common/SkipLink.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n({ useScope: 'global' })
 </script>
 <template>
-  <Layout class="web-layout">
+  <t-layout class="web-layout">
     <SkipLink />
     <SiteHeader />
-    <Content id="main-content" tabindex="-1"><RouterView /></Content>
-    <Footer class="site-footer shell" role="contentinfo">
+    <t-content id="main-content" tabindex="-1"><RouterView /></t-content>
+    <t-footer class="site-footer shell" role="contentinfo">
       <div>
         <strong>MileLock</strong>
         <p>{{ t('home.summaryTitle') }}</p>
       </div>
       <nav :aria-label="t('ui.footer')">
         <RouterLink v-slot="{ href, navigate }" to="/projects" custom>
-          <Link theme="primary" :href="href" @click="navigate">{{ t('work.title') }}</Link>
+          <t-link theme="primary" :href="href" @click="navigate">{{ t('work.title') }}</t-link>
         </RouterLink>
         <RouterLink v-slot="{ href, navigate }" to="/status" custom>
-          <Link theme="primary" :href="href" @click="navigate">{{ t('nav.systemStatus') }}</Link>
+          <t-link theme="primary" :href="href" @click="navigate">{{
+            t('nav.systemStatus')
+          }}</t-link>
         </RouterLink>
       </nav>
       <small>© {{ new Date().getFullYear() }} MileLock</small>
-    </Footer>
-  </Layout>
+    </t-footer>
+  </t-layout>
 </template>
 
 <style scoped>

@@ -1,6 +1,5 @@
 <script setup>
 import { formatEther } from 'ethers'
-import { Button, Card, Form } from 'tdesign-vue-next'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { dateFromUnixSeconds, formatUnixSeconds } from '../../utils/dateTime.js'
@@ -64,16 +63,16 @@ function topUp(proposal) {
 </script>
 
 <template>
-  <Card :title="t('work.changeOrders')">
+  <t-card :title="t('work.changeOrders')">
     <template v-if="enabled">
-      <Button variant="outline" :aria-expanded="showForm" @click="proposalForm">
+      <t-button variant="outline" :aria-expanded="showForm" @click="proposalForm">
         {{ t(showForm ? 'work.close' : 'work.propose') }}
-      </Button>
-      <Form v-if="showForm" class="workspace-form" :data="terms" @submit="propose">
+      </t-button>
+      <t-form v-if="showForm" class="workspace-form" :data="terms" @submit="propose">
         <TermsFields v-model="terms" />
         <p class="input-hint">{{ t('work.hashNote') }}</p>
-        <Button type="submit" :disabled="busy">{{ t('work.propose') }}</Button>
-      </Form>
+        <t-button type="submit" :disabled="busy">{{ t('work.propose') }}</t-button>
+      </t-form>
     </template>
     <p v-if="!milestone.proposals.length">{{ t('work.noChanges') }}</p>
     <ul v-else class="proposal-list">
@@ -92,7 +91,7 @@ function topUp(proposal) {
           {{ t(proposal.freelancerApproved ? 'work.approved' : 'work.waiting') }}
         </p>
         <div v-if="enabled && current(proposal)" class="workspace-actions">
-          <Button
+          <t-button
             variant="outline"
             :disabled="busy"
             @click="
@@ -102,8 +101,8 @@ function topUp(proposal) {
             "
           >
             {{ t(ownApproval(proposal) ? 'work.revoke' : 'work.confirmChange') }}
-          </Button>
-          <Button
+          </t-button>
+          <t-button
             v-if="role === 'client' && proposal.clientApproved && proposal.freelancerApproved"
             :disabled="busy"
             @click="
@@ -117,11 +116,11 @@ function topUp(proposal) {
                 ? t('work.applyWithTopUp', { amount: formatEther(topUp(proposal)) })
                 : t('work.applyChange')
             }}
-          </Button>
+          </t-button>
         </div>
       </li>
     </ul>
-  </Card>
+  </t-card>
 </template>
 
 <style scoped>

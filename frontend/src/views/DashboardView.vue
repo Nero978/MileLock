@@ -1,6 +1,5 @@
 <script setup>
 import { BrowserProvider, formatEther, isError } from 'ethers'
-import { Button, Card, MessagePlugin, Tag, Title } from 'tdesign-vue-next'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WalletRecoveryDialog from '../components/common/WalletRecoveryDialog.vue'
@@ -99,25 +98,27 @@ async function withdraw() {
 
 <template>
   <section class="intro dashboard-intro">
-    <Title level="h1">{{ t('dashboard.title') }}</Title>
-    <Button @click="$router.push({ name: 'project-new' })">{{ t('work.createProject') }}</Button>
+    <t-title level="h1">{{ t('dashboard.title') }}</t-title>
+    <t-button @click="$router.push({ name: 'project-new' })">{{
+      t('work.createProject')
+    }}</t-button>
   </section>
   <WalletRecoveryDialog v-model="recoveryVisible" />
   <div v-if="walletIssue" role="status" class="dashboard-message">
     <span>{{ t('wallet.recovery.' + walletIssue) }}</span>
-    <Button variant="outline" size="small" @click="recoveryVisible = true">{{
+    <t-button variant="outline" size="small" @click="recoveryVisible = true">{{
       t('wallet.recovery.open')
-    }}</Button>
+    }}</t-button>
   </div>
   <p v-else-if="!loadingDeployment && !deployment" role="status">{{ t('work.noDeployment') }}</p>
   <p v-if="loadingDeployment || loading" role="status">{{ t('work.loading') }}</p>
   <div v-if="failed" class="dashboard-message" role="status">
     <span>{{ t('work.errors.read') }}</span>
-    <Button variant="outline" size="small" @click="refresh">{{ t('status.retry') }}</Button>
+    <t-button variant="outline" size="small" @click="refresh">{{ t('status.retry') }}</t-button>
   </div>
 
   <div v-if="ready" class="dashboard-grid">
-    <Card :title="t('dashboard.tasks')" class="dashboard-tasks">
+    <t-card :title="t('dashboard.tasks')" class="dashboard-tasks">
       <ul v-if="tasks.length" class="dashboard-list">
         <li
           v-for="task in tasks"
@@ -141,19 +142,19 @@ async function withdraw() {
         </li>
       </ul>
       <p v-else-if="!loading && !failed">{{ t('dashboard.noTasks') }}</p>
-    </Card>
-    <Card :title="t('dashboard.balance')">
+    </t-card>
+    <t-card :title="t('dashboard.balance')">
       <p v-if="credits !== null" class="dashboard-balance">{{ formatEther(credits) }} ETH</p>
-      <Button :loading="withdrawing" :disabled="!credits || withdrawing" @click="withdraw">{{
+      <t-button :loading="withdrawing" :disabled="!credits || withdrawing" @click="withdraw">{{
         t('work.withdraw')
-      }}</Button>
+      }}</t-button>
       <p v-if="transactionHash">
         <a :href="explorer + '/tx/' + transactionHash" target="_blank" rel="noopener noreferrer">{{
           t('work.tx.explorer')
         }}</a>
       </p>
-    </Card>
-    <Card :title="t('dashboard.recent')" class="dashboard-recent">
+    </t-card>
+    <t-card :title="t('dashboard.recent')" class="dashboard-recent">
       <template #actions
         ><RouterLink :to="{ name: 'projects' }">{{
           t('dashboard.allProjects')
@@ -163,12 +164,12 @@ async function withdraw() {
         <li v-for="item in recent" :key="String(item.id)">
           <RouterLink :to="{ name: 'project-detail', params: { id: String(item.id) } }">
             {{ t('work.projectNumber', { id: String(item.id) }) }}
-            <Tag variant="light">{{ t('work.roles.' + roleOf(item, account)) }}</Tag>
+            <t-tag variant="light">{{ t('work.roles.' + roleOf(item, account)) }}</t-tag>
           </RouterLink>
         </li>
       </ul>
       <p v-else-if="!loading && !failed">{{ t('dashboard.noRecent') }}</p>
-    </Card>
+    </t-card>
   </div>
 </template>
 

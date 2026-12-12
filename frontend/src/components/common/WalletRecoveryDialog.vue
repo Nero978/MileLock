@@ -1,5 +1,4 @@
 <script setup>
-import { Dialog } from 'tdesign-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDapp } from '../../composables/useDapp.js'
@@ -36,7 +35,7 @@ async function recover() {
 </script>
 
 <template>
-  <Dialog
+  <t-dialog
     v-model:visible="visible"
     :header="t('wallet.recovery.title')"
     width="min(28rem, calc(100vw - 2rem))"
@@ -45,5 +44,5 @@ async function recover() {
   >
     <p v-if="walletIssue">{{ t('wallet.recovery.' + walletIssue) }}</p>
     <p v-if="attempted && walletMessage" role="alert">{{ t(walletMessage) }}</p>
-  </Dialog>
+  </t-dialog>
 </template>

@@ -1,6 +1,5 @@
 <script setup>
 import { api } from '../api/client.js'
-import { Button, Card, MessagePlugin, Title } from 'tdesign-vue-next'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -30,13 +29,13 @@ onMounted(checkStatus)
 <template>
   <div class="shell status-page">
     <section class="intro">
-      <Title level="h1">{{ t('status.title') }}</Title>
+      <t-title level="h1">{{ t('status.title') }}</t-title>
     </section>
-    <Card :title="t('status.api')">
-      <Button variant="outline" :loading="loading" @click="checkStatus">{{
+    <t-card :title="t('status.api')">
+      <t-button variant="outline" :loading="loading" @click="checkStatus">{{
         t('status.retry')
-      }}</Button>
-    </Card>
+      }}</t-button>
+    </t-card>
   </div>
 </template>
 

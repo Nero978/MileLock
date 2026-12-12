@@ -1,6 +1,5 @@
 <script setup>
 import { BrowserProvider } from 'ethers'
-import { Button, Card, Form, FormItem, Input, Select, Tag, Title } from 'tdesign-vue-next'
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -104,60 +103,64 @@ function openProject() {
 
 <template>
   <section class="intro list-toolbar">
-    <Title level="h1">{{ t('ui.projects') }}</Title>
-    <Button @click="router.push({ name: 'project-new' })">{{ t('work.createProject') }}</Button>
+    <t-title level="h1">{{ t('ui.projects') }}</t-title>
+    <t-button @click="router.push({ name: 'project-new' })">{{ t('work.createProject') }}</t-button>
   </section>
   <WalletRecoveryDialog v-model="recovery" />
-  <Card>
-    <Form :data="search" layout="inline" @submit="openProject">
-      <FormItem :label="t('work.projectId')" name="id">
-        <Input v-model="search.id" maxlength="78" :input-props="{ inputmode: 'numeric' }" />
-      </FormItem>
-      <FormItem
-        ><Button type="submit" variant="outline">{{ t('work.open') }}</Button></FormItem
+  <t-card>
+    <t-form :data="search" layout="inline" @submit="openProject">
+      <t-form-item :label="t('work.projectId')" name="id">
+        <t-input v-model="search.id" maxlength="78" :input-props="{ inputmode: 'numeric' }" />
+      </t-form-item>
+      <t-form-item
+        ><t-button type="submit" variant="outline">{{ t('work.open') }}</t-button></t-form-item
       >
-    </Form>
+    </t-form>
     <p v-if="searchError" role="alert">{{ t('work.errors.projectId') }}</p>
-  </Card>
+  </t-card>
 
   <div v-if="walletIssue && !ready" class="list-toolbar" role="status">
     <p>{{ t('wallet.recovery.' + walletIssue) }}</p>
-    <Button variant="outline" size="small" @click="recovery = true">{{
+    <t-button variant="outline" size="small" @click="recovery = true">{{
       t('wallet.recovery.open')
-    }}</Button>
+    }}</t-button>
   </div>
   <p v-else-if="!loadingDeployment && !deployment" role="status">{{ t('work.noDeployment') }}</p>
   <p v-if="loadingDeployment || loading" role="status">{{ t('work.loading') }}</p>
   <div v-if="failed" class="list-toolbar" role="status">
     <p>{{ t('work.errors.read') }}</p>
-    <Button variant="outline" size="small" @click="loadPage()">{{ t('status.retry') }}</Button>
+    <t-button variant="outline" size="small" @click="loadPage()">{{ t('status.retry') }}</t-button>
   </div>
 
-  <Card v-if="ready && !loading && !failed" class="list-card">
+  <t-card v-if="ready && !loading && !failed" class="list-card">
     <div class="list-filters">
       <span>{{ t('dashboard.filterPage') }}</span>
-      <Select v-model="role" :options="roleOptions" :aria-label="t('dashboard.allRoles')" />
-      <Select v-model="status" :options="statusOptions" :aria-label="t('dashboard.allStatuses')" />
+      <t-select v-model="role" :options="roleOptions" :aria-label="t('dashboard.allRoles')" />
+      <t-select
+        v-model="status"
+        :options="statusOptions"
+        :aria-label="t('dashboard.allStatuses')"
+      />
     </div>
     <ul v-if="visibleProjects.length" class="project-list">
       <li v-for="item in visibleProjects" :key="String(item.id)">
         <RouterLink :to="{ name: 'project-detail', params: { id: String(item.id) } }">{{
           t('work.projectNumber', { id: String(item.id) })
         }}</RouterLink>
-        <Tag variant="light">{{ t('work.roles.' + roleOf(item, account)) }}</Tag>
+        <t-tag variant="light">{{ t('work.roles.' + roleOf(item, account)) }}</t-tag>
         <span>{{ t(item.accepted ? 'work.accepted' : 'work.awaitingAcceptance') }}</span>
       </li>
     </ul>
     <p v-else>{{ t('dashboard.noProjects') }}</p>
     <div v-if="pages.length > 1 || next !== null" class="list-pagination">
-      <Button variant="outline" :disabled="pages.length <= 1" @click="newer">{{
+      <t-button variant="outline" :disabled="pages.length <= 1" @click="newer">{{
         t('dashboard.newer')
-      }}</Button>
-      <Button variant="outline" :disabled="next === null" @click="older">{{
+      }}</t-button>
+      <t-button variant="outline" :disabled="next === null" @click="older">{{
         t('dashboard.older')
-      }}</Button>
+      }}</t-button>
     </div>
-  </Card>
+  </t-card>
 </template>
 
 <style scoped>

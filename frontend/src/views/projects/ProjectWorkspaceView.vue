@@ -1,18 +1,5 @@
 <script setup>
 import { BrowserProvider, isError } from 'ethers'
-import {
-  Button,
-  Card,
-  Form,
-  FormItem,
-  Input,
-  MessagePlugin,
-  Paragraph,
-  Select,
-  Tag,
-  Textarea,
-  Title,
-} from 'tdesign-vue-next'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -324,19 +311,19 @@ function addMilestone({ validateResult }) {
 
 <template>
   <section class="intro workspace-intro">
-    <Title level="h1">{{
+    <t-title level="h1">{{
       t(route.name === 'project-new' ? 'work.createProject' : 'work.title')
-    }}</Title>
-    <Paragraph v-if="route.name !== 'project-new'">{{ t('work.description') }}</Paragraph>
+    }}</t-title>
+    <t-paragraph v-if="route.name !== 'project-new'">{{ t('work.description') }}</t-paragraph>
   </section>
   <WalletRecoveryDialog v-model="recoveryVisible" />
   <div class="workspace-layout">
     <div class="workspace-detail">
       <div v-if="walletIssue" class="wallet-recovery" role="status">
         <span>{{ t('wallet.recovery.' + walletIssue) }}</span>
-        <Button size="small" variant="outline" @click="recoveryVisible = true">
+        <t-button size="small" variant="outline" @click="recoveryVisible = true">
           {{ t('wallet.recovery.open') }}
-        </Button>
+        </t-button>
       </div>
       <p v-else-if="!loadingDeployment && !deployment">{{ t('work.noDeployment') }}</p>
       <a
@@ -350,35 +337,43 @@ function addMilestone({ validateResult }) {
       </a>
 
       <template v-if="canRead">
-        <Card
+        <t-card
           v-if="walletMatchesSession && route.name === 'project-new'"
           :title="t('work.createProject')"
         >
-          <Form class="workspace-form" :data="newProject" @submit="createProject">
+          <t-form class="workspace-form" :data="newProject" @submit="createProject">
             <div class="form-columns">
-              <FormItem :label="t('work.roles.freelancer')" name="freelancer" :rules="requiredRule">
-                <Input v-model="newProject.freelancer" autocomplete="off" placeholder="0x…" />
-              </FormItem>
-              <FormItem :label="t('work.roles.arbitrator')" name="arbitrator" :rules="requiredRule">
-                <Input v-model="newProject.arbitrator" autocomplete="off" placeholder="0x…" />
-              </FormItem>
+              <t-form-item
+                :label="t('work.roles.freelancer')"
+                name="freelancer"
+                :rules="requiredRule"
+              >
+                <t-input v-model="newProject.freelancer" autocomplete="off" placeholder="0x…" />
+              </t-form-item>
+              <t-form-item
+                :label="t('work.roles.arbitrator')"
+                name="arbitrator"
+                :rules="requiredRule"
+              >
+                <t-input v-model="newProject.arbitrator" autocomplete="off" placeholder="0x…" />
+              </t-form-item>
             </div>
             <div class="workspace-actions">
-              <Button type="submit" :disabled="busy">{{ t('work.createProject') }}</Button>
-              <Button variant="outline" @click="router.push({ name: 'projects' })">
+              <t-button type="submit" :disabled="busy">{{ t('work.createProject') }}</t-button>
+              <t-button variant="outline" @click="router.push({ name: 'projects' })">
                 {{ t('dashboard.cancel') }}
-              </Button>
+              </t-button>
             </div>
-          </Form>
-        </Card>
-        <Card v-if="project" :title="t('work.projectNumber', { id: String(project.id) })">
+          </t-form>
+        </t-card>
+        <t-card v-if="project" :title="t('work.projectNumber', { id: String(project.id) })">
           <template #actions>
-            <Button size="small" variant="outline" :loading="loading" @click="refresh">
+            <t-button size="small" variant="outline" :loading="loading" @click="refresh">
               {{ t('status.retry') }}
-            </Button>
+            </t-button>
           </template>
           <p>
-            <Tag theme="primary" variant="light">{{ t('work.roles.' + role) }}</Tag>
+            <t-tag theme="primary" variant="light">{{ t('work.roles.' + role) }}</t-tag>
             {{ t(project.accepted ? 'work.accepted' : 'work.awaitingAcceptance') }}
           </p>
           <dl class="project-roles">
@@ -387,7 +382,7 @@ function addMilestone({ validateResult }) {
               <dd class="wallet-address">{{ project[key] }}</dd>
             </template>
           </dl>
-          <Form
+          <t-form
             v-if="canViewProfile && sessionUser"
             class="workspace-form"
             :data="profile"
@@ -395,31 +390,31 @@ function addMilestone({ validateResult }) {
           >
             <h3>{{ t('work.profile.title') }}</h3>
             <p class="input-hint">{{ t('work.profile.hint') }}</p>
-            <FormItem :label="t('work.profile.name')" name="name">
-              <Input v-model="profile.name" :readonly="!canEditProfile" maxlength="120" />
-            </FormItem>
-            <FormItem :label="t('work.profile.brief')" name="brief">
-              <Textarea
+            <t-form-item :label="t('work.profile.name')" name="name">
+              <t-input v-model="profile.name" :readonly="!canEditProfile" maxlength="120" />
+            </t-form-item>
+            <t-form-item :label="t('work.profile.brief')" name="brief">
+              <t-textarea
                 v-model="profile.brief"
                 :readonly="!canEditProfile"
                 :autosize="{ minRows: 2, maxRows: 6 }"
                 maxlength="8000"
               />
-            </FormItem>
-            <FormItem :label="t('work.profile.requirements')" name="requirements">
-              <Textarea
+            </t-form-item>
+            <t-form-item :label="t('work.profile.requirements')" name="requirements">
+              <t-textarea
                 v-model="profile.requirements"
                 :readonly="!canEditProfile"
                 :autosize="{ minRows: 3, maxRows: 8 }"
                 maxlength="16000"
               />
-            </FormItem>
-            <Button v-if="canEditProfile" type="submit" :loading="profileSaving">
+            </t-form-item>
+            <t-button v-if="canEditProfile" type="submit" :loading="profileSaving">
               {{ t('work.profile.save') }}
-            </Button>
+            </t-button>
             <p v-else class="input-hint">{{ t('work.profile.readOnly') }}</p>
-          </Form>
-          <Form
+          </t-form>
+          <t-form
             v-if="walletMatchesSession && role === 'client' && !project.accepted"
             class="workspace-form"
             :data="terms"
@@ -428,9 +423,9 @@ function addMilestone({ validateResult }) {
             <h3>{{ t('work.addMilestone') }}</h3>
             <TermsFields v-model="terms" />
             <p class="input-hint">{{ t('work.hashNote') }}</p>
-            <Button type="submit" :disabled="busy">{{ t('work.addMilestone') }}</Button>
-          </Form>
-          <Button
+            <t-button type="submit" :disabled="busy">{{ t('work.addMilestone') }}</t-button>
+          </t-form>
+          <t-button
             v-if="walletMatchesSession && role === 'freelancer' && !project.accepted"
             :disabled="busy || !project.milestoneCount"
             @click="
@@ -438,10 +433,10 @@ function addMilestone({ validateResult }) {
             "
           >
             {{ t('work.acceptProject') }}
-          </Button>
+          </t-button>
           <div v-if="project.milestones.length" class="milestone-picker">
             <span>{{ t('work.milestones') }}</span>
-            <Select
+            <t-select
               :value="String(activeMilestone.id)"
               :options="milestoneOptions"
               :aria-label="t('work.milestones')"
@@ -449,7 +444,7 @@ function addMilestone({ validateResult }) {
             />
           </div>
           <p v-else>{{ t('work.noMilestones') }}</p>
-        </Card>
+        </t-card>
         <p v-else-if="route.name !== 'project-new' && !loading && !readStatus">
           {{ t('work.selectProject') }}
         </p>
