@@ -129,6 +129,8 @@ jobs:
                 jq -e --arg sha "$RELEASE_SHA" '.commit.id == $sha' <<< "$deploy" >/dev/null
                 curl -fsS --retry 4 --max-time 30 "${RENDER_API_ORIGIN%/}/api/health" |
                   jq -e '.service == "milelock-api" and .status == "ok"' >/dev/null
+                curl -fsS --retry 4 --max-time 30 "${RENDER_API_ORIGIN%/}/api/ready" |
+                  jq -e '.status == "ok" and .database == "connected"' >/dev/null
                 exit 0
                 ;;
               deactivated|build_failed|pre_deploy_failed|update_failed|canceled)

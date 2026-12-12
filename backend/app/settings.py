@@ -1,0 +1,54 @@
+from functools import cache
+from urllib.parse import urlsplit
+
+from pydantic import AnyHttpUrl, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    mysql_host: str = ""
+    mysql_port: int = 3306
+    mysql_database: str = "milelock"
+    mysql_user: str = "milelock"
+    mysql_password: SecretStr = SecretStr("")
+    auth_origin: AnyHttpUrl = AnyHttpUrl("http://localhost:5173")
+    auth_cookie_secure: bool = True
+
+    @field_validator("auth_origin")
+    @classmethod
+    def validate_origin(cls, value: AnyHttpUrl) -> AnyHttpUrl:
+        parts = urlsplit(str(value))
+        if (
+            parts.username
+            or parts.password
+            or parts.path not in ("", "/")
+            or parts.query
+            or parts.fragment
+        ):
+            raise ValueError("AUTH_ORIGIN must be a URL origin without credentials, path, or query")
+        return value
+
+    @property
+    def origin(self) -> str:
+        return str(self.auth_origin).rstrip("/")
+
+    def database_url(self) -> URL:
+        if not self.mysql_host:
+            raise ValueError("Set MYSQL_HOST and the MySQL credentials")
+        return URL.create(
+            "mysql+pymysql",
+            username=self.mysql_user,
+            password=self.mysql_password.get_secret_value(),
+            host=self.mysql_host,
+            port=self.mysql_port,
+            database=self.mysql_database,
+            query={"charset": "utf8mb4"},
+        )
+
+
+@cache
+def get_settings() -> Settings:
+    return Settings()

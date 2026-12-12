@@ -12,6 +12,7 @@ const router = createRouter({
   routes: [
     { path: '/', component: HomeView },
     { path: '/status', component: StatusView },
+    { path: '/projects', component: () => import('./workspace/ProjectWorkspace.vue') },
   ],
 })
 

@@ -12,3 +12,4 @@ contracts/cache/
 contracts/out/
 .wrangler/
 contracts/broadcast/
+frontend/public/deployment.json

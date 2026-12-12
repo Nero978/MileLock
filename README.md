@@ -2,11 +2,11 @@
 
 *Milestone Escrow with Change Orders and Dispute Resolution*
 
-MileLock 是面向小企业和自由职业者的里程碑付款托管课程项目。产品范围见 [项目摘要](PROJECT.md)。
+MileLock 是面向小企业和自由职业者的里程碑付款托管课程项目。产品范围见 [项目摘要](docs/PROJECT.md)。
 
 | 目录 | 内容 |
 | --- | --- |
-| `backend/` | Python 3.12、uv、FastAPI、可选 MySQL 连接检查和 Ruff |
+| `backend/` | Python 3.12、uv、FastAPI、SQLAlchemy、Alembic 和 Ruff |
 | `frontend/` | Vue 3 SPA、Vue Router、Vite、TDesign Vue Next、ESLint 和 Prettier |
 | `contracts/` | 可在 Remix 上传部署的四个 Solidity 合约，以及 Foundry 流程测试 |
 
@@ -19,10 +19,12 @@ MileLock 是面向小企业和自由职业者的里程碑付款托管课程项�
 ```bash
 cd backend
 uv sync --locked
+cp .env.example .env # 填写你自己的 MySQL 参数后继续
+uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
 
-打开 [FastAPI 文档](http://127.0.0.1:8000/docs)。`GET /api/health` 检查 API，`GET /api/ready` 在配置 MySQL 时检查数据库连接。使用 MySQL 时复制 `.env.example` 为 `.env`，填写已有数据库和用户，再通过 `uv run --env-file .env uvicorn app.main:app --reload` 启动。
+打开 [FastAPI 文档](http://127.0.0.1:8000/docs)。`GET /api/health` 检查 API，`GET /api/ready` 在配置 MySQL 时检查数据库连接。API 和 Alembic 都从 `backend/.env` 读取配置。数据库和用户由组员自行创建。默认本地前端为 `http://localhost:5173`，若使用其他端口或域名，请同步修改 `AUTH_ORIGIN`。
 
 **前端**
 
@@ -60,8 +62,8 @@ npm run dev
 4. 在另一个里程碑可演示变更单或争议。变更单在首次提交交付前提出，提议方自动同意，另一方调用 `setApproval(proposalId, true)`，客户用 `applyChange(proposalId)` 激活。已托管时随交易补足差额。服务方提交交付时传入更新后的版本号。
 5. 交付后，客户或服务方可调用 `openDispute(milestoneId, evidenceHash)`。仲裁员调用 `rule(milestoneId, freelancerShare)`，客户和服务方分别提取自己的份额。
 
-当前版本面向本地链和测试网。浏览器界面提供钱包连接和 API 状态，合约业务流程通过 Remix 或 Foundry 验证。业务页面、MySQL 数据模型和链上事件同步属于后续项目开发。合约中的截止日是可查询的条款，超时后没有自动结算。
+当前版本面向本地链和测试网。浏览器界面已支持钱包签名登录和项目工作台。连接 Sepolia 后可以创建项目、管理里程碑、处理变更单与争议。页面读取已发布的 `/deployment.json`。如在本机演示，可将有效的地址清单放在 `frontend/public/deployment.json`，或在同一个公开演示入口访问。合约中的截止日是可查询的条款，超时后没有自动结算。
 
 ## 发版与部署
 
-使用 [发布与部署说明](DEPLOYMENT.md) 配置 GitHub Actions、Sepolia、Cloudflare Workers 和 Render。Remix 也可连接 MetaMask 与已部署的 Sepolia 合约交互。
+使用 [发布与部署说明](docs/DEPLOYMENT.md) 配置 GitHub Actions、Sepolia、Cloudflare Workers 和 Render。Remix 也可连接 MetaMask 与已部署的 Sepolia 合约交互。
