@@ -186,4 +186,9 @@ function decide({ validateResult }) {
 .detail-grid dt {
   font-weight: 650;
 }
+
+.wallet-address {
+  overflow-wrap: anywhere;
+  font-family: monospace;
+}
 </style>

@@ -1,5 +1,5 @@
 <script setup>
-import { MessagePlugin } from 'tdesign-vue-next'
+import { Link, MessagePlugin, Text } from 'tdesign-vue-next'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -38,10 +38,12 @@ watch(
   <section class="auth-page">
     <div class="auth-story">
       <img src="/brand/milelock-icon.svg" alt="" width="72" height="72" />
-      <p class="eyebrow">MILELOCK · SEPOLIA</p>
+      <p class="eyebrow"><Text strong theme="secondary">MILELOCK · SEPOLIA</Text></p>
       <h2>{{ t('home.summaryTitle') }}</h2>
       <p>{{ t('home.summaryDescription') }}</p>
-      <RouterLink to="/">{{ t('ui.backHome') }} →</RouterLink>
+      <RouterLink v-slot="{ href, navigate }" to="/" custom>
+        <Link theme="primary" :href="href" @click="navigate">{{ t('ui.backHome') }}</Link>
+      </RouterLink>
     </div>
     <div class="login-page">
       <div class="login-intro">
@@ -88,7 +90,7 @@ html[theme-mode='dark'] .auth-page {
   min-width: 0;
 }
 .login-page :deep(.t-card) {
-  border-radius: var(--ml-radius);
+  border-radius: var(--td-radius-extraLarge);
   box-shadow: var(--td-shadow-2);
 }
 .login-intro {

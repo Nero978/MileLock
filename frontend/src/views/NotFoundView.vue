@@ -1,13 +1,18 @@
 <script setup>
+import { Button, Text, Title, Paragraph } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n({ useScope: 'global' })
 </script>
 <template>
   <section class="not-found shell">
-    <p class="eyebrow">404</p>
-    <h1>{{ t('ui.notFound') }}</h1>
-    <p>{{ t('ui.notFoundDescription') }}</p>
-    <RouterLink class="primary-link" to="/">{{ t('ui.backHome') }} →</RouterLink>
+    <p class="eyebrow"><Text strong theme="secondary">404</Text></p>
+    <Title level="h1">{{ t('ui.notFound') }}</Title>
+    <Paragraph>{{ t('ui.notFoundDescription') }}</Paragraph>
+    <RouterLink v-slot="{ href, navigate }" to="/" custom>
+      <Button tag="a" theme="primary" :href="href" size="large" @click="navigate">{{
+        t('ui.backHome')
+      }}</Button>
+    </RouterLink>
   </section>
 </template>
 
@@ -16,7 +21,6 @@ const { t } = useI18n({ useScope: 'global' })
   padding-block: 7rem;
 }
 .not-found h1 {
-  font-size: clamp(2rem, 5vw, 4rem);
   margin-block: 1rem;
 }
 </style>
