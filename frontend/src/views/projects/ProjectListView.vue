@@ -1,4 +1,6 @@
 <script setup>
+import PageHeader from '../../components/common/PageHeader.vue'
+import ProjectTable from '../../components/common/ProjectTable.vue'
 import DataSkeleton from '../../components/common/DataSkeleton.vue'
 import { BrowserProvider } from 'ethers'
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
@@ -6,13 +8,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import WalletRecoveryDialog from '../../components/common/WalletRecoveryDialog.vue'
 import { useDapp } from '../../composables/useDapp.js'
-import {
-  chainId,
-  getContracts,
-  projectIdOf,
-  readProjectPage,
-  roleOf,
-} from '../../contracts/milelock.js'
+import { chainId, getContracts, projectIdOf, readProjectPage } from '../../contracts/milelock.js'
 
 const { t } = useI18n({ useScope: 'global' })
 const router = useRouter()
@@ -29,13 +25,6 @@ const loading = ref(false)
 const failed = ref(false)
 const role = ref('all')
 const status = ref('all')
-const visibleProjects = computed(() =>
-  projects.value.filter(
-    (item) =>
-      (role.value === 'all' || roleOf(item, account.value) === role.value) &&
-      (status.value === 'all' || item.accepted === (status.value === 'accepted')),
-  ),
-)
 const roleOptions = computed(() => [
   { value: 'all', label: t('dashboard.allRoles') },
   ...['client', 'freelancer', 'arbitrator', 'viewer'].map((value) => ({
@@ -47,12 +36,6 @@ const statusOptions = computed(() => [
   { value: 'all', label: t('dashboard.allStatuses') },
   { value: 'accepted', label: t('work.accepted') },
   { value: 'pending', label: t('work.awaitingAcceptance') },
-])
-const columns = computed(() => [
-  { colKey: 'id', title: t('work.projectId'), minWidth: 128 },
-  { colKey: 'role', title: t('dashboard.role'), minWidth: 130 },
-  { colKey: 'accepted', title: t('dashboard.status'), minWidth: 178 },
-  { colKey: 'milestoneCount', title: t('work.milestones'), align: 'right', minWidth: 124 },
 ])
 let requestId = 0
 
@@ -69,11 +52,7 @@ async function loadPage(cursor = pages.value.at(-1)) {
     const { registry } = getContracts(deployment.value.contracts, provider)
     const result = await readProjectPage(registry, await provider.getBlockNumber(), cursor)
     if (current !== requestId) return
-    projects.value = result.projects.map((item) => ({
-      ...item,
-      id: String(item.id),
-      milestoneCount: String(item.milestoneCount),
-    }))
+    projects.value = result.projects
     next.value = result.next
   } catch {
     if (current === requestId) failed.value = true
@@ -114,70 +93,59 @@ function openProject() {
 </script>
 
 <template>
-  <section class="intro list-toolbar">
-    <t-title level="h1">{{ t('ui.projects') }}</t-title>
+  <PageHeader :title="t('ui.projects')">
     <t-button @click="router.push({ name: 'project-new' })">{{ t('work.createProject') }}</t-button>
-  </section>
+  </PageHeader>
   <WalletRecoveryDialog v-model="recovery" />
   <t-card>
-    <t-form :data="search" layout="inline" @submit="openProject">
-      <t-form-item :label="t('work.projectId')" name="id">
-        <t-input v-model="search.id" maxlength="78" :input-props="{ inputmode: 'numeric' }" />
-      </t-form-item>
-      <t-form-item
-        ><t-button type="submit" variant="outline">{{ t('work.open') }}</t-button></t-form-item
-      >
-    </t-form>
-    <t-alert v-if="searchError" theme="error" :message="t('work.errors.projectId')" />
-  </t-card>
-
-  <div v-if="walletIssue && !ready" class="list-toolbar" role="status">
-    <p>{{ t('wallet.recovery.' + walletIssue) }}</p>
-    <t-button variant="outline" size="small" @click="recovery = true">{{
-      t('wallet.recovery.open')
-    }}</t-button>
-  </div>
-  <p v-else-if="!loadingDeployment && !deployment" role="status">{{ t('work.noDeployment') }}</p>
-  <DataSkeleton v-if="loadingDeployment || !walletReady" />
-  <div v-if="failed" class="list-toolbar" role="status">
-    <p>{{ t('work.errors.read') }}</p>
-    <t-button variant="outline" size="small" @click="loadPage()">{{ t('status.retry') }}</t-button>
-  </div>
-
-  <t-card v-if="ready && !failed" class="list-card">
     <div class="list-filters">
-      <span>{{ t('dashboard.filterPage') }}</span>
-      <t-select v-model="role" :options="roleOptions" :aria-label="t('dashboard.allRoles')" />
-      <t-select
-        v-model="status"
-        :options="statusOptions"
-        :aria-label="t('dashboard.allStatuses')"
-      />
-    </div>
-    <t-table row-key="id" :columns="columns" :data="visibleProjects" :loading="loading" hover>
-      <template #id="{ row }">
-        <RouterLink class="numeric" :to="{ name: 'project-detail', params: { id: row.id } }">{{
-          t('work.projectNumber', { id: row.id })
-        }}</RouterLink>
+      <t-form :data="search" @submit="openProject">
+        <t-input
+          v-model="search.id"
+          clearable
+          :placeholder="t('work.projectId')"
+          :aria-label="t('work.projectId')"
+          maxlength="78"
+          :input-props="{ inputmode: 'numeric' }"
+          @change="searchError = false"
+        />
+        <t-button type="submit" variant="outline">{{ t('work.open') }}</t-button>
+      </t-form>
+      <template v-if="ready">
+        <span>{{ t('dashboard.filterPage') }}</span>
+        <t-select v-model="role" :options="roleOptions" :aria-label="t('dashboard.allRoles')" />
+        <t-select
+          v-model="status"
+          :options="statusOptions"
+          :aria-label="t('dashboard.allStatuses')"
+        />
       </template>
-      <template #role="{ row }">{{ t('work.roles.' + roleOf(row, account)) }}</template>
-      <template #accepted="{ row }"
-        ><t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
-          t(row.accepted ? 'work.accepted' : 'work.awaitingAcceptance')
-        }}</t-tag></template
-      >
-      <template #milestoneCount="{ row }"
-        ><span class="numeric">{{ row.milestoneCount }}</span></template
-      >
-      <template #empty
-        ><t-empty v-if="!loading" size="small" :title="t('dashboard.noProjects')" /><span
-          v-else
-          role="status"
-          >{{ t('work.loading') }}</span
-        ></template
-      >
-    </t-table>
-    <div v-if="pages.length > 1 || next !== null" class="list-pagination">
+    </div>
+    <t-alert v-if="searchError" theme="error" :message="t('work.errors.projectId')" />
+    <div v-if="walletIssue && !ready" class="list-toolbar" role="status">
+      <p>{{ t('wallet.recovery.' + walletIssue) }}</p>
+      <t-button variant="outline" size="small" @click="recovery = true">{{
+        t('wallet.recovery.open')
+      }}</t-button>
+    </div>
+    <p v-else-if="!loadingDeployment && !deployment" role="status">{{ t('work.noDeployment') }}</p>
+    <DataSkeleton v-if="loadingDeployment || !walletReady" />
+    <div v-if="failed" class="list-toolbar" role="status">
+      <p>{{ t('work.errors.read') }}</p>
+      <t-button variant="outline" size="small" @click="loadPage()">{{
+        t('status.retry')
+      }}</t-button>
+    </div>
+
+    <ProjectTable
+      v-if="ready && !failed"
+      :projects="projects"
+      :role="role"
+      :status="status"
+      :empty="t('dashboard.noProjects')"
+      :loading="loading"
+    />
+    <div v-if="!failed && (pages.length > 1 || next !== null)" class="list-pagination">
       <t-button variant="outline" :disabled="loading || pages.length <= 1" @click="newer">{{
         t('dashboard.newer')
       }}</t-button>
@@ -200,21 +168,33 @@ function openProject() {
 .list-toolbar {
   justify-content: space-between;
 }
-.list-card {
-  margin-block-start: 1rem;
-}
-.list-filters :deep(.t-select) {
-  width: min(100%, 15rem);
-}
 .list-filters {
-  margin-bottom: 1rem;
+  margin-bottom: 16px;
+}
+.list-filters form {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 400px;
+  margin-right: auto;
+}
+.list-filters :deep(.t-select__wrap) {
+  flex: 0 1 160px;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .list-filters form,
+  .list-filters span {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .list-filters :deep(.t-select__wrap) {
+    flex: 1 1 110px;
+  }
 }
 .list-pagination {
   margin-top: 1rem;
   justify-content: flex-end;
-}
-.numeric {
-  overflow-wrap: anywhere;
-  color: var(--td-brand-color);
 }
 </style>

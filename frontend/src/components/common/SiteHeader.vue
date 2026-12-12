@@ -6,21 +6,20 @@ import { useRoute, useRouter } from 'vue-router'
 import { localeOptions } from '../../i18n/index.js'
 import { useDapp } from '../../composables/useDapp.js'
 import { useThemeStore } from '../../stores/theme.js'
-import { computed } from 'vue'
+import { shortAddress, copyAddress } from '../../utils/address.js'
+import { explorer } from '../../contracts/milelock.js'
+import { sessionUser } from '../../api/session.js'
+import { computed, ref } from 'vue'
 const { locale, t } = useI18n({ useScope: 'global' })
-const { authenticated, signOut } = useDapp()
+const mobileNav = ref(false)
+const { authenticated, onSepolia, walletMatchesSession, signOut } = useDapp()
 const themeStore = useThemeStore()
 const { setting } = storeToRefs(themeStore)
 const { setTheme } = themeStore
 const route = useRoute()
 const router = useRouter()
 const activeMenu = computed(() => {
-  if (
-    route.name === 'dashboard' ||
-    route.path === '/projects' ||
-    route.path.startsWith('/projects/')
-  )
-    return 'workspace'
+  if (route.meta.requiresAuth) return 'workspace'
   return route.name === 'status' ? 'status' : ''
 })
 const themes = computed(() =>
@@ -40,6 +39,20 @@ const languages = computed(() =>
     active: locale.value === value,
   })),
 )
+const address = computed(() => sessionUser.value?.wallet_address)
+const walletMenu = computed(() => [
+  { value: 'wallet', content: t('wallet.title') },
+  { value: 'copy', content: t('ui.copy') },
+  { value: 'explore', content: t('ui.explore') },
+  { value: 'logout', content: t('work.auth.signOut'), divider: true },
+])
+function walletAction({ value }) {
+  if (value === 'wallet') return router.push('/wallet')
+  if (value === 'copy') return copyAddress(address.value, t)
+  if (value === 'explore')
+    return window.open(explorer + '/address/' + address.value, '_blank', 'noopener,noreferrer')
+  if (value === 'logout') return logout()
+}
 async function logout() {
   await signOut()
   if (!authenticated.value) await router.replace({ name: 'login' })
@@ -50,6 +63,16 @@ async function logout() {
     <nav :aria-label="t('nav.main')">
       <t-head-menu class="site-menu" expand-type="normal" :value="activeMenu">
         <template #logo>
+          <slot name="navigation">
+            <t-button
+              class="mobile-nav"
+              variant="text"
+              shape="square"
+              :aria-label="t('nav.main')"
+              @click="mobileNav = true"
+              ><template #icon><MenuUnfoldIcon /></template
+            ></t-button>
+          </slot>
           <RouterLink class="brand" to="/" aria-label="MileLock">
             <img src="/brand/milelock-logo.svg" alt="MileLock" width="153" height="36" />
           </RouterLink>
@@ -107,14 +130,43 @@ async function logout() {
               <template #icon><TranslateIcon :size="20" /></template>
             </t-button>
           </t-dropdown>
-          <t-button v-if="authenticated" variant="outline" @click="logout">{{
-            t('work.auth.signOut')
-          }}</t-button>
+          <template v-if="authenticated && address">
+            <t-tag
+              v-if="walletMatchesSession && onSepolia"
+              class="network"
+              theme="success"
+              variant="light"
+              >Sepolia</t-tag
+            >
+            <t-dropdown
+              :options="walletMenu"
+              trigger="click"
+              placement="bottom-right"
+              @click="walletAction"
+            >
+              <t-button variant="outline" :aria-label="t('wallet.title') + ' ' + address"
+                >{{ shortAddress(address) }}<ChevronDownIcon
+              /></t-button>
+            </t-dropdown>
+          </template>
           <t-button v-else @click="router.push('/login')">{{ t('home.login') }}</t-button>
         </template>
       </t-head-menu>
     </nav>
   </t-header>
+  <t-drawer
+    v-if="!$slots.navigation"
+    v-model:visible="mobileNav"
+    placement="left"
+    :header="t('nav.main')"
+    :footer="false"
+    size="min(280px,85vw)"
+  >
+    <t-menu :value="activeMenu" width="100%" @change="mobileNav = false">
+      <t-menu-item value="workspace" router-link to="/dashboard">{{ t('work.title') }}</t-menu-item>
+      <t-menu-item value="status" router-link to="/status">{{ t('nav.systemStatus') }}</t-menu-item>
+    </t-menu></t-drawer
+  >
 </template>
 
 <style scoped>
@@ -167,32 +219,42 @@ html[theme-mode='dark'] .brand img {
   flex-shrink: 0;
   color: var(--td-text-color-secondary);
 }
-@media (max-width: 40rem) {
+.mobile-nav {
+  display: none;
+}
+@media (max-width: 960px) {
+  .network {
+    display: none;
+  }
+}
+@media (max-width: 768px) {
+  .mobile-nav {
+    display: inline-flex;
+  }
   .site-menu :deep(.t-head-menu__inner) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    height: auto;
-    padding-block: 0.5rem;
-    gap: 0.25rem 0.5rem;
+    padding-inline: 8px;
+    gap: 4px;
   }
   .site-header .site-menu :deep(.t-menu__logo:not(:empty)) {
     margin: 0;
+    min-width: 0;
+    flex: 1;
+  }
+  .site-menu :deep(.t-head-menu__inner > .t-menu) {
+    display: none;
   }
   .site-menu .brand {
-    width: min(100%, 8rem);
     min-width: 0;
+    flex-shrink: 1;
   }
   .site-menu .brand img {
-    width: 100%;
+    max-width: 100%;
+    width: 112px;
     height: auto;
   }
   .site-header .site-menu :deep(.t-menu__operations:not(:empty)) {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .site-menu :deep(.t-head-menu__inner > .t-menu) {
-    grid-column: 1 / -1;
-    flex-wrap: wrap;
+    flex-shrink: 0;
+    gap: 0;
   }
 }
 </style>

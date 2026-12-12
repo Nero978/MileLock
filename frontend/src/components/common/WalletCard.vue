@@ -1,4 +1,5 @@
 <script setup>
+import WalletAddress from './WalletAddress.vue'
 import DataSkeleton from './DataSkeleton.vue'
 import { useI18n } from 'vue-i18n'
 import { useDapp } from '../../composables/useDapp.js'
@@ -29,7 +30,7 @@ const {
 <template>
   <t-card :title="title ?? t('wallet.title')">
     <DataSkeleton v-if="!walletReady" /><template v-else-if="account">
-      <p class="wallet-address">{{ account }}</p>
+      <WalletAddress :address="account" />
       <div v-if="onSepolia">
         <p>{{ t('wallet.connected') }}</p>
         <t-button v-if="walletMatchesSession" variant="outline" @click="signOut">
@@ -48,10 +49,3 @@ const {
     }}</t-button>
   </t-card>
 </template>
-
-<style scoped>
-.wallet-address {
-  overflow-wrap: anywhere;
-  font-family: monospace;
-}
-</style>

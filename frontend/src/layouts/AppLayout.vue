@@ -25,7 +25,9 @@ onUnmounted(sidebar.closeMobile)
 <template>
   <t-layout class="app-layout">
     <SkipLink />
-    <SiteHeader />
+    <SiteHeader
+      ><template #navigation><SidebarToggle v-if="sidebar.isMobile" /></template
+    ></SiteHeader>
     <t-layout class="app-frame">
       <t-aside v-if="!sidebar.isMobile && !sidebar.collapsed" class="app-sidebar" width="232px">
         <div class="sidebar-toolbar">
@@ -49,7 +51,7 @@ onUnmounted(sidebar.closeMobile)
         <WorkspaceSidebar id="workspace-mobile-navigation" @navigate="sidebar.closeMobile" />
       </t-drawer>
       <t-content id="main-content" ref="mainContent" class="app-main" tabindex="-1">
-        <div v-if="sidebar.isMobile || sidebar.collapsed" class="content-toolbar">
+        <div v-if="!sidebar.isMobile && sidebar.collapsed" class="content-toolbar">
           <SidebarToggle />
         </div>
         <RouterView />
@@ -93,7 +95,7 @@ onUnmounted(sidebar.closeMobile)
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  background: var(--td-bg-color-container);
+  background: var(--td-bg-color-page);
   padding: 0 clamp(1rem, 3vw, 3rem) 3rem;
 }
 .content-toolbar {
@@ -101,6 +103,5 @@ onUnmounted(sidebar.closeMobile)
   top: 0;
   z-index: 5;
   padding-block: 0.75rem;
-  background: var(--td-bg-color-container);
 }
 </style>

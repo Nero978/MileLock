@@ -64,11 +64,18 @@ function topUp(proposal) {
 
 <template>
   <t-card :title="t('work.changeOrders')">
+    <p class="input-hint">{{ t('ui.changesScope') }}</p>
     <template v-if="enabled">
       <t-button variant="outline" :aria-expanded="showForm" @click="proposalForm">
         {{ t(showForm ? 'work.close' : 'work.propose') }}
       </t-button>
-      <t-form v-if="showForm" class="workspace-form" :data="terms" @submit="propose">
+      <t-form
+        v-if="showForm"
+        class="workspace-form"
+        label-align="top"
+        :data="terms"
+        @submit="propose"
+      >
         <TermsFields v-model="terms" />
         <p class="input-hint">{{ t('work.hashNote') }}</p>
         <t-button type="submit" :disabled="busy">{{ t('work.propose') }}</t-button>

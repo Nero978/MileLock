@@ -1,6 +1,9 @@
 <script setup>
+import PageHeader from '../components/common/PageHeader.vue'
+import ProjectTable from '../components/common/ProjectTable.vue'
+import EthAmount from '../components/common/EthAmount.vue'
 import DataSkeleton from '../components/common/DataSkeleton.vue'
-import { BrowserProvider, formatEther, isError } from 'ethers'
+import { BrowserProvider, isError } from 'ethers'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WalletRecoveryDialog from '../components/common/WalletRecoveryDialog.vue'
@@ -57,7 +60,7 @@ async function refresh() {
     ])
     if (current !== requestId) return
     credits.value = balance
-    recent.value = projects.filter((project) => roleOf(project, address) !== 'viewer').slice(0, 5)
+    recent.value = projects.filter((project) => roleOf(project, address) !== 'viewer')
     const pending = await readRecentTasks(contracts, projects, address, blockTag)
     if (current === requestId) tasks.value = pending
   } catch {
@@ -105,12 +108,11 @@ async function withdraw() {
 </script>
 
 <template>
-  <section class="intro dashboard-intro">
-    <t-title level="h1">{{ t('dashboard.title') }}</t-title>
+  <PageHeader :title="t('dashboard.title')">
     <t-button @click="$router.push({ name: 'project-new' })">{{
       t('work.createProject')
     }}</t-button>
-  </section>
+  </PageHeader>
   <WalletRecoveryDialog v-model="recoveryVisible" />
   <div v-if="walletIssue" role="status" class="dashboard-message">
     <span>{{ t('wallet.recovery.' + walletIssue) }}</span>
@@ -126,6 +128,36 @@ async function withdraw() {
   </div>
 
   <div v-if="ready" class="dashboard-grid">
+    <t-card :title="t('dashboard.balance')">
+      <DataSkeleton v-if="loading && credits === null" />
+      <p v-else-if="credits !== null" class="dashboard-balance numeric">
+        <EthAmount :value="credits" />
+      </p>
+      <t-button :loading="withdrawing" :disabled="!credits || withdrawing" @click="withdraw">{{
+        t('work.withdraw')
+      }}</t-button>
+      <p v-if="transactionHash">
+        <a :href="explorer + '/tx/' + transactionHash" target="_blank" rel="noopener noreferrer">{{
+          t('work.tx.explorer')
+        }}</a>
+      </p>
+    </t-card>
+
+    <t-card
+      ><DataSkeleton v-if="loading && credits === null" /><t-statistic
+        v-else-if="credits !== null"
+        :title="t('ui.joined')"
+        :value="recent.length"
+      /><span v-else>—</span></t-card
+    >
+    <t-card
+      ><DataSkeleton v-if="loading" /><t-statistic
+        v-else-if="!failed"
+        :title="t('dashboard.tasks')"
+        :value="tasks.length"
+      /><span v-else>—</span></t-card
+    >
+    <small class="scope">{{ t('ui.scope') }}</small>
     <t-card :title="t('dashboard.tasks')" class="dashboard-tasks">
       <DataSkeleton v-if="loading" />
       <ul v-else-if="tasks.length" class="dashboard-list">
@@ -138,7 +170,12 @@ async function withdraw() {
             :to="{
               name: 'project-detail',
               params: { id: String(task.projectId) },
-              query: task.milestoneId ? { milestone: String(task.milestoneId) } : {},
+              query: task.milestoneId
+                ? {
+                    milestone: String(task.milestoneId),
+                    tab: task.action === 'rule' ? 'disputes' : undefined,
+                  }
+                : {},
             }"
           >
             {{ t('dashboard.actions.' + task.action) }}
@@ -151,21 +188,7 @@ async function withdraw() {
           </RouterLink>
         </li>
       </ul>
-      <p v-else-if="!loading && !failed">{{ t('dashboard.noTasks') }}</p>
-    </t-card>
-    <t-card :title="t('dashboard.balance')">
-      <DataSkeleton v-if="loading && credits === null" />
-      <p v-else-if="credits !== null" class="dashboard-balance numeric">
-        {{ formatEther(credits) }} ETH
-      </p>
-      <t-button :loading="withdrawing" :disabled="!credits || withdrawing" @click="withdraw">{{
-        t('work.withdraw')
-      }}</t-button>
-      <p v-if="transactionHash">
-        <a :href="explorer + '/tx/' + transactionHash" target="_blank" rel="noopener noreferrer">{{
-          t('work.tx.explorer')
-        }}</a>
-      </p>
+      <t-empty v-else-if="!failed" size="small" :title="t('dashboard.noTasks')" />
     </t-card>
     <t-card :title="t('dashboard.recent')" class="dashboard-recent">
       <template #actions
@@ -174,24 +197,16 @@ async function withdraw() {
         }}</RouterLink></template
       >
       <DataSkeleton v-if="loading && credits === null" />
-      <ul v-else-if="recent.length" class="dashboard-list">
-        <li v-for="item in recent" :key="String(item.id)">
-          <RouterLink
-            class="numeric"
-            :to="{ name: 'project-detail', params: { id: String(item.id) } }"
-          >
-            {{ t('work.projectNumber', { id: String(item.id) }) }}
-            <t-tag variant="light">{{ t('work.roles.' + roleOf(item, account)) }}</t-tag>
-          </RouterLink>
-        </li>
-      </ul>
-      <p v-else-if="!loading && !failed">{{ t('dashboard.noRecent') }}</p>
+      <ProjectTable
+        v-else-if="credits !== null"
+        :projects="recent"
+        :empty="t('dashboard.noRecent')"
+      />
     </t-card>
   </div>
 </template>
 
 <style scoped>
-.dashboard-intro,
 .dashboard-message {
   display: flex;
   align-items: center;
@@ -201,10 +216,14 @@ async function withdraw() {
 }
 .dashboard-grid {
   display: grid;
-  align-items: start;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
 }
+.scope {
+  color: var(--td-text-color-secondary);
+}
+.scope,
+.dashboard-tasks,
 .dashboard-recent {
   grid-column: 1 / -1;
 }
@@ -226,12 +245,16 @@ async function withdraw() {
 }
 .dashboard-balance {
   overflow-wrap: anywhere;
-  font-size: 1.375rem;
+  margin: 0 0 12px;
+  font-size: 1.625rem;
   font-weight: 650;
 }
-@media (max-width: 48rem) {
+@media (max-width: 62rem) {
+  .dashboard-grid > :first-child {
+    grid-column: 1/-1;
+  }
   .dashboard-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

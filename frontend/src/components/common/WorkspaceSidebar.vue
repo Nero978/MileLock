@@ -1,6 +1,13 @@
 <script setup>
 import { computed } from 'vue'
-import { AddCircleIcon, DashboardIcon, RootListIcon, WalletIcon } from 'tdesign-icons-vue-next'
+import { useSidebarStore } from '../../stores/sidebar.js'
+import {
+  InfoCircleIcon,
+  AddCircleIcon,
+  DashboardIcon,
+  RootListIcon,
+  WalletIcon,
+} from 'tdesign-icons-vue-next'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
@@ -8,11 +15,15 @@ const emit = defineEmits(['navigate'])
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
 const activeMenu = computed(() => (route.name === 'project-detail' ? 'projects' : route.name))
+const sidebar = useSidebarStore()
 const items = computed(() => [
   { name: 'dashboard', label: t('dashboard.title'), icon: DashboardIcon },
   { name: 'projects', label: t('ui.projects'), icon: RootListIcon },
   { name: 'project-new', label: t('work.createProject'), icon: AddCircleIcon },
   { name: 'wallet', label: t('wallet.title'), icon: WalletIcon },
+  ...(sidebar.isMobile
+    ? [{ name: 'status', label: t('nav.systemStatus'), icon: InfoCircleIcon }]
+    : []),
 ])
 </script>
 

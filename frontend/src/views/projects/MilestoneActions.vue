@@ -1,4 +1,6 @@
 <script setup>
+import EthAmount from '../../components/common/EthAmount.vue'
+import MilestoneStatusTag from '../../components/common/MilestoneStatusTag.vue'
 import { ZeroHash, formatEther } from 'ethers'
 import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -8,6 +10,7 @@ import { states } from '../../contracts/milelock.js'
 import { toAmount, toHash } from './inputs.js'
 
 const props = defineProps({
+  tab: { type: String, required: true },
   milestone: { type: Object, required: true },
   role: { type: String, required: true },
   accepted: Boolean,
@@ -66,27 +69,37 @@ function decide({ validateResult }) {
 <template>
   <t-card class="numeric-title" :title="t('work.milestoneNumber', { id: String(milestone.id) })">
     <div class="milestone-summary">
-      <t-tag :theme="state === states.disputed ? 'danger' : 'primary'" variant="light">
-        {{ t('work.states.' + state) }}
-      </t-tag>
+      <MilestoneStatusTag :state="state" />
       <span class="numeric">{{ t('work.version', { version: String(milestone.version) }) }}</span>
     </div>
-    <dl class="detail-grid">
-      <dt>{{ t('work.amount') }}</dt>
-      <dd class="numeric">{{ formatEther(milestone.amount) }} ETH</dd>
-      <dt>{{ t('work.held') }}</dt>
-      <dd class="numeric">{{ formatEther(milestone.balance) }} ETH</dd>
-      <dt>{{ t('work.deadline') }}</dt>
-      <dd class="numeric">{{ due }}</dd>
-      <dt>{{ t('work.scopeHash') }}</dt>
-      <dd class="wallet-address">{{ milestone.scopeHash }}</dd>
-      <template v-if="alreadyDelivered">
-        <dt>{{ t('work.deliveryHash') }}</dt>
-        <dd class="wallet-address">{{ milestone.deliveryHash }}</dd>
-      </template>
-    </dl>
+    <template v-if="tab === 'milestones'">
+      <t-steps
+        v-if="state !== states.disputed"
+        :current="[0, 1, 2, 4].indexOf(state)"
+        readonly
+        layout="horizontal"
+        size="small"
+        class="progress"
+      >
+        <t-step-item v-for="step in [0, 1, 2, 4]" :key="step" :title="t('work.states.' + step)" />
+      </t-steps>
+      <dl class="detail-grid">
+        <dt>{{ t('work.amount') }}</dt>
+        <dd class="numeric"><EthAmount :value="milestone.amount" /></dd>
+        <dt>{{ t('work.held') }}</dt>
+        <dd class="numeric"><EthAmount :value="milestone.balance" /></dd>
+        <dt>{{ t('work.deadline') }}</dt>
+        <dd class="numeric">{{ due }}</dd>
+        <dt>{{ t('work.scopeHash') }}</dt>
+        <dd class="wallet-address">{{ milestone.scopeHash }}</dd>
+        <template v-if="alreadyDelivered">
+          <dt>{{ t('work.deliveryHash') }}</dt>
+          <dd class="wallet-address">{{ milestone.deliveryHash }}</dd>
+        </template>
+      </dl></template
+    >
 
-    <template v-if="enabled && accepted">
+    <template v-if="tab === 'milestones' && enabled && accepted">
       <div v-if="role === 'client' && state === states.open" class="workspace-actions">
         <t-button
           :disabled="busy"
@@ -98,6 +111,7 @@ function decide({ validateResult }) {
       <t-form
         v-if="role === 'freelancer' && state === states.funded"
         class="workspace-form"
+        label-align="top"
         :data="delivery"
         @submit="submitDelivery"
       >
@@ -122,9 +136,25 @@ function decide({ validateResult }) {
           >{{ t('work.rework') }}</t-button
         >
       </div>
+    </template>
+    <template v-if="tab === 'disputes'">
+      <t-empty
+        v-if="
+          !enabled ||
+          !accepted ||
+          !(
+            canDispute ||
+            (participant && state === states.disputed) ||
+            (role === 'arbitrator' && state === states.disputed)
+          )
+        "
+        size="small"
+        :title="t('ui.noDispute')"
+      />
       <t-form
-        v-if="canDispute || (participant && state === states.disputed)"
+        v-else-if="canDispute || (participant && state === states.disputed)"
         class="workspace-form"
+        label-align="top"
         :data="evidence"
         @submit="submitEvidence(canDispute ? 'openDispute' : 'submitEvidence', $event)"
       >
@@ -140,12 +170,7 @@ function decide({ validateResult }) {
           {{ t(canDispute ? 'work.openDispute' : 'work.submitEvidence') }}
         </t-button>
       </t-form>
-      <t-form
-        v-if="role === 'arbitrator' && state === states.disputed"
-        class="workspace-form"
-        :data="award"
-        @submit="decide"
-      >
+      <t-form v-else class="workspace-form" label-align="top" :data="award" @submit="decide">
         <t-form-item
           :label="t('work.freelancerShare', { amount: formatEther(milestone.balance) })"
           name="amount"
@@ -163,7 +188,7 @@ function decide({ validateResult }) {
     </template>
   </t-card>
   <ChangeOrders
-    v-if="milestone.proposals.length || (enabled && accepted && canChange)"
+    v-if="tab === 'changes'"
     :milestone="milestone"
     :role="role"
     :enabled="enabled && accepted && canChange"
@@ -173,6 +198,10 @@ function decide({ validateResult }) {
 </template>
 
 <style scoped>
+.progress {
+  margin-top: 16px;
+  overflow: auto;
+}
 .milestone-summary {
   display: flex;
   align-items: center;

@@ -72,7 +72,8 @@ html[theme-mode='dark'] .auth-page {
     linear-gradient(rgb(12 17 27 / 86%), rgb(12 17 27 / 94%)), url('../assets/images/login.png');
 }
 .auth-story h2 {
-  font-size: clamp(2rem, 4vw, 3.5rem);
+  text-wrap: balance;
+  font-size: clamp(2rem, 3.5vw, 3rem);
   line-height: 1.15;
   letter-spacing: -0.04em;
   margin-block: 1.25rem;

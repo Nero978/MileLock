@@ -15,9 +15,6 @@ const router = useRouter()
           <t-button theme="primary" @click="router.push('/login')">
             {{ t('home.getStarted') }}
           </t-button>
-          <t-button variant="outline" @click="router.push('/status')">
-            {{ t('nav.systemStatus') }}
-          </t-button>
         </div>
       </div>
       <div class="landing-summary">
