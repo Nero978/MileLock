@@ -58,6 +58,14 @@ export default {
     unavailable: 'Could not verify your session. Check the service and try again.',
   },
   wallet: {
+    recovery: {
+      title: 'Restore wallet access',
+      open: 'Fix wallet connection',
+      connect: 'Reconnect MetaMask to continue.',
+      network: 'Switch your wallet to Ethereum Sepolia to continue.',
+      account:
+        'The connected wallet differs from your login wallet. Switch back in MetaMask or sign in with the current wallet.',
+    },
     title: 'Wallet',
     connect: 'Connect MetaMask',
     connected: 'Connected to Ethereum Sepolia. Use Sepolia ETH.',

@@ -10,6 +10,8 @@ import {
 } from '../api/session.js'
 import { chainId, isDeployment } from '../contracts/milelock.js'
 
+import { getWalletIssue } from './walletIssue.js'
+
 const dappKey = Symbol('milelock')
 
 export { getAuthSession }
@@ -17,6 +19,7 @@ export { getAuthSession }
 export function provideDapp() {
   const wallet = window.ethereum
   const account = ref('')
+  const walletReady = ref(false)
   const network = ref('')
   const walletMessage = ref('')
   const connecting = ref(false)
@@ -32,6 +35,15 @@ export function provideDapp() {
   const deployment = ref(null)
   const loadingDeployment = ref(true)
   const onSepolia = computed(() => network.value === '0x' + chainId.toString(16))
+
+  const walletIssue = computed(() =>
+    getWalletIssue({
+      ready: walletReady.value,
+      account: account.value,
+      onSepolia: onSepolia.value,
+      matchesSession: walletMatchesSession.value,
+    }),
+  )
 
   async function signIn() {
     walletMessage.value = ''
@@ -74,6 +86,11 @@ export function provideDapp() {
 
   function updateNetwork(value) {
     network.value = value.toLowerCase()
+  }
+
+  function handleDisconnect() {
+    account.value = ''
+    network.value = ''
   }
 
   async function loadDeployment() {
@@ -128,9 +145,13 @@ export function provideDapp() {
     void loadDeployment()
     window.addEventListener('storage', syncSessionFromStorage)
     void getAuthSession().catch(() => {})
-    if (!wallet) return
+    if (!wallet) {
+      walletReady.value = true
+      return
+    }
     wallet.on?.('accountsChanged', updateAccount)
     wallet.on?.('chainChanged', updateNetwork)
+    wallet.on?.('disconnect', handleDisconnect)
     try {
       const [accounts, chain] = await Promise.all([
         wallet.request({ method: 'eth_accounts' }),
@@ -140,6 +161,8 @@ export function provideDapp() {
       updateNetwork(chain)
     } catch {
       walletMessage.value = 'wallet.connectionRequired'
+    } finally {
+      walletReady.value = true
     }
   })
 
@@ -147,6 +170,7 @@ export function provideDapp() {
     window.removeEventListener('storage', syncSessionFromStorage)
     wallet?.removeListener?.('accountsChanged', updateAccount)
     wallet?.removeListener?.('chainChanged', updateNetwork)
+    wallet?.removeListener?.('disconnect', handleDisconnect)
   })
 
   const dapp = {
@@ -154,6 +178,7 @@ export function provideDapp() {
     onSepolia,
     wallet,
     walletMessage,
+    walletIssue,
     connecting,
     switching,
     connectWallet,
