@@ -1,6 +1,17 @@
 <script setup>
 import { BrowserProvider, formatEther, isError } from 'ethers'
-import { Button, Card, Form, FormItem, Input, MessagePlugin, Select, Tag } from 'tdesign-vue-next'
+import {
+  Button,
+  Card,
+  Form,
+  FormItem,
+  Input,
+  MessagePlugin,
+  Paragraph,
+  Select,
+  Tag,
+  Title,
+} from 'tdesign-vue-next'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -245,8 +256,10 @@ function addMilestone({ validateResult }) {
 
 <template>
   <section class="intro workspace-intro">
-    <h1>{{ t(route.name === 'project-new' ? 'work.createProject' : 'work.title') }}</h1>
-    <p>{{ t('work.description') }}</p>
+    <Title level="h1">{{
+      t(route.name === 'project-new' ? 'work.createProject' : 'work.title')
+    }}</Title>
+    <Paragraph>{{ t('work.description') }}</Paragraph>
   </section>
   <WalletRecoveryDialog v-model="recoveryVisible" />
   <div class="workspace-layout" :class="{ 'workspace-layout--single': !canRead }">
@@ -486,5 +499,14 @@ function addMilestone({ validateResult }) {
   .workspace-layout :deep(.form-columns) {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.workspace-intro {
+  margin-block: 2.5rem 2rem;
+}
+
+.wallet-address {
+  overflow-wrap: anywhere;
+  font-family: monospace;
 }
 </style>

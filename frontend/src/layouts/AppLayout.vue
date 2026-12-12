@@ -1,9 +1,10 @@
 <script setup>
-import { Aside, Content, Drawer, Layout } from 'tdesign-vue-next'
+import { Aside, Content, Drawer, Layout, Text } from 'tdesign-vue-next'
 import { onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import SiteHeader from '../components/common/SiteHeader.vue'
+import SkipLink from '../components/common/SkipLink.vue'
 import SidebarToggle from '../components/common/SidebarToggle.vue'
 import WorkspaceSidebar from '../components/common/WorkspaceSidebar.vue'
 import { useSidebarStore } from '../stores/sidebar.js'
@@ -24,11 +25,15 @@ onUnmounted(sidebar.closeMobile)
 
 <template>
   <Layout class="app-layout">
-    <a class="skip-link" href="#main-content">{{ t('ui.skipContent') }}</a>
+    <SkipLink />
     <SiteHeader />
     <Layout class="app-frame">
       <Aside v-if="!sidebar.isMobile && !sidebar.collapsed" class="app-sidebar" width="232px">
-        <div class="sidebar-toolbar"><SidebarToggle /><span class="eyebrow">MILELOCK</span></div>
+        <div class="sidebar-toolbar">
+          <SidebarToggle /><span class="eyebrow"
+            ><Text strong theme="secondary">MILELOCK</Text></span
+          >
+        </div>
         <WorkspaceSidebar id="workspace-navigation" />
       </Aside>
       <Drawer
@@ -100,11 +105,5 @@ onUnmounted(sidebar.closeMobile)
   z-index: 5;
   padding-block: 0.75rem;
   background: var(--td-bg-color-container);
-}
-.app-main :deep(.intro) {
-  margin-block: 2.5rem 2rem;
-}
-.app-main :deep(.intro h1) {
-  font-size: clamp(1.75rem, 3vw, 2.5rem);
 }
 </style>

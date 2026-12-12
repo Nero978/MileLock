@@ -45,3 +45,10 @@ const {
     <Button v-else :loading="connecting" @click="connectWallet">{{ t('wallet.connect') }}</Button>
   </Card>
 </template>
+
+<style scoped>
+.wallet-address {
+  overflow-wrap: anywhere;
+  font-family: monospace;
+}
+</style>

@@ -134,4 +134,9 @@ function topUp(proposal) {
   border-top: 1px solid var(--td-component-border);
   padding-block: 0.65rem;
 }
+
+.wallet-address {
+  overflow-wrap: anywhere;
+  font-family: monospace;
+}
 </style>

@@ -1,6 +1,6 @@
 <script setup>
 import { api } from '../api/client.js'
-import { Button, Card, MessagePlugin } from 'tdesign-vue-next'
+import { Button, Card, MessagePlugin, Title } from 'tdesign-vue-next'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -30,7 +30,7 @@ onMounted(checkStatus)
 <template>
   <div class="shell status-page">
     <section class="intro">
-      <h1>{{ t('status.title') }}</h1>
+      <Title level="h1">{{ t('status.title') }}</Title>
     </section>
     <Card :title="t('status.api')">
       <Button variant="outline" :loading="loading" @click="checkStatus">{{
@@ -43,5 +43,9 @@ onMounted(checkStatus)
 <style scoped>
 .status-page {
   padding-bottom: 4rem;
+}
+
+.intro {
+  margin-block: clamp(2rem, 7vw, 5rem) 2rem;
 }
 </style>

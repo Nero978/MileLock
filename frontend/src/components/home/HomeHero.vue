@@ -75,6 +75,10 @@ const router = useRouter()
   font-size: 1.125rem;
 }
 .landing-copy > .eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: #9fc3ff;
 }
 .landing-actions {
