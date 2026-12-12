@@ -1,7 +1,8 @@
 <script setup>
+import ProjectTitle from './ProjectTitle.vue'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getProjectProfile } from '@/api/projects.js'
+import { getProjectProfiles } from '@/api/projects.js'
 import { chainId, roleOf } from '@/contracts/milelock.js'
 import { useDapp } from '@/composables/useDapp.js'
 import { useSidebarStore } from '@/stores/sidebar.js'
@@ -33,6 +34,7 @@ const rows = computed(() =>
     accepted: item.accepted,
     count: String(item.milestoneCount),
     role: roleOf(item, account.value),
+    name: item.name,
   })),
 )
 const visibleRows = computed(() =>
@@ -47,27 +49,24 @@ watch(
   async ([items, matches, manifest], _, onCleanup) => {
     names.value = {}
     if (!matches || !manifest) return
-    let stale = false
-    onCleanup(() => {
-      stale = true
-    })
-    const pending = items.filter((row) => row.role !== 'viewer')
-    async function readNames() {
-      while (!stale && pending.length) {
-        const { id } = pending.shift()
-        try {
-          const { name } = await getProjectProfile(
-            Number(chainId),
-            manifest.contracts.ProjectRegistry,
-            id,
-          )
-          if (!stale && name) names.value = { ...names.value, [id]: name }
-        } catch {
-          /* The on-chain ID remains usable without a profile. */
-        }
-      }
+    const projectIds = items
+      .filter((row) => row.role !== 'viewer' && typeof row.name !== 'string')
+      .map((row) => row.id)
+    if (!projectIds.length) return
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    try {
+      const { profiles } = await getProjectProfiles(
+        Number(chainId),
+        manifest.contracts.ProjectRegistry,
+        projectIds,
+        controller.signal,
+      )
+      if (!controller.signal.aborted)
+        names.value = Object.fromEntries(profiles.map(({ project_id, name }) => [project_id, name]))
+    } catch {
+      /* The on-chain ID remains usable without a profile. */
     }
-    await Promise.all(Array.from({ length: 3 }, readNames))
   },
   { immediate: true },
 )
@@ -78,12 +77,9 @@ function detail(id) {
 <template>
   <t-table row-key="id" :columns="columns" :data="visibleRows" :loading="loading" hover>
     <template #id="{ row }">
-      <RouterLink class="project-link" :to="detail(row.id)"
-        >{{ names[row.id] }}
-        <span class="numeric">{{
-          names[row.id] ? '#' + row.id : t('work.projectNumber', { id: row.id })
-        }}</span></RouterLink
-      >
+      <RouterLink class="project-link" :to="detail(row.id)">
+        <ProjectTitle :id="row.id" :name="row.name ?? names[row.id]" />
+      </RouterLink>
       <div v-if="sidebar.isMobile" class="summary">
         <t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
           t(row.accepted ? 'work.accepted' : 'work.awaitingAcceptance')

@@ -25,8 +25,8 @@ app/
       dependencies.py     # Origin 校验与 Bearer token 提取
       service.py          # 签名认证、用户注册、刷新及会话撤销
     projects/
-      router.py           # 项目资料读写
-      service.py          # 链上角色校验与资料持久化
+      router.py           # 项目列表和资料读写
+      service.py          # 链上列表筛选、角色校验与资料持久化
     content/
       router.py           # 内容摘要、草稿与确认
       service.py          # 版本化内容与交易核对
@@ -67,6 +67,12 @@ uv run --locked python -m unittest discover -s tests
 `0006_profile_email` 保存邮箱验证记录。
 `0007_term_bindings` 把已确认原文关联到链上里程碑和变更提案。
 通过 `uv run --locked alembic upgrade head` 应用。
+
+## 项目列表
+
+- `GET /api/projects/{chain_id}/{registry_address}` 返回链上项目及当前参与者可见的 MySQL 标题。支持 `title` 子串搜索、`role=all|client|freelancer|arbitrator|viewer`、`status=all|accepted|pending`，以及 `limit` 和 `before` 游标分页。`next` 可作为下一页的 `before`；角色和状态根据链上数据筛选，标题仅对项目参与方返回。
+- `POST /api/projects/{chain_id}/{registry_address}/profiles/batch` 接收 `{ "project_ids": [1, 2] }`，一次返回当前参与方有权查看的项目标题，供已有链上列表批量补充标题使用。
+- 既有 `GET`/`PUT /api/projects/{chain_id}/{registry_address}/{project_id}` 用于单个项目资料读取和编辑；只有客户可编辑，项目参与方可读取标题、简介和需求。已登录用户也可读取链上公开的三方钱包地址及昵称，响应不包含电子邮件。
 
 ## 里程碑条款与变更
 

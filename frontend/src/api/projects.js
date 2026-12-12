@@ -11,6 +11,24 @@ export async function getProjectProfile(chainId, registryAddress, projectId) {
   return data
 }
 
+export async function listProjects(chainId, registryAddress, params, signal) {
+  const { data } = await api.get(`/projects/${chainId}/${registryAddress}`, {
+    params,
+    milelockAuth: true,
+    signal,
+  })
+  return data
+}
+
+export async function getProjectProfiles(chainId, registryAddress, projectIds, signal) {
+  const { data } = await api.post(
+    `/projects/${chainId}/${registryAddress}/profiles/batch`,
+    { project_ids: projectIds },
+    { milelockAuth: true, signal },
+  )
+  return data
+}
+
 export async function saveProjectProfile(chainId, registryAddress, projectId, payload) {
   const { data } = await api.put(path(chainId, registryAddress, projectId), payload, {
     milelockAuth: true,

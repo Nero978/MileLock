@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -9,12 +9,50 @@ class ProjectProfileBody(BaseModel):
     requirements: str = Field(default="", max_length=16_000)
 
 
+ProjectRole = Literal["client", "freelancer", "arbitrator", "viewer"]
+
+
+class ProjectParticipant(BaseModel):
+    wallet_address: str
+    nickname: str | None
+
+
 class ProjectProfile(ProjectProfileBody):
     chain_id: int
     registry_address: str
     project_id: int
     created_at: int
     updated_at: int
+    participants: dict[ProjectRole, ProjectParticipant] = Field(default_factory=dict)
+
+
+class ProjectListItem(BaseModel):
+    project_id: str
+    client: str
+    freelancer: str
+    arbitrator: str
+    accepted: bool
+    milestone_count: str
+    role: ProjectRole
+    name: str
+
+
+class ProjectListResponse(BaseModel):
+    projects: list[ProjectListItem]
+    next: str | None
+
+
+class ProjectProfilesBatchRequest(BaseModel):
+    project_ids: list[Annotated[int, Field(gt=0, lt=2**256)]] = Field(min_length=1, max_length=50)
+
+
+class ProjectProfileName(BaseModel):
+    project_id: str
+    name: str
+
+
+class ProjectProfilesBatchResponse(BaseModel):
+    profiles: list[ProjectProfileName]
 
 
 class TimelineContent(BaseModel):

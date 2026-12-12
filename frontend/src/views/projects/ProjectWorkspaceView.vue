@@ -1,7 +1,8 @@
 <script setup>
 import UserSelectInput from '@/components/common/UserSelectInput.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
-import WalletAddress from '@/components/common/WalletAddress.vue'
+import UserIdentity from '@/components/common/UserIdentity.vue'
+import ProjectTitle from '@/components/common/ProjectTitle.vue'
 import { formatEther, BrowserProvider, isError, isAddress, ZeroAddress } from 'ethers'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -71,6 +72,17 @@ const activeMilestone = computed(() => {
 })
 const newProject = reactive({ freelancer: '', arbitrator: '' })
 const terms = ref(emptyTerms())
+const drawerOpen = ref(false)
+const milestoneForm = ref(null)
+const canAddMilestone = computed(
+  () =>
+    tab.value === 'milestones' && canEditProfile.value && project.value && !project.value.accepted,
+)
+function closeMilestone() {
+  drawerOpen.value = false
+  terms.value = emptyTerms()
+}
+watch([projectId, account, canAddMilestone], closeMilestone)
 const retrying = ref(false)
 const pending = shallowRef([])
 const storageKey = 'milelock.pendingTerms'
@@ -112,11 +124,9 @@ async function syncContent(item) {
     retrying.value = false
   }
 }
-watch(projectId, () => {
-  terms.value = emptyTerms()
-})
 
 const profile = reactive({ name: '', brief: '', requirements: '' })
+const participants = shallowRef({})
 const profileStatus = ref('')
 const profileSaving = ref(false)
 const readStatus = ref('')
@@ -230,6 +240,8 @@ async function refresh() {
 watch([canRead, account, projectId], refresh, { immediate: true })
 
 function resetProfile() {
+  savedProfile.value = {}
+  participants.value = {}
   profile.name = ''
   profile.brief = ''
   profile.requirements = ''
@@ -241,7 +253,7 @@ async function loadProfile() {
   const version = ++profileVersion
   profileLoading.value = false
   profileStatus.value = ''
-  if (!project.value || !deployment.value || !sessionUser.value || !canViewProfile.value) {
+  if (!project.value || !deployment.value || !sessionUser.value) {
     resetProfile()
     return
   }
@@ -256,6 +268,7 @@ async function loadProfile() {
     profile.name = data.name ?? ''
     profile.brief = data.brief ?? ''
     profile.requirements = data.requirements ?? ''
+    participants.value = data.participants ?? {}
     savedProfile.value = { ...profile }
     editing.value = false
   } catch (error) {
@@ -397,7 +410,7 @@ async function execute(operation, options = {}) {
       sync.request.tx_hash = receipt.hash
       keepPending([...pending.value, sync])
       await syncContent(sync)
-      if (!options.milestone && projectId.value === options.projectId) terms.value = emptyTerms()
+      if (!options.milestone && projectId.value === options.projectId) closeMilestone()
     }
     if (options.created) {
       const id = createdProjectId(contracts.registry, receipt)
@@ -459,7 +472,7 @@ function saveActivity(kind, form, milestone, open) {
 }
 
 function addMilestone({ validateResult }) {
-  if (validateResult !== true) return
+  if (validateResult !== true || !canAddMilestone.value || !drawerOpen.value || busy.value) return
   return saveTerms(terms.value)
 }
 function saveTerms(form, milestone) {
@@ -505,22 +518,23 @@ function saveTerms(form, milestone) {
           ></template
         >
       </t-alert>
-      <t-skeleton
-        v-if="loadingDeployment || !walletReady || (loading && !project)"
-        theme="article"
-        animation="gradient"
-        role="status"
-        :aria-label="t('ui.loading')"
-      />
+      <t-card v-if="loadingDeployment || !walletReady || (loading && !project)">
+        <t-skeleton
+          theme="article"
+          animation="gradient"
+          role="status"
+          :aria-label="t('ui.loading')"
+        />
+      </t-card>
       <template v-else-if="canRead">
         <t-card
           v-if="walletMatchesSession && route.name === 'project-new'"
           class="create-project-card"
         >
           <t-alert theme="info" :message="t('ui.notice')" />
-          <p class="workspace-actions">
-            {{ t('work.roles.client') }} <WalletAddress :address="account" />
-          </p>
+          <div class="workspace-actions">
+            <UserIdentity :role-label="t('work.roles.client')" :address="account" />
+          </div>
           <t-dialog
             :visible="!!review"
             :header="t('ui.confirm')"
@@ -571,11 +585,12 @@ function saveTerms(form, milestone) {
             </t-form-item>
           </t-form>
         </t-card>
-        <t-card
-          v-if="project"
-          class="numeric-title"
-          :title="t('work.projectNumber', { id: String(project.id) })"
-        >
+        <t-card v-if="project" class="numeric-title">
+          <template #title
+            ><ProjectTitle
+              :id="String(project.id)"
+              :name="canViewProfile && !profileLoading ? savedProfile.name : null"
+          /></template>
           <template #actions>
             <t-button
               size="small"
@@ -593,14 +608,16 @@ function saveTerms(form, milestone) {
               t(project.accepted ? 'work.accepted' : 'work.awaitingAcceptance')
             }}</t-tag>
           </p>
-          <t-descriptions :column="1" table-layout="auto">
-            <t-descriptions-item
+          <div class="participants">
+            <UserIdentity
               v-for="key in ['client', 'freelancer', 'arbitrator']"
               :key="key"
-              :label="t('work.roles.' + key)"
-              ><WalletAddress :address="project[key]"
-            /></t-descriptions-item>
-          </t-descriptions>
+              :role-label="t('work.roles.' + key)"
+              :address="project[key]"
+              :nickname="participants[key]?.nickname ?? ''"
+              :lookup="false"
+            />
+          </div>
           <t-tabs v-model="tab" class="project-tabs">
             <t-tab-panel value="overview" :label="t('ui.overview')" />
             <t-tab-panel value="milestones" :label="t('work.milestones')" />
@@ -627,9 +644,11 @@ function saveTerms(form, milestone) {
               :message="t(profileStatus)"
             />
             <div v-else-if="canViewProfile && sessionUser && !editing">
-              <t-button v-if="canEditProfile" variant="outline" @click="editing = true"
-                >{{ t('ui.edit') }} · {{ t('work.profile.title') }}</t-button
-              >
+              <div v-if="canEditProfile" class="tab-actions">
+                <t-button theme="primary" variant="text" @click="editing = true">
+                  <template #icon><EditIcon /></template>{{ t('ui.edit') }}
+                </t-button>
+              </div>
               <dl v-for="key in ['name', 'brief', 'requirements']" :key="key">
                 <dt>{{ t('work.profile.' + key) }}</dt>
                 <dd class="profile-text">{{ profile[key] || '—' }}</dd>
@@ -683,6 +702,11 @@ function saveTerms(form, milestone) {
             </t-button>
           </div>
           <template v-if="tab !== 'overview' && tab !== 'timeline'">
+            <div v-if="canAddMilestone" class="tab-actions">
+              <t-button theme="primary" variant="text" :disabled="busy" @click="drawerOpen = true">
+                <template #icon><AddIcon /></template>{{ t('work.addMilestone') }}
+              </t-button>
+            </div>
             <t-table
               v-if="project.milestones.length"
               :columns="milestoneColumns"
@@ -720,23 +744,42 @@ function saveTerms(form, milestone) {
               >
             </t-table>
             <t-empty v-else size="small" :title="t('work.noMilestones')" />
-            <t-form
-              v-if="
-                tab === 'milestones' &&
-                walletMatchesSession &&
-                role === 'client' &&
-                !project.accepted
-              "
-              class="workspace-form"
-              label-align="top"
-              :data="terms"
-              @submit="addMilestone"
+            <t-drawer
+              v-if="canAddMilestone"
+              :visible="drawerOpen"
+              :header="t('work.addMilestone')"
+              placement="right"
+              size="min(560px,100vw)"
+              destroy-on-close
+              :close-btn="!busy"
+              :close-on-overlay-click="!busy"
+              :close-on-esc-keydown="!busy"
+              @close="!busy && closeMilestone()"
             >
-              <h3>{{ t('work.addMilestone') }}</h3>
-              <TermsFields v-model="terms" />
-
-              <t-button type="submit" :disabled="busy">{{ t('work.addMilestone') }}</t-button>
-            </t-form>
+              <t-form
+                ref="milestoneForm"
+                :data="terms"
+                label-align="top"
+                :disabled="busy"
+                @submit="addMilestone"
+              >
+                <TermsFields v-model="terms" />
+              </t-form>
+              <template #footer>
+                <t-space>
+                  <t-button
+                    theme="default"
+                    variant="outline"
+                    :disabled="busy"
+                    @click="closeMilestone"
+                    >{{ t('dashboard.cancel') }}</t-button
+                  >
+                  <t-button theme="primary" :loading="busy" @click="milestoneForm.submit()">{{
+                    t('work.addMilestone')
+                  }}</t-button>
+                </t-space>
+              </template>
+            </t-drawer>
           </template>
         </t-card>
         <p v-else-if="route.name !== 'project-new' && !loading && !readStatus">
@@ -794,6 +837,20 @@ function saveTerms(form, milestone) {
 }
 .workspace-layout :deep(.workspace-form) {
   margin-top: 20px;
+}
+.participants {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  padding-block: 12px;
+}
+.tab-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+.workspace-detail :deep(.t-empty) {
+  padding-block: clamp(32px, 6vh, 64px);
 }
 .project-tabs {
   margin-block: 16px;

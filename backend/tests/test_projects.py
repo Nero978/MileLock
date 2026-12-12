@@ -8,13 +8,14 @@ from eth_account.messages import encode_defunct
 from eth_utils import to_checksum_address
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, update
 from sqlalchemy.pool import StaticPool
 
 from app.core.config import Settings
 from app.db.base import metadata
 from app.db.session import get_engine
 from app.main import app
+from app.models import project_profiles, users
 from app.utils.chain import role_of
 
 REGISTRY = to_checksum_address("0x1111111111111111111111111111111111111111")
@@ -49,6 +50,7 @@ class ProjectProfileTest(unittest.TestCase):
             "accepted": True,
             "milestone_count": 1,
         }
+        self.projects_by_id = {}
         for target in (
             "app.routes.auth.service.get_engine",
             "app.routes.projects.service.get_engine",
@@ -61,10 +63,14 @@ class ProjectProfileTest(unittest.TestCase):
         ):
             self.enterContext(patch(target, return_value=self.settings))
         self.enterContext(
-            patch("app.routes.projects.service.require_participant", side_effect=self._participant)
-        )
-        self.enterContext(
             patch("app.routes.projects.service.require_client", side_effect=self._client)
+        )
+        self.enterContext(patch("app.routes.projects.service.read_project_count", return_value=6))
+        self.enterContext(
+            patch(
+                "app.routes.projects.service.read_project_roles",
+                side_effect=self._project_by_id,
+            )
         )
         self.api = self.enterContext(
             TestClient(app, base_url=self.settings.origin, headers={"Origin": self.settings.origin})
@@ -81,6 +87,24 @@ class ProjectProfileTest(unittest.TestCase):
         if role != "client":
             raise HTTPException(status_code=403, detail="Only the project client may edit details")
         return project
+
+    def _project_by_id(self, registry, project_id, settings=None):
+        return self.projects_by_id.get(project_id, self.project)
+
+    def add_profile(self, project_id, name):
+        with self.engine.begin() as connection:
+            connection.execute(
+                project_profiles.insert().values(
+                    chain_id=CHAIN_ID,
+                    registry_address=REGISTRY,
+                    project_id=project_id,
+                    name=name,
+                    brief="",
+                    requirements="",
+                    created_at=1,
+                    updated_at=1,
+                )
+            )
 
     def login(self, wallet):
         challenge = self.api.post("/api/auth/challenge", json={"address": wallet.address}).json()
@@ -115,19 +139,37 @@ class ProjectProfileTest(unittest.TestCase):
         self.assertEqual(body["name"], payload["name"])
         self.assertEqual(body["registry_address"], REGISTRY)
 
-        for wallet in (self.client_wallet, self.freelancer, self.arbitrator):
-            access = self.login(wallet)
+        wallets = (self.client_wallet, self.freelancer, self.arbitrator)
+        tokens = [self.login(wallet) for wallet in wallets]
+        with self.engine.begin() as connection:
+            for wallet, nickname in zip(
+                wallets, ("Client", "Freelancer", "Arbitrator"), strict=True
+            ):
+                connection.execute(
+                    update(users)
+                    .where(users.c.wallet_address == wallet.address)
+                    .values(nickname=nickname)
+                )
+        for wallet, access in zip(wallets, tokens, strict=True):
             result = self.api.get(self.path(), headers={"Authorization": f"Bearer {access}"})
             self.assertEqual(result.status_code, 200, result.text)
             self.assertEqual(result.json()["requirements"], payload["requirements"])
+            self.assertEqual(
+                result.json()["participants"][role_of(self.project, wallet.address)]["nickname"],
+                ("Client", "Freelancer", "Arbitrator")[wallets.index(wallet)],
+            )
 
-    def test_rejects_guest_and_non_participant(self):
+    def test_guest_is_rejected_and_non_participant_only_sees_public_identities(self):
         self.assertEqual(self.api.get(self.path()).status_code, 401)
 
         outsider = self.login(self.outsider)
+        result = self.api.get(self.path(), headers={"Authorization": f"Bearer {outsider}"})
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["name"], "")
+        self.assertEqual(result.json()["brief"], "")
+        self.assertEqual(result.json()["requirements"], "")
         self.assertEqual(
-            self.api.get(self.path(), headers={"Authorization": f"Bearer {outsider}"}).status_code,
-            403,
+            result.json()["participants"]["client"]["wallet_address"], self.client_wallet.address
         )
 
         freelancer = self.login(self.freelancer)
@@ -146,3 +188,102 @@ class ProjectProfileTest(unittest.TestCase):
         self.assertEqual(body["name"], "")
         self.assertEqual(body["project_id"], 9)
         self.assertEqual(body["created_at"], 0)
+
+    def test_project_list_filters_searches_and_cursor_paginates(self):
+        self.projects_by_id = {
+            6: {**self.project, "accepted": True},
+            5: {**self.project, "accepted": True},
+            4: {
+                **self.project,
+                "client": self.outsider.address,
+                "freelancer": self.client_wallet.address,
+                "accepted": True,
+            },
+            3: {**self.project, "accepted": False},
+            2: {**self.project, "accepted": True},
+            1: {**self.project, "accepted": True},
+        }
+        for project_id, name in (
+            (6, "Website refresh"),
+            (5, "Website launch"),
+            (4, "Website for outsider"),
+            (3, "Website draft"),
+        ):
+            self.add_profile(project_id, name)
+        token = self.login(self.client_wallet)
+        headers = {"Authorization": f"Bearer {token}"}
+
+        first = self.api.get(
+            f"/api/projects/{CHAIN_ID}/{REGISTRY}",
+            params={"title": "website", "role": "client", "status": "accepted", "limit": 1},
+            headers=headers,
+        )
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(first.json()["projects"][0]["project_id"], "6")
+        self.assertEqual(first.json()["projects"][0]["name"], "Website refresh")
+        self.assertEqual(first.json()["next"], "5")
+
+        second = self.api.get(
+            f"/api/projects/{CHAIN_ID}/{REGISTRY}",
+            params={
+                "title": "website",
+                "role": "client",
+                "status": "accepted",
+                "limit": 1,
+                "before": first.json()["next"],
+            },
+            headers=headers,
+        )
+        self.assertEqual(second.status_code, 200, second.text)
+        self.assertEqual(second.json()["projects"][0]["project_id"], "5")
+        self.assertIsNone(second.json()["next"])
+
+    def test_project_list_hides_titles_from_viewers_and_requires_auth(self):
+        self.projects_by_id = {
+            6: {**self.project, "accepted": True},
+            5: {
+                **self.project,
+                "client": self.outsider.address,
+                "accepted": True,
+            },
+            4: {**self.project, "accepted": True},
+            3: {**self.project, "accepted": True},
+            2: {**self.project, "accepted": True},
+            1: {**self.project, "accepted": True},
+        }
+        self.add_profile(5, "Private title")
+        self.assertEqual(self.api.get(f"/api/projects/{CHAIN_ID}/{REGISTRY}").status_code, 401)
+
+        token = self.login(self.client_wallet)
+        result = self.api.get(
+            f"/api/projects/{CHAIN_ID}/{REGISTRY}",
+            params={"role": "viewer"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["projects"][0]["project_id"], "5")
+        self.assertEqual(result.json()["projects"][0]["name"], "")
+
+        searched = self.api.get(
+            f"/api/projects/{CHAIN_ID}/{REGISTRY}",
+            params={"title": "Private"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        self.assertEqual(searched.status_code, 200, searched.text)
+        self.assertEqual(searched.json()["projects"], [])
+
+    def test_batch_profile_names_returns_only_participant_titles(self):
+        self.projects_by_id = {
+            6: {**self.project, "accepted": True},
+            5: {**self.project, "client": self.outsider.address},
+        }
+        self.add_profile(6, "Visible title")
+        self.add_profile(5, "Private title")
+        token = self.login(self.client_wallet)
+        result = self.api.post(
+            f"/api/projects/{CHAIN_ID}/{REGISTRY}/profiles/batch",
+            json={"project_ids": [6, 5]},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["profiles"], [{"project_id": "6", "name": "Visible title"}])
