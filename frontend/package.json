@@ -14,9 +14,9 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test",
-    "worker:check": "node --test worker/index.test.js && wrangler deploy --dry-run",
-    "test:i18n": "node --test src/i18n.test.js"
+    "test": "node --test test/*.test.js",
+    "worker:check": "node --test test/worker.test.js && wrangler deploy --dry-run",
+    "test:i18n": "node --test test/i18n.test.js"
   },
   "dependencies": {
     "ethers": "^6.17.0",

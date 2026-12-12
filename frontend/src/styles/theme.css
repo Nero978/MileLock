@@ -1,0 +1,26 @@
+/* TDesign switches its semantic palette with html[theme-mode="dark"]. */
+:root {
+  --ml-radius: 20px;
+  --ml-content-width: 1200px;
+  --ml-hero-text: #f5f8ff;
+  --ml-hero-muted: #c1cfe4;
+}
+html {
+  color-scheme: light;
+  scroll-padding-top: 6rem;
+}
+html[theme-mode='dark'] {
+  color-scheme: dark;
+}
+body {
+  font-family: var(--td-font-family);
+}
+a {
+  color: var(--td-brand-color);
+  text-underline-offset: 4px;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--td-brand-color);
+  outline-offset: 4px;
+}

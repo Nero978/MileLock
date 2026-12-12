@@ -1,4 +1,19 @@
 export default {
+  ui: {
+    theme: 'Appearance',
+    auto: 'System',
+    light: 'Light',
+    dark: 'Dark',
+    home: 'Home',
+    projects: 'Projects',
+    workspaceNav: 'Workspace navigation',
+    footer: 'Footer navigation',
+    skipContent: 'Skip to content',
+    backHome: 'Back to home',
+    notFound: 'Page not found',
+    notFoundDescription: 'This page is unavailable. Return home to continue.',
+    escrowFlow: 'Milestone payment flow',
+  },
   form: {
     required: 'This field is required.',
   },

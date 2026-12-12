@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createAuthGuard } from './routerGuard.js'
+import { createAuthGuard } from '../src/router/guards.js'
 
 test('allows the public home and status routes without checking a session', async () => {
   const guard = createAuthGuard(() => {
@@ -32,7 +32,10 @@ test('returns authenticated users to a safe internal destination', async () => {
     await guard({ meta: {}, name: 'login', query: { redirect: '/projects' } }),
     '/projects',
   )
-  assert.equal(await guard({ meta: {}, name: 'login', query: { redirect: '//example.com' } }), '/')
+  assert.equal(
+    await guard({ meta: {}, name: 'login', query: { redirect: '//example.com' } }),
+    '/projects',
+  )
 })
 
 test('fails closed and flags session service errors on protected routes', async () => {

@@ -29,12 +29,14 @@ onMounted(checkStatus)
 </script>
 
 <template>
-  <section class="intro">
-    <h1>{{ t('status.title') }}</h1>
-  </section>
-  <Card :title="t('status.api')">
-    <Button variant="outline" :loading="loading" @click="checkStatus">{{
-      t('status.retry')
-    }}</Button>
-  </Card>
+  <div class="shell status-page">
+    <section class="intro">
+      <h1>{{ t('status.title') }}</h1>
+    </section>
+    <Card :title="t('status.api')">
+      <Button variant="outline" :loading="loading" @click="checkStatus">{{
+        t('status.retry')
+      }}</Button>
+    </Card>
+  </div>
 </template>

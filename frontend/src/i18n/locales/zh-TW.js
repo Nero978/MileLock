@@ -1,4 +1,19 @@
 export default {
+  ui: {
+    theme: '外觀模式',
+    auto: '跟隨系統',
+    light: '淺色',
+    dark: '深色',
+    home: '首頁',
+    projects: '專案列表',
+    workspaceNav: '工作台導覽',
+    footer: '頁尾導覽',
+    skipContent: '跳到主要內容',
+    backHome: '返回首頁',
+    notFound: '頁面不存在',
+    notFoundDescription: '這個頁面暫不可用，請返回首頁繼續。',
+    escrowFlow: '里程碑付款流程',
+  },
   form: {
     required: '此欄位為必填。',
   },

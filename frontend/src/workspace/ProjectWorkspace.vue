@@ -26,7 +26,7 @@ const route = useRoute()
 const router = useRouter()
 
 const canRead = computed(() => Boolean(account.value && onSepolia.value && deployment.value))
-const projectId = computed(() => projectIdOf(route.query.project))
+const projectId = computed(() => projectIdOf(route.params.id ?? route.query.project))
 const project = shallowRef(null)
 const recent = shallowRef([])
 const credits = ref(0n)
@@ -134,7 +134,7 @@ async function refresh() {
     ])
     if (version !== readVersion) return
     ;[recent.value, credits.value, project.value] = results
-    if (route.query.project && !project.value) readStatus.value = 'work.errors.projectMissing'
+    if (projectId.value !== null && !project.value) readStatus.value = 'work.errors.projectMissing'
   } catch {
     if (version === readVersion) readStatus.value = 'work.errors.read'
   } finally {
@@ -150,7 +150,7 @@ async function openProject(id) {
     readStatus.value = 'work.errors.projectId'
     return
   }
-  await router.replace({ query: { project: String(value) } })
+  await router.push({ name: 'project-detail', params: { id: String(value) } })
 }
 
 function submitProjectSearch({ validateResult }) {
@@ -231,7 +231,7 @@ function addMilestone({ validateResult }) {
 
 <template>
   <section class="intro workspace-intro">
-    <h1>{{ t('work.title') }}</h1>
+    <h1>{{ t(route.name === 'project-new' ? 'work.createProject' : 'work.title') }}</h1>
     <p>{{ t('work.description') }}</p>
   </section>
   <div class="workspace-layout">
@@ -260,7 +260,7 @@ function addMilestone({ validateResult }) {
         </Form>
         <ul v-if="recent.length" class="project-list">
           <li v-for="item in recent" :key="String(item.id)">
-            <RouterLink :to="{ path: '/projects', query: { project: String(item.id) } }">
+            <RouterLink :to="{ name: 'project-detail', params: { id: String(item.id) } }">
               {{ t('work.projectNumber', { id: String(item.id) }) }}
               <span>{{ t('work.roles.' + roleOf(item, account)) }}</span>
             </RouterLink>
@@ -270,6 +270,10 @@ function addMilestone({ validateResult }) {
     </aside>
 
     <div class="workspace-detail">
+      <Card v-if="!canRead" :title="t('wallet.title')">
+        <p>{{ t('work.connectPrompt') }}</p>
+        <RouterLink to="/wallet">{{ t('wallet.title') }} →</RouterLink>
+      </Card>
       <a
         v-if="transaction.hash"
         class="transaction-link"
@@ -281,7 +285,7 @@ function addMilestone({ validateResult }) {
       </a>
 
       <template v-if="canRead">
-        <Card v-if="authenticated" :title="t('work.createProject')">
+        <Card v-if="authenticated && route.name === 'project-new'" :title="t('work.createProject')">
           <Form class="workspace-form" :data="newProject" @submit="createProject">
             <div class="form-columns">
               <FormItem :label="t('work.roles.freelancer')" name="freelancer" :rules="requiredRule">
@@ -341,7 +345,9 @@ function addMilestone({ validateResult }) {
           </div>
           <p v-else>{{ t('work.noMilestones') }}</p>
         </Card>
-        <p v-else-if="!loading && !readStatus">{{ t('work.selectProject') }}</p>
+        <p v-else-if="route.name !== 'project-new' && !loading && !readStatus">
+          {{ t('work.selectProject') }}
+        </p>
 
         <MilestoneActions
           v-if="project && activeMilestone"

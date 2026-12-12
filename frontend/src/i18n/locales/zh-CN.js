@@ -1,4 +1,19 @@
 export default {
+  ui: {
+    theme: '外观模式',
+    auto: '跟随系统',
+    light: '浅色',
+    dark: '深色',
+    home: '首页',
+    projects: '项目列表',
+    workspaceNav: '工作台导航',
+    footer: '页脚导航',
+    skipContent: '跳到主要内容',
+    backHome: '返回首页',
+    notFound: '页面不存在',
+    notFoundDescription: '这个页面暂不可用，请返回首页继续。',
+    escrowFlow: '里程碑付款流程',
+  },
   form: {
     required: '此项为必填项。',
   },
