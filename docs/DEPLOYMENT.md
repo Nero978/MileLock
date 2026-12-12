@@ -18,6 +18,10 @@
 | --- | --- | --- |
 | Secret | `CLOUDFLARE_API_TOKEN` | 可编辑目标账户 Workers 的 Cloudflare API Token |
 | Secret | `RENDER_API_KEY` | 能更新目标服务环境变量并触发部署的 Render API Key |
+| Secret | `MYSQL_HOST` | Render 可连接的 MySQL 主机名或 IP |
+| Secret | `MYSQL_PORT` | MySQL 端口，可省略，默认为 `3306` |
+| Secret | `MYSQL_DATABASE` | 已创建的 MySQL 数据库名 |
+| Secret | `MYSQL_USER` | MySQL 用户名，该账户需能运行迁移 |
 | Secret | `MYSQL_PASSWORD` | 演示环境的 MySQL 密码 |
 | Secret | `SEPOLIA_RPC_URL` | 以太坊 Sepolia 的 RPC URL，链 ID 必须为 `11155111` |
 | Secret | `SEPOLIA_DEPLOYER_PRIVATE_KEY` | 独立的测试网部署账户私钥，使用 `0x` 前缀，并给账户充值 Sepolia ETH 以支付部署 gas |
@@ -25,10 +29,6 @@
 | Variable | `RENDER_SERVICE_ID` | Render 的 `srv-...` 服务 ID |
 | Variable | `RENDER_API_ORIGIN` | Render 服务的 HTTPS 根地址，如 `https://milelock-api.onrender.com` |
 | Variable | `MILELOCK_WEB_URL` | Cloudflare Worker 的公开 HTTPS 根地址，同时作为 Render 的 `AUTH_ORIGIN` |
-| Variable | `MYSQL_HOST` | Render 可连接的 MySQL 主机名或 IP |
-| Variable | `MYSQL_PORT` | MySQL 端口，可省略，默认为 `3306` |
-| Variable | `MYSQL_DATABASE` | 已创建的 MySQL 数据库名 |
-| Variable | `MYSQL_USER` | MySQL 用户名，该账户需能运行迁移 |
 
 工作流同时将 Render 的 `AUTH_COOKIE_SECURE` 设为 `true`。GitHub 变量和 Secrets 的改动会在下一次运行发布工作流时同步。要对现有的最新稳定版应用配置，可以在 **Deploy release** 选择 **Run workflow** 并填写该 tag。本地环境继续读取 `backend/.env`。
 

@@ -34,10 +34,10 @@ jobs:
       RENDER_API_ORIGIN: ${{ vars.RENDER_API_ORIGIN }}
       MILELOCK_WEB_URL: ${{ vars.MILELOCK_WEB_URL }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      MYSQL_HOST: ${{ vars.MYSQL_HOST }}
-      MYSQL_PORT: ${{ vars.MYSQL_PORT || '3306' }}
-      MYSQL_DATABASE: ${{ vars.MYSQL_DATABASE }}
-      MYSQL_USER: ${{ vars.MYSQL_USER }}
+      MYSQL_HOST: ${{ secrets.MYSQL_HOST }}
+      MYSQL_PORT: ${{ secrets.MYSQL_PORT || '3306' }}
+      MYSQL_DATABASE: ${{ secrets.MYSQL_DATABASE }}
+      MYSQL_USER: ${{ secrets.MYSQL_USER }}
     steps:
       - name: Check release and deployment settings
         env:
