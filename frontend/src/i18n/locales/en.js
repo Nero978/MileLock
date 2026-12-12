@@ -1,5 +1,7 @@
 export default {
   ui: {
+    openSidebar: 'Open sidebar',
+    closeSidebar: 'Close sidebar',
     theme: 'Appearance',
     auto: 'System',
     light: 'Light',

@@ -1,5 +1,7 @@
 export default {
   ui: {
+    openSidebar: '展開側欄',
+    closeSidebar: '收起側欄',
     theme: '外觀模式',
     auto: '跟隨系統',
     light: '淺色',
