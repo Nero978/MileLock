@@ -18,3 +18,8 @@ Routes: `/`, `/login`, `/status`, `/projects`, `/projects/new`, `/projects/:id`,
 The project and wallet routes require a verified session. Unknown URLs show a public 404.
 Page titles follow the selected language. No wallet signature or transaction is initiated
 by navigation alone.
+
+工作台侧栏参考 pixelbox-front 的组件拆分与布局：`WorkspaceSidebar` 管理菜单，
+`SidebarToggle` 提供折叠按钮，`stores/sidebar.js` 保存桌面折叠偏好。手机导航
+使用 TDesign Drawer，默认关闭，导航、Escape 或遮罩点击后关闭；桌面偏好与
+手机抽屉状态独立。工作台内容独立滚动，切换页面时回到顶部。
