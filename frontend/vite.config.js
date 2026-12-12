@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { defineConfig } from 'vite'
+import vueDevTools from 'vite-plugin-vue-devtools'
 
 const tdesign = TDesignResolver({ library: 'vue-next', resolveIcons: true })
 const proxy = { '/api': 'http://127.0.0.1:8000' }
@@ -10,6 +11,7 @@ const proxy = { '/api': 'http://127.0.0.1:8000' }
 export default defineConfig({
   plugins: [
     vue(),
+    vueDevTools(),
     AutoImport({ resolvers: tdesign, dts: false }),
     Components({ resolvers: tdesign, dirs: [], dts: false }),
   ],

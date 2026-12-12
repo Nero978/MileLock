@@ -1,6 +1,15 @@
 <script setup>
 import { storeToRefs } from 'pinia'
-import { DesktopIcon, MoonIcon, SunnyIcon } from 'tdesign-icons-vue-next'
+import {
+  CopyIcon,
+  DesktopIcon,
+  JumpIcon,
+  LogoutIcon,
+  MoonIcon,
+  SunnyIcon,
+  UserIcon,
+  WalletIcon,
+} from 'tdesign-icons-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { localeOptions } from '../../i18n/index.js'
@@ -9,7 +18,7 @@ import { useThemeStore } from '../../stores/theme.js'
 import { shortAddress, copyAddress } from '../../utils/address.js'
 import { explorer } from '../../contracts/milelock.js'
 import { sessionUser } from '../../api/session.js'
-import { computed, ref } from 'vue'
+import { computed, h, ref } from 'vue'
 const { locale, t } = useI18n({ useScope: 'global' })
 const mobileNav = ref(false)
 const { authenticated, onSepolia, walletMatchesSession, signOut } = useDapp()
@@ -41,10 +50,15 @@ const languages = computed(() =>
 )
 const address = computed(() => sessionUser.value?.wallet_address)
 const walletMenu = computed(() => [
-  { value: 'wallet', content: t('wallet.title') },
-  { value: 'copy', content: t('ui.copy') },
-  { value: 'explore', content: t('ui.explore') },
-  { value: 'logout', content: t('work.auth.signOut'), divider: true },
+  { value: 'wallet', content: t('wallet.title'), prefixIcon: () => h(WalletIcon) },
+  { value: 'copy', content: t('ui.copy'), prefixIcon: () => h(CopyIcon) },
+  { value: 'explore', content: t('ui.explore'), prefixIcon: () => h(JumpIcon), divider: true },
+  {
+    value: 'logout',
+    content: t('work.auth.signOut'),
+    prefixIcon: () => h(LogoutIcon),
+    theme: 'error',
+  },
 ])
 function walletAction({ value }) {
   if (value === 'wallet') return router.push('/wallet')
@@ -110,7 +124,7 @@ async function logout() {
               :aria-label="t('ui.theme') + ': ' + t('ui.' + setting)"
               :title="t('ui.theme') + ': ' + t('ui.' + setting)"
             >
-              <template #icon><component :is="themeIcon" :size="20" /></template>
+              <template #icon><component :is="themeIcon" size="20" /></template>
             </t-button>
           </t-dropdown>
           <t-dropdown
@@ -127,7 +141,7 @@ async function logout() {
               :aria-label="t('nav.language')"
               :title="t('nav.language')"
             >
-              <template #icon><TranslateIcon :size="20" /></template>
+              <template #icon><TranslateIcon size="20" /></template>
             </t-button>
           </t-dropdown>
           <template v-if="authenticated && address">
@@ -140,13 +154,26 @@ async function logout() {
             >
             <t-dropdown
               :options="walletMenu"
+              :min-column-width="216"
+              :max-column-width="260"
               trigger="click"
               placement="bottom-right"
               @click="walletAction"
             >
-              <t-button variant="outline" :aria-label="t('wallet.title') + ' ' + address"
-                >{{ shortAddress(address) }}<ChevronDownIcon
-              /></t-button>
+              <t-avatar
+                shape="circle"
+                size="32px"
+                class="wallet-avatar"
+                role="button"
+                tabindex="0"
+                aria-haspopup="menu"
+                :title="shortAddress(address)"
+                :aria-label="t('wallet.title') + ' ' + address"
+                @keydown.enter.prevent="$event.currentTarget.click()"
+                @keydown.space.prevent="$event.currentTarget.click()"
+              >
+                <template #icon><UserIcon size="20" /></template>
+              </t-avatar>
             </t-dropdown>
           </template>
           <t-button v-else @click="router.push('/login')">{{ t('home.login') }}</t-button>
@@ -170,6 +197,9 @@ async function logout() {
 </template>
 
 <style scoped>
+.wallet-avatar {
+  cursor: pointer;
+}
 .site-header {
   height: auto;
   border-bottom: 1px solid var(--td-component-border);
