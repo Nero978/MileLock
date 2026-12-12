@@ -39,9 +39,6 @@ watch(
       <img src="/brand/milelock-icon.svg" alt="" width="72" height="72" />
       <h2>{{ t('home.summaryTitle') }}</h2>
       <p>{{ t('home.summaryDescription') }}</p>
-      <RouterLink v-slot="{ href, navigate }" to="/" custom>
-        <t-link theme="primary" :href="href" @click="navigate">{{ t('ui.backHome') }}</t-link>
-      </RouterLink>
     </div>
     <div class="login-page">
       <div class="login-intro">
