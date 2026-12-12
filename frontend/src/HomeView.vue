@@ -1,6 +1,9 @@
 <script setup>
 import { Button, Card } from 'tdesign-vue-next'
 import { onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n({ useScope: 'global' })
 
 const sepoliaChainId = '0xaa36a7'
 const contractNames = [
@@ -57,7 +60,7 @@ onMounted(async () => {
     updateAccount(accounts)
     updateChain(chain)
   } catch {
-    walletMessage.value = 'Wallet access requires a connection.'
+    walletMessage.value = 'wallet.connectionRequired'
   }
 })
 
@@ -69,7 +72,7 @@ onUnmounted(() => {
 async function connectWallet() {
   walletMessage.value = ''
   if (!wallet) {
-    walletMessage.value = 'Install MetaMask or another Ethereum browser wallet to connect.'
+    walletMessage.value = 'wallet.walletMissing'
     return
   }
   connecting.value = true
@@ -78,7 +81,7 @@ async function connectWallet() {
     updateChain(await wallet.request({ method: 'eth_chainId' }))
   } catch (error) {
     walletMessage.value =
-      error?.code === 4001 ? 'Wallet connection declined.' : 'Could not connect to the wallet.'
+      error?.code === 4001 ? 'wallet.connectionDeclined' : 'wallet.connectionFailed'
   } finally {
     connecting.value = false
   }
@@ -95,9 +98,9 @@ async function switchToSepolia() {
     updateChain(await wallet.request({ method: 'eth_chainId' }))
   } catch (error) {
     if (error?.code === 4902) {
-      walletMessage.value = 'Enable test networks in MetaMask and select Sepolia.'
+      walletMessage.value = 'wallet.enableTestnets'
     } else if (error?.code !== 4001) {
-      walletMessage.value = 'Could not switch networks. Select Sepolia in MetaMask.'
+      walletMessage.value = 'wallet.switchFailed'
     }
   } finally {
     switching.value = false
@@ -107,24 +110,28 @@ async function switchToSepolia() {
 
 <template>
   <section class="intro">
-    <h1>Milestone escrow</h1>
-    <p>Manage freelance milestones, change orders, and payment disputes.</p>
+    <h1>{{ t('home.title') }}</h1>
+    <p>{{ t('home.description') }}</p>
   </section>
-  <Card title="Wallet">
+  <Card :title="t('wallet.title')">
     <template v-if="account">
       <p class="wallet-address">{{ account }}</p>
-      <p v-if="chainId === sepoliaChainId">Connected to Ethereum Sepolia. Use Sepolia ETH.</p>
-      <Button v-else :loading="switching" @click="switchToSepolia">Switch to Sepolia</Button>
+      <p v-if="chainId === sepoliaChainId">{{ t('wallet.connected') }}</p>
+      <Button v-else :loading="switching" @click="switchToSepolia">{{
+        t('wallet.switchToSepolia')
+      }}</Button>
     </template>
-    <Button v-else :loading="connecting" @click="connectWallet">Connect MetaMask</Button>
-    <p v-if="walletMessage" role="status">{{ walletMessage }}</p>
+    <Button v-else :loading="connecting" @click="connectWallet">{{ t('wallet.connect') }}</Button>
+    <p v-if="walletMessage" role="status">{{ t(walletMessage) }}</p>
   </Card>
-  <Card title="Sepolia contracts" class="deployment-card">
+  <Card :title="t('deployment.title')" class="deployment-card">
     <template v-if="deployment">
-      <p v-if="deployment.release">Release {{ deployment.release }}</p>
+      <p v-if="deployment.release">
+        {{ t('deployment.release', { version: deployment.release }) }}
+      </p>
       <dl>
         <template v-for="name in contractNames" :key="name">
-          <dt>{{ name }}</dt>
+          <dt>{{ t(`deployment.contracts.${name}`) }}</dt>
           <dd class="wallet-address">
             <a
               :href="`https://sepolia.etherscan.io/address/${deployment.contracts[name]}`"
@@ -138,7 +145,7 @@ async function switchToSepolia() {
       </dl>
     </template>
     <p v-else role="status">
-      {{ loadingDeployment ? 'Loading deployment…' : 'No deployed addresses are available.' }}
+      {{ t(loadingDeployment ? 'deployment.loading' : 'deployment.unavailable') }}
     </p>
   </Card>
 </template>

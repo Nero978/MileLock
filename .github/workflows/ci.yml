@@ -50,6 +50,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
+      - run: npm run test:i18n
       - run: npm run build
       - run: npm run worker:check
 

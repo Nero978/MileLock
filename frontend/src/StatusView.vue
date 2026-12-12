@@ -1,20 +1,23 @@
 <script setup>
 import { Button, Card } from 'tdesign-vue-next'
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n({ useScope: 'global' })
 
 const loading = ref(false)
-const status = ref('')
+const status = ref('status.checking')
 
 async function checkStatus() {
   loading.value = true
-  status.value = 'Checking…'
+  status.value = 'status.checking'
   try {
     const response = await fetch('/api/health', { cache: 'no-store' })
     if (!response.ok) throw new Error('Health request failed')
     const result = await response.json()
-    status.value = result.status === 'ok' ? 'Online' : 'Unexpected response'
+    status.value = result.status === 'ok' ? 'status.online' : 'status.unexpected'
   } catch {
-    status.value = 'Unavailable'
+    status.value = 'status.unavailable'
   } finally {
     loading.value = false
   }
@@ -25,10 +28,12 @@ onMounted(checkStatus)
 
 <template>
   <section class="intro">
-    <h1>System status</h1>
+    <h1>{{ t('status.title') }}</h1>
   </section>
-  <Card title="API">
-    <p role="status">{{ status }}</p>
-    <Button variant="outline" :loading="loading" @click="checkStatus">Check again</Button>
+  <Card :title="t('status.api')">
+    <p role="status">{{ t(status) }}</p>
+    <Button variant="outline" :loading="loading" @click="checkStatus">{{
+      t('status.retry')
+    }}</Button>
   </Card>
 </template>
