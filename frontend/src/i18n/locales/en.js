@@ -342,6 +342,7 @@ export default {
     },
     tx: {
       sign: 'Confirm the transaction in MetaMask.',
+      confirmMilestone: 'Confirm the add-milestone transaction in your wallet.',
       pending: 'Transaction submitted. Waiting for confirmation…',
       confirmed: 'Transaction confirmed.',
       declined: 'Transaction declined.',

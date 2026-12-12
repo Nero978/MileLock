@@ -133,7 +133,7 @@ const profileSaving = ref(false)
 const readStatus = ref('')
 const loading = ref(false)
 const busy = ref(false)
-const transaction = ref({ key: '', hash: '' })
+const transaction = ref({ key: '', hash: '', persistent: false })
 const transactionTheme = computed(() => {
   if (transaction.value.key === 'work.tx.confirmed') return 'success'
   if (
@@ -203,10 +203,10 @@ let profileVersion = 0
 
 watch(
   transaction,
-  ({ key }) => {
+  ({ key, persistent }) => {
     if (!key) return
     if (transactionMessage) MessagePlugin.close(transactionMessage)
-    const duration = transactionTheme.value === 'loading' ? 0 : 5000
+    const duration = persistent || transactionTheme.value === 'loading' ? 0 : 5000
     transactionMessage = MessagePlugin[transactionTheme.value](t(key), duration)
   },
   { deep: true },
@@ -367,7 +367,11 @@ async function execute(operation, options = {}) {
   }
   if (!canRead.value || !walletMatchesSession.value) return
   busy.value = true
-  transaction.value = { key: 'work.tx.sign', hash: '' }
+  transaction.value = {
+    key: options.promptMilestone ? 'work.tx.confirmMilestone' : 'work.tx.sign',
+    hash: '',
+    persistent: Boolean(options.promptMilestone),
+  }
   try {
     const provider = new BrowserProvider(wallet, Number(chainId), { cacheTimeout: -1 })
     await provider.getNetwork()
@@ -497,10 +501,15 @@ function saveActivity(kind, form, milestone, open) {
 
 function addMilestone({ validateResult }) {
   if (validateResult !== true || !canAddMilestone.value || !drawerOpen.value || busy.value) return
-  return saveTerms(terms.value)
+  return saveTerms(terms.value, undefined, true)
 }
-function saveTerms(form, milestone) {
-  return execute(null, { terms: { ...form }, projectId: project.value.id, milestone })
+function saveTerms(form, milestone, promptMilestone = false) {
+  return execute(null, {
+    terms: { ...form },
+    projectId: project.value.id,
+    milestone,
+    promptMilestone,
+  })
 }
 </script>
 
@@ -529,7 +538,7 @@ function saveTerms(form, milestone) {
       <t-alert
         v-for="item in pendingHere"
         :key="item.id"
-        theme="warning"
+        theme="success"
         :message="t('terms.retry')"
       >
         <template #operation

@@ -337,6 +337,7 @@ export default {
     },
     tx: {
       sign: '请在 MetaMask 中确认交易。',
+      confirmMilestone: '请在钱包中确认添加里程碑的交易。',
       pending: '交易已发出，正在等待确认…',
       confirmed: '交易已确认。',
       declined: '已拒绝交易。',
