@@ -1,4 +1,27 @@
 export default {
+  dashboard: {
+    title: 'Dashboard',
+    tasks: 'Pending actions',
+    noTasks: 'No pending actions in recent activity.',
+    balance: 'Available to withdraw',
+    recent: 'Recently joined projects',
+    noRecent: 'No projects for this wallet in the latest 12 projects.',
+    allProjects: 'View all projects',
+    allRoles: 'All roles',
+    allStatuses: 'All statuses',
+    filterPage: 'Filter this page',
+    noProjects: 'No projects match this page.',
+    older: 'Older projects',
+    newer: 'Newer projects',
+    cancel: 'Cancel',
+    actions: {
+      accept: 'Accept project',
+      fund: 'Fund milestone',
+      deliver: 'Submit delivery',
+      review: 'Review delivery',
+      rule: 'Resolve dispute',
+    },
+  },
   ui: {
     openSidebar: 'Open sidebar',
     closeSidebar: 'Close sidebar',

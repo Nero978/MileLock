@@ -42,9 +42,15 @@ export const router = createRouter({
       meta: { requiresAuth: true },
       children: [
         {
+          path: 'dashboard',
+          name: 'dashboard',
+          component: () => import('../views/DashboardView.vue'),
+          meta: { titleKey: 'dashboard.title' },
+        },
+        {
           path: 'projects',
           name: 'projects',
-          component: workspace,
+          component: () => import('../views/projects/ProjectListView.vue'),
           meta: { titleKey: 'ui.projects' },
           beforeEnter: (to) =>
             typeof to.query.project === 'string' && /^[1-9][0-9]*$/.test(to.query.project)

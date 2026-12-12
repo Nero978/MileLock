@@ -1,4 +1,27 @@
 export default {
+  dashboard: {
+    title: '工作台总览',
+    tasks: '待处理事项',
+    noTasks: '近期活动中没有待处理事项。',
+    balance: '可提现金额',
+    recent: '最近参与的项目',
+    noRecent: '最新的 12 个项目中没有此钱包参与的项目。',
+    allProjects: '查看全部项目',
+    allRoles: '全部角色',
+    allStatuses: '全部状态',
+    filterPage: '筛选当前页',
+    noProjects: '当前页无匹配项目。',
+    older: '更早的项目',
+    newer: '更新的项目',
+    cancel: '取消',
+    actions: {
+      accept: '接受项目',
+      fund: '存入托管款',
+      deliver: '提交交付',
+      review: '验收交付',
+      rule: '裁决争议',
+    },
+  },
   ui: {
     openSidebar: '展开侧栏',
     closeSidebar: '收起侧栏',

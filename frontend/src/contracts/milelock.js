@@ -95,14 +95,55 @@ function idsEndingAt(high, limit) {
   return ids
 }
 
-export async function readRecentProjects(registry, blockTag) {
+export async function readProjectPage(registry, blockTag, before = null) {
   const count = await registry.projectCount({ blockTag })
-  return Promise.all(
-    idsEndingAt(count, 12).map(async (id) => ({
+  const end = before === null || before > count ? count : before
+  const ids = idsEndingAt(end, 12)
+  const projects = await Promise.all(
+    ids.map(async (id) => ({
       id,
       ...(await registry.getProject(id, { blockTag })).toObject(),
     })),
   )
+  const next = ids.at(-1) > 1n ? ids.at(-1) - 1n : null
+  return { projects, next }
+}
+
+export async function readRecentTasks({ registry, escrow }, projects, address, blockTag) {
+  const tasks = []
+  const accepted = new Map()
+  for (const project of projects) {
+    const role = roleOf(project, address)
+    if (role === 'viewer') continue
+    if (project.accepted) accepted.set(project.id, role)
+    else if (role === 'freelancer' && project.milestoneCount > 0n) {
+      tasks.push({ projectId: project.id, action: 'accept' })
+    }
+  }
+  if (!accepted.size) return tasks
+
+  const count = await registry.milestoneCount({ blockTag })
+  const milestones = await Promise.all(
+    idsEndingAt(count, 24).map(async (id) => ({
+      id,
+      ...(await registry.getTerms(id, { blockTag })).toObject(),
+    })),
+  )
+  const newestTasks = await Promise.all(
+    milestones
+      .filter(({ projectId }) => accepted.has(projectId))
+      .map(async (milestone) => {
+        const role = accepted.get(milestone.projectId)
+        const { state } = await escrow.escrows(milestone.id, { blockTag })
+        const action = {
+          client: { [states.open]: 'fund', [states.submitted]: 'review' },
+          freelancer: { [states.funded]: 'deliver' },
+          arbitrator: { [states.disputed]: 'rule' },
+        }[role][Number(state)]
+        return action ? { projectId: milestone.projectId, milestoneId: milestone.id, action } : null
+      }),
+  )
+  return [...tasks, ...newestTasks.filter(Boolean)]
 }
 
 // Use the existing getters so previously deployed escrow contracts work with the workspace.

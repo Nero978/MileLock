@@ -1,7 +1,7 @@
 function safeRedirect(value) {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//')
     ? value
-    : '/projects'
+    : '/dashboard'
 }
 
 export function createAuthGuard(getAuthSession) {

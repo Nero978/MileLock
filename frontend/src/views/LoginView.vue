@@ -1,5 +1,5 @@
 <script setup>
-import { Link, MessagePlugin, Text } from 'tdesign-vue-next'
+import { Link, MessagePlugin } from 'tdesign-vue-next'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -14,7 +14,7 @@ const redirectTo = computed(() => {
   const redirect = route.query.redirect
   return typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
     ? redirect
-    : '/projects'
+    : '/dashboard'
 })
 
 watch(

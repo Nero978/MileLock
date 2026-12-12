@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Menu, MenuItem } from 'tdesign-vue-next'
-import { AddCircleIcon, RootListIcon, WalletIcon } from 'tdesign-icons-vue-next'
+import { AddCircleIcon, DashboardIcon, RootListIcon, WalletIcon } from 'tdesign-icons-vue-next'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
@@ -10,6 +10,7 @@ const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
 const activeMenu = computed(() => (route.name === 'project-detail' ? 'projects' : route.name))
 const items = computed(() => [
+  { name: 'dashboard', label: t('dashboard.title'), icon: DashboardIcon },
   { name: 'projects', label: t('ui.projects'), icon: RootListIcon },
   { name: 'project-new', label: t('work.createProject'), icon: AddCircleIcon },
   { name: 'wallet', label: t('wallet.title'), icon: WalletIcon },

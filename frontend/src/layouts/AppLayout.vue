@@ -1,5 +1,5 @@
 <script setup>
-import { Aside, Content, Drawer, Layout, Text } from 'tdesign-vue-next'
+import { Aside, Content, Drawer, Layout } from 'tdesign-vue-next'
 import { onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'

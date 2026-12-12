@@ -34,7 +34,7 @@ test('returns authenticated users to a safe internal destination', async () => {
   )
   assert.equal(
     await guard({ meta: {}, name: 'login', query: { redirect: '//example.com' } }),
-    '/projects',
+    '/dashboard',
   )
 })
 

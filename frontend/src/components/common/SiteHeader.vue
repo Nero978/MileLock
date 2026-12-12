@@ -16,7 +16,12 @@ const { setTheme } = themeStore
 const route = useRoute()
 const router = useRouter()
 const activeMenu = computed(() => {
-  if (route.path === '/projects' || route.path.startsWith('/projects/')) return 'projects'
+  if (
+    route.name === 'dashboard' ||
+    route.path === '/projects' ||
+    route.path.startsWith('/projects/')
+  )
+    return 'workspace'
   return route.name === 'status' ? 'status' : ''
 })
 const themes = computed(() =>
@@ -52,10 +57,10 @@ async function logout() {
         </template>
 
         <MenuItem
-          value="projects"
-          to="/projects"
+          value="workspace"
+          to="/dashboard"
           router-link
-          :aria-current="activeMenu === 'projects' ? 'page' : undefined"
+          :aria-current="activeMenu === 'workspace' ? 'page' : undefined"
         >
           {{ t('work.title') }}
         </MenuItem>

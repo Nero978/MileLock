@@ -1,4 +1,27 @@
 export default {
+  dashboard: {
+    title: '工作台總覽',
+    tasks: '待處理事項',
+    noTasks: '近期活動中沒有待處理事項。',
+    balance: '可提領金額',
+    recent: '最近參與的專案',
+    noRecent: '最新的 12 個專案中沒有此錢包參與的專案。',
+    allProjects: '查看所有專案',
+    allRoles: '所有角色',
+    allStatuses: '所有狀態',
+    filterPage: '篩選目前頁面',
+    noProjects: '目前頁面沒有符合的專案。',
+    older: '較早的專案',
+    newer: '較新的專案',
+    cancel: '取消',
+    actions: {
+      accept: '接受專案',
+      fund: '存入託管款',
+      deliver: '提交交付',
+      review: '驗收交付',
+      rule: '裁決爭議',
+    },
+  },
   ui: {
     openSidebar: '展開側欄',
     closeSidebar: '收起側欄',

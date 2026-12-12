@@ -1,5 +1,5 @@
 <script setup>
-import { BrowserProvider, formatEther, isError } from 'ethers'
+import { BrowserProvider, isError } from 'ethers'
 import {
   Button,
   Card,
@@ -25,7 +25,6 @@ import {
   getContracts,
   projectIdOf,
   readProject,
-  readRecentProjects,
   roleOf,
 } from '../../contracts/milelock.js'
 import { milestoneTerms, projectParticipants, WorkspaceInputError } from './inputs.js'
@@ -51,19 +50,23 @@ const router = useRouter()
 const canRead = computed(() => Boolean(account.value && onSepolia.value && deployment.value))
 const projectId = computed(() => projectIdOf(route.params.id ?? route.query.project))
 const project = shallowRef(null)
-const recent = shallowRef([])
-const credits = ref(0n)
 const role = computed(() => (project.value ? roleOf(project.value, account.value) : 'viewer'))
 const canViewProfile = computed(() => role.value !== 'viewer')
 const canEditProfile = computed(
   () => role.value === 'client' && walletMatchesSession.value && Boolean(sessionUser.value),
 )
 const activeMilestoneId = ref('')
+watch(
+  [projectId, () => route.query.milestone],
+  ([, id]) => {
+    activeMilestoneId.value = typeof id === 'string' ? id : ''
+  },
+  { immediate: true },
+)
 const activeMilestone = computed(() => {
   const milestones = project.value?.milestones ?? []
   return milestones.find(({ id }) => String(id) === activeMilestoneId.value) ?? milestones[0]
 })
-const searchForm = reactive({ id: '' })
 const newProject = reactive({ freelancer: '', arbitrator: '' })
 const terms = ref({ amount: '', dueAt: '', scope: '' })
 const profile = reactive({ name: '', brief: '', requirements: '' })
@@ -86,12 +89,6 @@ const transactionTheme = computed(() => {
   if (transaction.value.key.startsWith('work.errors.')) return 'error'
   return 'info'
 })
-const projectSearchRules = computed(() => ({
-  id: [
-    { required: true, message: t('work.errors.projectId') },
-    { pattern: /^[1-9][0-9]*$/, message: t('work.errors.projectId') },
-  ],
-}))
 const milestoneOptions = computed(() =>
   (project.value?.milestones ?? []).map(({ id }) => ({
     label: t('work.milestoneNumber', { id: String(id) }),
@@ -143,10 +140,8 @@ async function refresh() {
   const version = ++readVersion
   readStatus.value = ''
   loading.value = false
-  if (!canRead.value) {
+  if (!canRead.value || projectId.value === null) {
     project.value = null
-    recent.value = []
-    credits.value = 0n
     return
   }
 
@@ -157,13 +152,9 @@ async function refresh() {
     const provider = new BrowserProvider(wallet, Number(chainId), { cacheTimeout: -1 })
     const contracts = getContracts(deployment.value.contracts, provider)
     const blockTag = await provider.getBlockNumber()
-    const results = await Promise.all([
-      readRecentProjects(contracts.registry, blockTag),
-      contracts.escrow.withdrawable(account.value, { blockTag }),
-      selected === null ? null : readProject(contracts, selected, blockTag),
-    ])
+    const details = await readProject(contracts, selected, blockTag)
     if (version !== readVersion) return
-    ;[recent.value, credits.value, project.value] = results
+    project.value = details
     if (projectId.value !== null && !project.value) readStatus.value = 'work.errors.projectMissing'
   } catch {
     if (version === readVersion) readStatus.value = 'work.errors.read'
@@ -255,11 +246,6 @@ async function openProject(id) {
   await router.push({ name: 'project-detail', params: { id: String(value) } })
 }
 
-function submitProjectSearch({ validateResult }) {
-  if (validateResult !== true) return
-  return openProject(searchForm.id)
-}
-
 async function execute(operation, options = {}) {
   if (busy.value) return
   if (walletIssue.value) {
@@ -341,43 +327,10 @@ function addMilestone({ validateResult }) {
     <Title level="h1">{{
       t(route.name === 'project-new' ? 'work.createProject' : 'work.title')
     }}</Title>
-    <Paragraph>{{ t('work.description') }}</Paragraph>
+    <Paragraph v-if="route.name !== 'project-new'">{{ t('work.description') }}</Paragraph>
   </section>
   <WalletRecoveryDialog v-model="recoveryVisible" />
-  <div class="workspace-layout" :class="{ 'workspace-layout--single': !canRead }">
-    <aside v-if="canRead" class="workspace-sidebar">
-      <Card :title="t('work.balances')">
-        <p>{{ t('work.withdrawable', { amount: formatEther(credits) }) }}</p>
-        <Button
-          :disabled="busy || credits === 0n || !walletMatchesSession"
-          @click="execute(({ escrow }) => escrow.withdraw())"
-        >
-          {{ t('work.withdraw') }}
-        </Button>
-      </Card>
-      <Card :title="t('work.projects')">
-        <Form
-          class="workspace-form"
-          :data="searchForm"
-          :rules="projectSearchRules"
-          @submit="submitProjectSearch"
-        >
-          <FormItem :label="t('work.projectId')" name="id">
-            <Input v-model="searchForm.id" maxlength="78" :input-props="{ inputmode: 'numeric' }" />
-          </FormItem>
-          <Button type="submit" variant="outline">{{ t('work.open') }}</Button>
-        </Form>
-        <ul v-if="recent.length" class="project-list">
-          <li v-for="item in recent" :key="String(item.id)">
-            <RouterLink :to="{ name: 'project-detail', params: { id: String(item.id) } }">
-              {{ t('work.projectNumber', { id: String(item.id) }) }}
-              <span>{{ t('work.roles.' + roleOf(item, account)) }}</span>
-            </RouterLink>
-          </li>
-        </ul>
-      </Card>
-    </aside>
-
+  <div class="workspace-layout">
     <div class="workspace-detail">
       <div v-if="walletIssue" class="wallet-recovery" role="status">
         <span>{{ t('wallet.recovery.' + walletIssue) }}</span>
@@ -410,7 +363,12 @@ function addMilestone({ validateResult }) {
                 <Input v-model="newProject.arbitrator" autocomplete="off" placeholder="0x…" />
               </FormItem>
             </div>
-            <Button type="submit" :disabled="busy">{{ t('work.createProject') }}</Button>
+            <div class="workspace-actions">
+              <Button type="submit" :disabled="busy">{{ t('work.createProject') }}</Button>
+              <Button variant="outline" @click="router.push({ name: 'projects' })">
+                {{ t('dashboard.cancel') }}
+              </Button>
+            </div>
           </Form>
         </Card>
         <Card v-if="project" :title="t('work.projectNumber', { id: String(project.id) })">
@@ -513,14 +471,7 @@ function addMilestone({ validateResult }) {
 
 <style scoped>
 .workspace-layout {
-  display: grid;
-  grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
-  align-items: start;
-  gap: 1rem;
   padding-bottom: 2rem;
-}
-.workspace-layout.workspace-layout--single {
-  grid-template-columns: minmax(0, 1fr);
 }
 .wallet-recovery {
   display: flex;
@@ -532,7 +483,6 @@ function addMilestone({ validateResult }) {
   background: var(--td-warning-color-light);
   border-radius: var(--td-radius-default);
 }
-.workspace-sidebar,
 .workspace-detail,
 .workspace-layout :deep(.workspace-form) {
   display: grid;
@@ -582,17 +532,6 @@ function addMilestone({ validateResult }) {
   display: inline-block;
   margin-bottom: 0.75rem;
 }
-.project-list {
-  list-style: none;
-  padding: 0;
-  margin-bottom: 0;
-}
-.project-list a {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.5rem 0;
-}
 .project-roles dd {
   margin: 0 0 0.5rem;
 }
@@ -601,12 +540,6 @@ function addMilestone({ validateResult }) {
 }
 .milestone-picker {
   margin-top: 1rem;
-}
-
-@media (max-width: 1100px) {
-  .workspace-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @media (max-width: 44rem) {

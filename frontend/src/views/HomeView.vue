@@ -15,7 +15,7 @@ const { t } = useI18n({ useScope: 'global' })
       <p class="eyebrow"><Text strong theme="secondary">MILELOCK</Text></p>
       <h2>{{ t('home.summaryTitle') }}</h2>
       <p>{{ t('home.summaryDescription') }}</p>
-      <RouterLink v-slot="{ href, navigate }" to="/projects" custom>
+      <RouterLink v-slot="{ href, navigate }" to="/dashboard" custom>
         <Button
           tag="a"
           theme="primary"
