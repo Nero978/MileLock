@@ -49,7 +49,7 @@ const steps = ['home.step1', 'home.step2', 'home.step3']
   font-weight: 700;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .process-section {
     padding: 2.5rem 1.25rem;
   }

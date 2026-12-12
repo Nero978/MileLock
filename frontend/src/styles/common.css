@@ -14,7 +14,7 @@ body {
   margin-inline: auto;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .shell {
     width: calc(100% - 2rem);
   }

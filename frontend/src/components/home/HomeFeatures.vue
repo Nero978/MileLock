@@ -54,7 +54,7 @@ const features = [
   line-height: 1.7;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .landing-section {
     padding-block: 2.5rem;
   }

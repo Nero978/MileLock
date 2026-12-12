@@ -144,7 +144,7 @@ const router = useRouter()
   background: rgb(9 23 42 / 50%);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .landing-hero {
     grid-template-columns: minmax(0, 1fr);
     min-height: auto;

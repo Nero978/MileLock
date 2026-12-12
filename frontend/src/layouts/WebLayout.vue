@@ -52,7 +52,7 @@ const { t } = useI18n({ useScope: 'global' })
   gap: 1.5rem;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .site-footer {
     gap: 1rem;
   }

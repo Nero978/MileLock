@@ -113,7 +113,7 @@ html[theme-mode='dark'] .auth-page {
   font-size: 0.875rem;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .auth-page {
     grid-template-columns: minmax(0, 1fr);
     padding: 2.5rem 1rem;
