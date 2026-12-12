@@ -1,4 +1,5 @@
 <script setup>
+import DataSkeleton from './DataSkeleton.vue'
 import { useI18n } from 'vue-i18n'
 import { useDapp } from '../../composables/useDapp.js'
 
@@ -11,6 +12,7 @@ defineProps({
 
 const { t } = useI18n({ useScope: 'global' })
 const {
+  walletReady,
   account,
   onSepolia,
   connecting,
@@ -26,7 +28,7 @@ const {
 
 <template>
   <t-card :title="title ?? t('wallet.title')">
-    <template v-if="account">
+    <DataSkeleton v-if="!walletReady" /><template v-else-if="account">
       <p class="wallet-address">{{ account }}</p>
       <div v-if="onSepolia">
         <p>{{ t('wallet.connected') }}</p>

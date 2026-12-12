@@ -1,4 +1,5 @@
 <script setup>
+import DataSkeleton from '../../components/common/DataSkeleton.vue'
 import { BrowserProvider, isError } from 'ethers'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -20,12 +21,13 @@ import TermsFields from './TermsFields.vue'
 import { useDapp } from '../../composables/useDapp.js'
 import WalletRecoveryDialog from '../../components/common/WalletRecoveryDialog.vue'
 
-const { t } = useI18n({ useScope: 'global' })
+const { t, locale } = useI18n({ useScope: 'global' })
 const {
   account,
   wallet,
   onSepolia,
   deployment,
+  walletReady,
   loadingDeployment,
   walletMatchesSession,
   walletIssue,
@@ -85,7 +87,8 @@ const milestoneOptions = computed(() =>
 let readVersion = 0
 
 let transactionMessage
-let projectLoadingMessage
+const profileLoading = ref(false)
+let profileVersion = 0
 
 watch(
   transaction,
@@ -100,15 +103,6 @@ watch(
 
 watch(readStatus, (key) => {
   if (key) MessagePlugin.error(t(key))
-})
-
-watch(loading, (isLoading) => {
-  if (isLoading) {
-    projectLoadingMessage = MessagePlugin.loading(t('work.loading'), 0)
-  } else if (projectLoadingMessage) {
-    MessagePlugin.close(projectLoadingMessage)
-    projectLoadingMessage = undefined
-  }
 })
 
 watch([loadingDeployment, deployment], ([isLoading, manifest]) => {
@@ -164,21 +158,26 @@ function resetProfile() {
 }
 
 async function loadProfile() {
+  const version = ++profileVersion
+  profileLoading.value = false
   profileStatus.value = ''
   if (!project.value || !deployment.value || !sessionUser.value || !canViewProfile.value) {
     resetProfile()
     return
   }
   try {
+    profileLoading.value = true
     const data = await getProjectProfile(
       Number(chainId),
       deployment.value.contracts.ProjectRegistry,
       String(project.value.id),
     )
+    if (version !== profileVersion) return
     profile.name = data.name ?? ''
     profile.brief = data.brief ?? ''
     profile.requirements = data.requirements ?? ''
   } catch (error) {
+    if (version !== profileVersion) return
     resetProfile()
     profileStatus.value =
       error.response?.status === 401
@@ -186,6 +185,8 @@ async function loadProfile() {
         : error.response?.status === 403
           ? 'work.errors.unauthorized'
           : 'work.profile.loadFailed'
+  } finally {
+    if (version === profileVersion) profileLoading.value = false
   }
 }
 
@@ -195,6 +196,7 @@ async function saveProfile({ validateResult }) {
   if (validateResult !== true || !canEditProfile.value || !project.value || !deployment.value) {
     return
   }
+  const version = profileVersion
   profileSaving.value = true
   profileStatus.value = ''
   try {
@@ -208,11 +210,13 @@ async function saveProfile({ validateResult }) {
         requirements: profile.requirements,
       },
     )
+    if (version !== profileVersion) return
     profile.name = data.name ?? ''
     profile.brief = data.brief ?? ''
     profile.requirements = data.requirements ?? ''
     MessagePlugin.success(t('work.profile.saved'))
   } catch (error) {
+    if (version !== profileVersion) return
     profileStatus.value =
       error.response?.status === 403
         ? 'work.errors.unauthorized'
@@ -336,37 +340,40 @@ function addMilestone({ validateResult }) {
         {{ t('work.tx.explorer') }}
       </a>
 
-      <template v-if="canRead">
+      <DataSkeleton v-if="loadingDeployment || !walletReady || (loading && !project)" /><template
+        v-else-if="canRead"
+      >
         <t-card
           v-if="walletMatchesSession && route.name === 'project-new'"
-          :title="t('work.createProject')"
+          class="create-project-card"
         >
-          <t-form class="workspace-form" :data="newProject" @submit="createProject">
-            <div class="form-columns">
-              <t-form-item
-                :label="t('work.roles.freelancer')"
-                name="freelancer"
-                :rules="requiredRule"
-              >
-                <t-input v-model="newProject.freelancer" autocomplete="off" placeholder="0x…" />
-              </t-form-item>
-              <t-form-item
-                :label="t('work.roles.arbitrator')"
-                name="arbitrator"
-                :rules="requiredRule"
-              >
-                <t-input v-model="newProject.arbitrator" autocomplete="off" placeholder="0x…" />
-              </t-form-item>
-            </div>
-            <div class="workspace-actions">
-              <t-button type="submit" :disabled="busy">{{ t('work.createProject') }}</t-button>
-              <t-button variant="outline" @click="router.push({ name: 'projects' })">
-                {{ t('dashboard.cancel') }}
-              </t-button>
-            </div>
+          <t-form
+            :label-width="locale === 'en' ? 112 : 80"
+            :data="newProject"
+            @submit="createProject"
+          >
+            <t-row :gutter="24">
+              <t-col v-for="field in ['freelancer', 'arbitrator']" :key="field" :span="12" :md="6">
+                <t-form-item :label="t('work.roles.' + field)" :name="field" :rules="requiredRule">
+                  <t-input v-model="newProject[field]" autocomplete="off" placeholder="0x…" />
+                </t-form-item>
+              </t-col>
+            </t-row>
+            <t-form-item>
+              <t-space break-line>
+                <t-button type="submit" :disabled="busy">{{ t('work.createProject') }}</t-button>
+                <t-button variant="outline" @click="router.push({ name: 'projects' })">
+                  {{ t('dashboard.cancel') }}
+                </t-button>
+              </t-space>
+            </t-form-item>
           </t-form>
         </t-card>
-        <t-card v-if="project" :title="t('work.projectNumber', { id: String(project.id) })">
+        <t-card
+          v-if="project"
+          class="numeric-title"
+          :title="t('work.projectNumber', { id: String(project.id) })"
+        >
           <template #actions>
             <t-button size="small" variant="outline" :loading="loading" @click="refresh">
               {{ t('status.retry') }}
@@ -376,14 +383,17 @@ function addMilestone({ validateResult }) {
             <t-tag theme="primary" variant="light">{{ t('work.roles.' + role) }}</t-tag>
             {{ t(project.accepted ? 'work.accepted' : 'work.awaitingAcceptance') }}
           </p>
-          <dl class="project-roles">
-            <template v-for="key in ['client', 'freelancer', 'arbitrator']" :key="key">
-              <dt>{{ t('work.roles.' + key) }}</dt>
-              <dd class="wallet-address">{{ project[key] }}</dd>
-            </template>
-          </dl>
+          <t-descriptions :column="1" layout="vertical">
+            <t-descriptions-item
+              v-for="key in ['client', 'freelancer', 'arbitrator']"
+              :key="key"
+              :label="t('work.roles.' + key)"
+              ><span class="wallet-address">{{ project[key] }}</span></t-descriptions-item
+            >
+          </t-descriptions>
+          <DataSkeleton v-if="profileLoading" />
           <t-form
-            v-if="canViewProfile && sessionUser"
+            v-else-if="canViewProfile && sessionUser"
             class="workspace-form"
             :data="profile"
             @submit="saveProfile"
@@ -443,7 +453,7 @@ function addMilestone({ validateResult }) {
               @change="activeMilestoneId = $event"
             />
           </div>
-          <p v-else>{{ t('work.noMilestones') }}</p>
+          <t-empty v-else size="small" :title="t('work.noMilestones')" />
         </t-card>
         <p v-else-if="route.name !== 'project-new' && !loading && !readStatus">
           {{ t('work.selectProject') }}
@@ -465,6 +475,11 @@ function addMilestone({ validateResult }) {
 </template>
 
 <style scoped>
+.create-project-card {
+  width: 100%;
+  max-width: 72rem;
+  box-sizing: border-box;
+}
 .workspace-layout {
   padding-bottom: 2rem;
 }
@@ -526,12 +541,6 @@ function addMilestone({ validateResult }) {
 .transaction-link {
   display: inline-block;
   margin-bottom: 0.75rem;
-}
-.project-roles dd {
-  margin: 0 0 0.5rem;
-}
-.project-roles dt {
-  font-weight: 650;
 }
 .milestone-picker {
   margin-top: 1rem;

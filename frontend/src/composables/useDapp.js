@@ -177,6 +177,7 @@ export function provideDapp() {
     account,
     onSepolia,
     wallet,
+    walletReady,
     walletMessage,
     walletIssue,
     connecting,

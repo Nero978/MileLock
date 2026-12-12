@@ -9,14 +9,11 @@ const loading = ref(false)
 
 async function checkStatus() {
   loading.value = true
-  const pendingMessage = MessagePlugin.loading(t('status.checking'), 0)
   try {
     const { data: result } = await api.get('/health')
-    MessagePlugin.close(pendingMessage)
     if (result.status === 'ok') MessagePlugin.success(t('status.online'))
     else MessagePlugin.warning(t('status.unexpected'))
   } catch {
-    MessagePlugin.close(pendingMessage)
     MessagePlugin.error(t('status.unavailable'))
   } finally {
     loading.value = false
@@ -33,7 +30,7 @@ onMounted(checkStatus)
     </section>
     <t-card :title="t('status.api')">
       <t-button variant="outline" :loading="loading" @click="checkStatus">{{
-        t('status.retry')
+        loading ? t('status.checking') : t('status.retry')
       }}</t-button>
     </t-card>
   </div>

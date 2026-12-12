@@ -7,6 +7,8 @@ export default {
     recent: 'Recently joined projects',
     noRecent: 'No projects for this wallet in the latest 12 projects.',
     allProjects: 'View all projects',
+    role: 'Your role',
+    status: 'Status',
     allRoles: 'All roles',
     allStatuses: 'All statuses',
     filterPage: 'Filter this page',
@@ -23,6 +25,7 @@ export default {
     },
   },
   ui: {
+    loading: 'Loading…',
     openSidebar: 'Open sidebar',
     closeSidebar: 'Close sidebar',
     theme: 'Appearance',

@@ -1,4 +1,5 @@
 <script setup>
+import DataSkeleton from '../../components/common/DataSkeleton.vue'
 import { BrowserProvider } from 'ethers'
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -15,7 +16,8 @@ import {
 
 const { t } = useI18n({ useScope: 'global' })
 const router = useRouter()
-const { account, wallet, onSepolia, deployment, loadingDeployment, walletIssue } = useDapp()
+const { account, wallet, walletReady, onSepolia, deployment, loadingDeployment, walletIssue } =
+  useDapp()
 const ready = computed(() => Boolean(account.value && onSepolia.value && deployment.value))
 const recovery = ref(false)
 const search = reactive({ id: '' })
@@ -46,6 +48,12 @@ const statusOptions = computed(() => [
   { value: 'accepted', label: t('work.accepted') },
   { value: 'pending', label: t('work.awaitingAcceptance') },
 ])
+const columns = computed(() => [
+  { colKey: 'id', title: t('work.projectId'), minWidth: 128 },
+  { colKey: 'role', title: t('dashboard.role'), minWidth: 130 },
+  { colKey: 'accepted', title: t('dashboard.status'), minWidth: 178 },
+  { colKey: 'milestoneCount', title: t('work.milestones'), align: 'right', minWidth: 124 },
+])
 let requestId = 0
 
 async function loadPage(cursor = pages.value.at(-1)) {
@@ -61,7 +69,11 @@ async function loadPage(cursor = pages.value.at(-1)) {
     const { registry } = getContracts(deployment.value.contracts, provider)
     const result = await readProjectPage(registry, await provider.getBlockNumber(), cursor)
     if (current !== requestId) return
-    projects.value = result.projects
+    projects.value = result.projects.map((item) => ({
+      ...item,
+      id: String(item.id),
+      milestoneCount: String(item.milestoneCount),
+    }))
     next.value = result.next
   } catch {
     if (current === requestId) failed.value = true
@@ -116,7 +128,7 @@ function openProject() {
         ><t-button type="submit" variant="outline">{{ t('work.open') }}</t-button></t-form-item
       >
     </t-form>
-    <p v-if="searchError" role="alert">{{ t('work.errors.projectId') }}</p>
+    <t-alert v-if="searchError" theme="error" :message="t('work.errors.projectId')" />
   </t-card>
 
   <div v-if="walletIssue && !ready" class="list-toolbar" role="status">
@@ -126,13 +138,13 @@ function openProject() {
     }}</t-button>
   </div>
   <p v-else-if="!loadingDeployment && !deployment" role="status">{{ t('work.noDeployment') }}</p>
-  <p v-if="loadingDeployment || loading" role="status">{{ t('work.loading') }}</p>
+  <DataSkeleton v-if="loadingDeployment || !walletReady" />
   <div v-if="failed" class="list-toolbar" role="status">
     <p>{{ t('work.errors.read') }}</p>
     <t-button variant="outline" size="small" @click="loadPage()">{{ t('status.retry') }}</t-button>
   </div>
 
-  <t-card v-if="ready && !loading && !failed" class="list-card">
+  <t-card v-if="ready && !failed" class="list-card">
     <div class="list-filters">
       <span>{{ t('dashboard.filterPage') }}</span>
       <t-select v-model="role" :options="roleOptions" :aria-label="t('dashboard.allRoles')" />
@@ -142,18 +154,31 @@ function openProject() {
         :aria-label="t('dashboard.allStatuses')"
       />
     </div>
-    <ul v-if="visibleProjects.length" class="project-list">
-      <li v-for="item in visibleProjects" :key="String(item.id)">
-        <RouterLink :to="{ name: 'project-detail', params: { id: String(item.id) } }">{{
-          t('work.projectNumber', { id: String(item.id) })
+    <t-table row-key="id" :columns="columns" :data="visibleProjects" :loading="loading" hover>
+      <template #id="{ row }">
+        <RouterLink class="numeric" :to="{ name: 'project-detail', params: { id: row.id } }">{{
+          t('work.projectNumber', { id: row.id })
         }}</RouterLink>
-        <t-tag variant="light">{{ t('work.roles.' + roleOf(item, account)) }}</t-tag>
-        <span>{{ t(item.accepted ? 'work.accepted' : 'work.awaitingAcceptance') }}</span>
-      </li>
-    </ul>
-    <p v-else>{{ t('dashboard.noProjects') }}</p>
+      </template>
+      <template #role="{ row }">{{ t('work.roles.' + roleOf(row, account)) }}</template>
+      <template #accepted="{ row }"
+        ><t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
+          t(row.accepted ? 'work.accepted' : 'work.awaitingAcceptance')
+        }}</t-tag></template
+      >
+      <template #milestoneCount="{ row }"
+        ><span class="numeric">{{ row.milestoneCount }}</span></template
+      >
+      <template #empty
+        ><t-empty v-if="!loading" size="small" :title="t('dashboard.noProjects')" /><span
+          v-else
+          role="status"
+          >{{ t('work.loading') }}</span
+        ></template
+      >
+    </t-table>
     <div v-if="pages.length > 1 || next !== null" class="list-pagination">
-      <t-button variant="outline" :disabled="pages.length <= 1" @click="newer">{{
+      <t-button variant="outline" :disabled="loading || pages.length <= 1" @click="newer">{{
         t('dashboard.newer')
       }}</t-button>
       <t-button variant="outline" :disabled="next === null" @click="older">{{
@@ -166,8 +191,7 @@ function openProject() {
 <style scoped>
 .list-toolbar,
 .list-filters,
-.list-pagination,
-.project-list li {
+.list-pagination {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -182,12 +206,15 @@ function openProject() {
 .list-filters :deep(.t-select) {
   width: min(100%, 15rem);
 }
-.project-list {
-  list-style: none;
-  padding: 0;
+.list-filters {
+  margin-bottom: 1rem;
 }
-.project-list li {
-  padding-block: 0.625rem;
-  border-bottom: 1px solid var(--td-component-border);
+.list-pagination {
+  margin-top: 1rem;
+  justify-content: flex-end;
+}
+.numeric {
+  overflow-wrap: anywhere;
+  color: var(--td-brand-color);
 }
 </style>

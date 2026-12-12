@@ -1,4 +1,5 @@
 <script setup>
+import DataSkeleton from '../components/common/DataSkeleton.vue'
 import { BrowserProvider, formatEther, isError } from 'ethers'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -14,8 +15,15 @@ import {
 } from '../contracts/milelock.js'
 
 const { t } = useI18n({ useScope: 'global' })
-const { wallet, account, deployment, loadingDeployment, walletIssue, walletMatchesSession } =
-  useDapp()
+const {
+  wallet,
+  walletReady,
+  account,
+  deployment,
+  loadingDeployment,
+  walletIssue,
+  walletMatchesSession,
+} = useDapp()
 const ready = computed(() =>
   Boolean(deployment.value && !walletIssue.value && walletMatchesSession.value),
 )
@@ -111,7 +119,7 @@ async function withdraw() {
     }}</t-button>
   </div>
   <p v-else-if="!loadingDeployment && !deployment" role="status">{{ t('work.noDeployment') }}</p>
-  <p v-if="loadingDeployment || loading" role="status">{{ t('work.loading') }}</p>
+  <DataSkeleton v-if="loadingDeployment || !walletReady" />
   <div v-if="failed" class="dashboard-message" role="status">
     <span>{{ t('work.errors.read') }}</span>
     <t-button variant="outline" size="small" @click="refresh">{{ t('status.retry') }}</t-button>
@@ -119,12 +127,14 @@ async function withdraw() {
 
   <div v-if="ready" class="dashboard-grid">
     <t-card :title="t('dashboard.tasks')" class="dashboard-tasks">
-      <ul v-if="tasks.length" class="dashboard-list">
+      <DataSkeleton v-if="loading" />
+      <ul v-else-if="tasks.length" class="dashboard-list">
         <li
           v-for="task in tasks"
           :key="String(task.projectId) + ':' + (task.milestoneId ?? task.action)"
         >
           <RouterLink
+            class="numeric"
             :to="{
               name: 'project-detail',
               params: { id: String(task.projectId) },
@@ -144,7 +154,10 @@ async function withdraw() {
       <p v-else-if="!loading && !failed">{{ t('dashboard.noTasks') }}</p>
     </t-card>
     <t-card :title="t('dashboard.balance')">
-      <p v-if="credits !== null" class="dashboard-balance">{{ formatEther(credits) }} ETH</p>
+      <DataSkeleton v-if="loading && credits === null" />
+      <p v-else-if="credits !== null" class="dashboard-balance numeric">
+        {{ formatEther(credits) }} ETH
+      </p>
       <t-button :loading="withdrawing" :disabled="!credits || withdrawing" @click="withdraw">{{
         t('work.withdraw')
       }}</t-button>
@@ -160,9 +173,13 @@ async function withdraw() {
           t('dashboard.allProjects')
         }}</RouterLink></template
       >
-      <ul v-if="recent.length" class="dashboard-list">
+      <DataSkeleton v-if="loading && credits === null" />
+      <ul v-else-if="recent.length" class="dashboard-list">
         <li v-for="item in recent" :key="String(item.id)">
-          <RouterLink :to="{ name: 'project-detail', params: { id: String(item.id) } }">
+          <RouterLink
+            class="numeric"
+            :to="{ name: 'project-detail', params: { id: String(item.id) } }"
+          >
             {{ t('work.projectNumber', { id: String(item.id) }) }}
             <t-tag variant="light">{{ t('work.roles.' + roleOf(item, account)) }}</t-tag>
           </RouterLink>
@@ -208,6 +225,7 @@ async function withdraw() {
   color: var(--td-text-color-secondary);
 }
 .dashboard-balance {
+  overflow-wrap: anywhere;
   font-size: 1.375rem;
   font-weight: 650;
 }

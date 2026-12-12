@@ -64,20 +64,20 @@ function decide({ validateResult }) {
 </script>
 
 <template>
-  <t-card :title="t('work.milestoneNumber', { id: String(milestone.id) })">
+  <t-card class="numeric-title" :title="t('work.milestoneNumber', { id: String(milestone.id) })">
     <div class="milestone-summary">
       <t-tag :theme="state === states.disputed ? 'danger' : 'primary'" variant="light">
         {{ t('work.states.' + state) }}
       </t-tag>
-      <span>{{ t('work.version', { version: String(milestone.version) }) }}</span>
+      <span class="numeric">{{ t('work.version', { version: String(milestone.version) }) }}</span>
     </div>
     <dl class="detail-grid">
       <dt>{{ t('work.amount') }}</dt>
-      <dd>{{ formatEther(milestone.amount) }} ETH</dd>
+      <dd class="numeric">{{ formatEther(milestone.amount) }} ETH</dd>
       <dt>{{ t('work.held') }}</dt>
-      <dd>{{ formatEther(milestone.balance) }} ETH</dd>
+      <dd class="numeric">{{ formatEther(milestone.balance) }} ETH</dd>
       <dt>{{ t('work.deadline') }}</dt>
-      <dd>{{ due }}</dd>
+      <dd class="numeric">{{ due }}</dd>
       <dt>{{ t('work.scopeHash') }}</dt>
       <dd class="wallet-address">{{ milestone.scopeHash }}</dd>
       <template v-if="alreadyDelivered">

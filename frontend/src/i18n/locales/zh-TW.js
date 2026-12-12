@@ -7,6 +7,8 @@ export default {
     recent: '最近參與的專案',
     noRecent: '最新的 12 個專案中沒有此錢包參與的專案。',
     allProjects: '查看所有專案',
+    role: '我的角色',
+    status: '狀態',
     allRoles: '所有角色',
     allStatuses: '所有狀態',
     filterPage: '篩選目前頁面',
@@ -23,6 +25,7 @@ export default {
     },
   },
   ui: {
+    loading: '載入中…',
     openSidebar: '展開側欄',
     closeSidebar: '收起側欄',
     theme: '外觀模式',

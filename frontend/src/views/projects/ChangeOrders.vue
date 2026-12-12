@@ -77,8 +77,8 @@ function topUp(proposal) {
     <p v-if="!milestone.proposals.length">{{ t('work.noChanges') }}</p>
     <ul v-else class="proposal-list">
       <li v-for="proposal in milestone.proposals" :key="String(proposal.id)">
-        <strong>{{ t('work.proposalNumber', { id: String(proposal.id) }) }}</strong>
-        <p>
+        <strong class="numeric">{{ t('work.proposalNumber', { id: String(proposal.id) }) }}</strong>
+        <p class="numeric">
           {{ t(changeStatus(proposal)) }} · {{ formatEther(proposal.amount) }} ETH ·
           {{ formatUnixSeconds(proposal.dueAt, locale) }}
         </p>

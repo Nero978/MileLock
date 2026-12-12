@@ -7,6 +7,8 @@ export default {
     recent: '最近参与的项目',
     noRecent: '最新的 12 个项目中没有此钱包参与的项目。',
     allProjects: '查看全部项目',
+    role: '我的角色',
+    status: '状态',
     allRoles: '全部角色',
     allStatuses: '全部状态',
     filterPage: '筛选当前页',
@@ -23,6 +25,7 @@ export default {
     },
   },
   ui: {
+    loading: '加载中…',
     openSidebar: '展开侧栏',
     closeSidebar: '收起侧栏',
     theme: '外观模式',

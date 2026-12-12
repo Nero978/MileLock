@@ -16,6 +16,7 @@ watch(walletMessage, (message) => {
 
 <template>
   <t-config-provider :global-config="componentLocales[locale]">
-    <RouterView />
+    <t-loading v-if="!$route.matched.length" fullscreen :text="t('ui.loading')" />
+    <RouterView v-else />
   </t-config-provider>
 </template>
