@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response
 
 from app.routes.auth import service
-from app.routes.auth.dependencies import bearer_token, require_origin
+from app.routes.auth.dependencies import access_claims, bearer_token, require_origin
 from app.schemas.auth import (
     ChallengeRequest,
     LoginSession,
@@ -10,6 +12,7 @@ from app.schemas.auth import (
     TokenSession,
     VerifyRequest,
 )
+from app.utils.jwt_session import SessionClaims
 
 router = APIRouter(prefix="/auth", tags=["wallet authentication"])
 
@@ -31,9 +34,9 @@ def verify(payload: VerifyRequest, request: Request, response: Response):
 
 
 @router.get("/session", response_model=LoginSession)
-def session(request: Request, response: Response):
+def session(response: Response, claims: Annotated[SessionClaims | None, Depends(access_claims)]):
     response.headers["Cache-Control"] = "no-store"
-    return service.get_session(bearer_token(request))
+    return service.get_session(claims)
 
 
 @router.post("/refresh", response_model=TokenSession)
