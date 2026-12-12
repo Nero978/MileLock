@@ -12,14 +12,6 @@ wallet_challenges = Table(
     Column("expires_at", BigInteger(), nullable=False, index=True),
 )
 
-wallet_sessions = Table(
-    "wallet_sessions",
-    metadata,
-    Column("token_hash", String(64), primary_key=True),
-    Column("address", String(42), nullable=False),
-    Column("expires_at", BigInteger(), nullable=False, index=True),
-)
-
 auth_sessions = Table(
     "auth_sessions",
     metadata,

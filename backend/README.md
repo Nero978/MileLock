@@ -44,3 +44,12 @@ uv run --locked python -m unittest discover -s tests
 ```
 
 测试默认使用内存 SQLite；CI 设置 `MILELOCK_TEST_MYSQL=1` 时，认证测试使用临时 MySQL。
+
+## 数据库表
+
+当前应用使用 `users`（用户资料）、`wallet_challenges`（钱包登录挑战）、
+`auth_sessions`（JWT 刷新和撤销会话）三张表，另有 Alembic 管理的 `alembic_version`。
+
+`0003_remove_wallet_sessions` 迁移删除旧版 Cookie 认证遗留的 `wallet_sessions`。
+通过 `uv run --locked alembic upgrade head` 应用；用户资料和 JWT 会话保留。
+回滚到 `0002_jwt_user_accounts` 只恢复旧表结构及索引，不恢复已删除的旧会话数据。
