@@ -51,6 +51,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run build
+      - run: npm run worker:check
 
   contracts:
     name: Contracts
@@ -68,3 +69,4 @@ jobs:
           version: v1.10.1
       - run: forge fmt --check
       - run: forge test
+      - run: bash script/test-deploy-sepolia.sh

@@ -4,9 +4,10 @@ import vue from 'eslint-plugin-vue'
 import globals from 'globals'
 
 export default [
-  { ignores: ['dist/**'] },
+  { ignores: ['dist/**', '.wrangler/**'] },
   js.configs.recommended,
   ...vue.configs['flat/recommended'],
   { files: ['src/**/*.{js,vue}'], languageOptions: { globals: globals.browser } },
+  { files: ['worker/**/*.js'], languageOptions: { globals: globals.worker } },
   prettier,
 ]
