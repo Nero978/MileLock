@@ -14,11 +14,13 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "worker:check": "node --test worker/index.test.js && wrangler deploy --dry-run"
+    "worker:check": "node --test worker/index.test.js && wrangler deploy --dry-run",
+    "test:i18n": "node --test src/i18n.test.js"
   },
   "dependencies": {
     "tdesign-vue-next": "^1.18.0",
     "vue": "^3.5.0",
+    "vue-i18n": "^11.4.29",
     "vue-router": "^5.6.1"
   },
   "devDependencies": {
