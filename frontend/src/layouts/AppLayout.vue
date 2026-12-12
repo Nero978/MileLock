@@ -30,9 +30,7 @@ onUnmounted(sidebar.closeMobile)
     <Layout class="app-frame">
       <Aside v-if="!sidebar.isMobile && !sidebar.collapsed" class="app-sidebar" width="232px">
         <div class="sidebar-toolbar">
-          <SidebarToggle /><span class="eyebrow"
-            ><Text strong theme="secondary">MILELOCK</Text></span
-          >
+          <SidebarToggle />
         </div>
         <WorkspaceSidebar id="workspace-navigation" />
       </Aside>

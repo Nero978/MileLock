@@ -38,7 +38,6 @@ watch(
   <section class="auth-page">
     <div class="auth-story">
       <img src="/brand/milelock-icon.svg" alt="" width="72" height="72" />
-      <p class="eyebrow"><Text strong theme="secondary">MILELOCK · SEPOLIA</Text></p>
       <h2>{{ t('home.summaryTitle') }}</h2>
       <p>{{ t('home.summaryDescription') }}</p>
       <RouterLink v-slot="{ href, navigate }" to="/" custom>
