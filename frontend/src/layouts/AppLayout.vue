@@ -1,8 +1,13 @@
 <script setup>
-import { Aside, Content, Layout } from 'tdesign-vue-next'
+import { Aside, Content, Layout, Menu, MenuItem } from 'tdesign-vue-next'
+import { AddCircleIcon, RootListIcon, WalletIcon } from 'tdesign-icons-vue-next'
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import SiteHeader from '../components/common/SiteHeader.vue'
 const { t } = useI18n({ useScope: 'global' })
+const route = useRoute()
+const activeMenu = computed(() => (route.name === 'project-detail' ? 'projects' : route.name))
 </script>
 <template>
   <Layout class="app-layout">
@@ -12,13 +17,35 @@ const { t } = useI18n({ useScope: 'global' })
       <Aside class="app-sidebar">
         <p class="eyebrow">MILELOCK</p>
         <nav :aria-label="t('ui.workspaceNav')">
-          <RouterLink
-            to="/projects"
-            :class="{ selected: ['projects', 'project-detail'].includes($route.name) }"
-            >{{ t('ui.projects') }}</RouterLink
-          >
-          <RouterLink to="/projects/new">{{ t('work.createProject') }}</RouterLink>
-          <RouterLink to="/wallet">{{ t('wallet.title') }}</RouterLink>
+          <Menu class="workspace-menu" width="100%" :value="activeMenu">
+            <MenuItem
+              value="projects"
+              :to="{ name: 'projects' }"
+              router-link
+              :aria-current="activeMenu === 'projects' ? 'page' : undefined"
+            >
+              <template #icon><RootListIcon /></template>
+              {{ t('ui.projects') }}
+            </MenuItem>
+            <MenuItem
+              value="project-new"
+              :to="{ name: 'project-new' }"
+              router-link
+              :aria-current="activeMenu === 'project-new' ? 'page' : undefined"
+            >
+              <template #icon><AddCircleIcon /></template>
+              {{ t('work.createProject') }}
+            </MenuItem>
+            <MenuItem
+              value="wallet"
+              :to="{ name: 'wallet' }"
+              router-link
+              :aria-current="activeMenu === 'wallet' ? 'page' : undefined"
+            >
+              <template #icon><WalletIcon /></template>
+              {{ t('wallet.title') }}
+            </MenuItem>
+          </Menu>
         </nav>
         <div class="network-badge"><span /> Ethereum Sepolia</div>
       </Aside>
@@ -58,20 +85,16 @@ const { t } = useI18n({ useScope: 'global' })
   padding-inline: 0.75rem;
 }
 .app-sidebar nav {
-  display: grid;
-  gap: 0.5rem;
+  min-width: 0;
 }
-.app-sidebar nav a {
-  padding: 0.875rem;
-  border-radius: 10px;
-  text-decoration: none;
-  color: var(--td-text-color-secondary);
+.workspace-menu {
+  background: transparent;
 }
-.app-sidebar nav a:hover,
-.app-sidebar nav a.router-link-exact-active,
-.app-sidebar nav a.selected {
-  background: var(--td-brand-color-light);
-  color: var(--td-brand-color);
+.workspace-menu :deep(.t-default-menu__inner) {
+  border-right: 0;
+}
+.workspace-menu :deep(.t-menu) {
+  padding: 0;
 }
 .app-main {
   min-width: 0;
@@ -120,14 +143,15 @@ const { t } = useI18n({ useScope: 'global' })
   .network-badge {
     display: none;
   }
-  .app-sidebar nav {
+  .workspace-menu :deep(.t-menu) {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
+    overflow: visible;
   }
-  .app-sidebar nav a {
-    padding: 0.625rem;
-    font-size: 0.875rem;
+  .workspace-menu :deep(.t-menu > .t-menu__item) {
+    margin-top: 0;
+    flex-shrink: 0;
   }
 }
 </style>
