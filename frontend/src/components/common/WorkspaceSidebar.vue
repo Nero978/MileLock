@@ -31,9 +31,6 @@ const items = computed(() => [
         <template #icon><component :is="item.icon" /></template>
         {{ item.label }}
       </MenuItem>
-      <template #operations>
-        <div class="network-badge"><span /> Ethereum Sepolia</div>
-      </template>
     </Menu>
   </nav>
 </template>
@@ -49,19 +46,5 @@ const items = computed(() => [
 }
 .workspace-menu :deep(.t-default-menu__inner) {
   border-right: 0;
-}
-.network-badge {
-  color: var(--td-text-color-secondary);
-  font-size: 0.75rem;
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-.network-badge span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--td-success-color);
-  display: inline-block;
 }
 </style>
