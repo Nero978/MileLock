@@ -47,7 +47,7 @@ npm run dev
 ## 用 Remix 部署
 
 1. 打开 [Remix](https://app.remix.live)，上传 [contracts/src/MileLock.sol](contracts/src/MileLock.sol)。选 Solidity **0.8.28**、EVM **Cancun**，开启优化并设为 **200 runs**，然后编译。
-2. 在 Deploy & Run 选择 Remix VM。使用 MetaMask 连接测试网时，选择浏览器扩展环境。四个合约都用同一部署账户部署，部署时 `Value` 设为 0。
+2. 在 Deploy & Run 选择 Remix VM，可用下面的步骤本地部署。使用已发布的 Sepolia 合约时，连接 MetaMask 的 Sepolia 网络，在 Deploy & Run 通过 Add Contract 加载首页的四个地址，然后直接走业务演示。
 3. 部署 `ProjectRegistry`，再以 Registry 地址为参数部署 `MilestoneEscrow`。
 4. 以 Escrow 地址为参数，分别部署 `ChangeOrderManager` 和 `DisputeResolution`。
 5. 用部署账户调用 Registry 的 `setChangeOrders(managerAddress)` 和 Escrow 的 `setDisputeResolution(resolutionAddress)`。这两次绑定各只能设置一次。
@@ -60,4 +60,8 @@ npm run dev
 4. 在另一个里程碑可演示变更单或争议。变更单在首次提交交付前提出，提议方自动同意，另一方调用 `setApproval(proposalId, true)`，客户用 `applyChange(proposalId)` 激活。已托管时随交易补足差额。服务方提交交付时传入更新后的版本号。
 5. 交付后，客户或服务方可调用 `openDispute(milestoneId, evidenceHash)`。仲裁员调用 `rule(milestoneId, freelancerShare)`，客户和服务方分别提取自己的份额。
 
-当前初始化版面向本地链和测试网。浏览器界面提供钱包连接和 API 状态，合约业务流程通过 Remix 或 Foundry 验证。业务页面、MySQL 数据模型、链上事件同步和公有云部署属于后续项目开发。合约中的截止日是可查询的条款，超时后没有自动结算。
+当前版本面向本地链和测试网。浏览器界面提供钱包连接和 API 状态，合约业务流程通过 Remix 或 Foundry 验证。业务页面、MySQL 数据模型和链上事件同步属于后续项目开发。合约中的截止日是可查询的条款，超时后没有自动结算。
+
+## 发版与部署
+
+使用 [发布与部署说明](DEPLOYMENT.md) 配置 GitHub Actions、Sepolia、Cloudflare Workers 和 Render。Remix 也可连接 MetaMask 与已部署的 Sepolia 合约交互。

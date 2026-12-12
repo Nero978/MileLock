@@ -1,0 +1,173 @@
+name: Deploy release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Tag of the latest published stable release
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: milelock-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Sepolia, Render, and Cloudflare
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: demo
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+      RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+      RENDER_API_ORIGIN: ${{ vars.RENDER_API_ORIGIN }}
+      MILELOCK_WEB_URL: ${{ vars.MILELOCK_WEB_URL }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check release and deployment settings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo 'Expected a stable release tag like v0.1.0.' >&2
+            exit 1
+          }
+          latest_tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$latest_tag" == "$RELEASE_TAG" ]] || {
+            echo "The latest stable release is $latest_tag. Deploy that release instead." >&2
+            exit 1
+          }
+          for name in RENDER_SERVICE_ID RENDER_API_ORIGIN MILELOCK_WEB_URL CLOUDFLARE_ACCOUNT_ID RENDER_API_KEY CLOUDFLARE_API_TOKEN; do
+            [[ -n "${!name}" ]] || { echo "Missing GitHub Actions setting: $name" >&2; exit 1; }
+          done
+          [[ "$RENDER_SERVICE_ID" =~ ^srv-[a-zA-Z0-9]+$ ]] || { echo 'Invalid RENDER_SERVICE_ID.' >&2; exit 1; }
+          for origin in "$RENDER_API_ORIGIN" "$MILELOCK_WEB_URL"; do
+            [[ "$origin" =~ ^https://[a-zA-Z0-9.-]+/?$ ]] || {
+              echo 'RENDER_API_ORIGIN and MILELOCK_WEB_URL must be HTTPS origins without a path.' >&2
+              exit 1
+            }
+          done
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the release commit and its CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          git merge-base --is-ancestor "$sha" origin/main || {
+            echo 'The release commit must be part of main.' >&2
+            exit 1
+          }
+          gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?filter=latest&per_page=100" |
+            jq -e '.check_runs | map(select(.app.slug == "github-actions" and .conclusion == "success") | .name) as $passed
+              | ["Backend", "Frontend", "Contracts"] - $passed == []' >/dev/null || {
+                echo 'Backend, Frontend, and Contracts must all pass on the release commit.' >&2
+                exit 1
+              }
+          echo "RELEASE_SHA=$sha" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the release frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.10.1
+      - name: Deploy and verify contracts on Sepolia
+        env:
+          FOUNDRY_CACHE_PATH: ${{ runner.temp }}/milelock-foundry-cache
+          SEPOLIA_RPC_URL: ${{ secrets.SEPOLIA_RPC_URL }}
+          SEPOLIA_DEPLOYER_PRIVATE_KEY: ${{ secrets.SEPOLIA_DEPLOYER_PRIVATE_KEY }}
+        run: |
+          bash contracts/script/deploy-sepolia.sh
+          jq --arg release "$RELEASE_TAG" --arg commit "$RELEASE_SHA" \
+            '. + {release: $release, commit: $commit}' \
+            contracts/out/sepolia-deployment.json > frontend/dist/deployment.json
+      - name: Save the release deployment addresses
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sepolia-${{ env.RELEASE_TAG }}-attempt-${{ github.run_attempt }}
+          path: frontend/dist/deployment.json
+          if-no-files-found: error
+      - name: Deploy and verify the release commit on Render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        run: |
+          endpoint="https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys"
+          header="Authorization: Bearer $RENDER_API_KEY"
+          payload=$(jq -nc --arg sha "$RELEASE_SHA" '{commitId: $sha}')
+          deploy_id=$(curl -fsS --max-time 30 "$endpoint" --header "$header" \
+            --header 'Content-Type: application/json' --data "$payload" | jq -er '.id')
+          echo "Waiting for Render deploy $deploy_id."
+
+          for attempt in {1..100}; do
+            deploy=$(curl -fsS --retry 3 --max-time 30 "$endpoint/$deploy_id" --header "$header")
+            status=$(jq -er '.status' <<< "$deploy")
+            case "$status" in
+              live)
+                jq -e --arg sha "$RELEASE_SHA" '.commit.id == $sha' <<< "$deploy" >/dev/null
+                curl -fsS --retry 4 --max-time 30 "${RENDER_API_ORIGIN%/}/api/health" |
+                  jq -e '.service == "milelock-api" and .status == "ok"' >/dev/null
+                exit 0
+                ;;
+              deactivated|build_failed|pre_deploy_failed|update_failed|canceled)
+                echo "Render deploy $deploy_id ended with $status." >&2
+                exit 1
+                ;;
+            esac
+            echo "Render status: $status (poll $attempt/100)"
+            sleep 10
+          done
+          echo "Timed out waiting for Render deploy $deploy_id." >&2
+          exit 1
+      - name: Deploy the release frontend to Cloudflare Workers
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --no-install wrangler deploy \
+            --var "RENDER_API_ORIGIN:${RENDER_API_ORIGIN%/}" \
+            --var "RELEASE_SHA:$RELEASE_SHA"
+      - name: Smoke test the Worker and proxied API
+        run: |
+          base_url="${MILELOCK_WEB_URL%/}"
+          curl -fsS --retry 5 --max-time 30 --header 'Sec-Fetch-Mode: navigate' "$base_url/status" |
+            grep -F '<title>MileLock</title>' >/dev/null
+
+          headers=$(mktemp)
+          trap 'rm -f "$headers"' EXIT
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 15 --dump-header "$headers" "$base_url/api/health" |
+                 jq -e '.service == "milelock-api" and .status == "ok"' >/dev/null &&
+               tr -d '\r' < "$headers" | grep -iFx "x-milelock-release-sha: $RELEASE_SHA"; then
+              curl -fsS --max-time 15 "$base_url/deployment.json" |
+                jq -e --arg sha "$RELEASE_SHA" '.commit == $sha and .chainId == 11155111 and (.contracts | length == 4)' >/dev/null
+              printf 'Deployed %s (%s) to %s\n' "$RELEASE_TAG" "$RELEASE_SHA" "$base_url" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Waiting for the Worker API to serve this release (attempt $attempt/12)."
+            sleep 5
+          done
+          echo 'The Worker did not serve the expected release and API health response.' >&2
+          exit 1

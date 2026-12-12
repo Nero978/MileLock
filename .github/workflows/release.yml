@@ -1,0 +1,73 @@
+name: Release Drafter
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: milelock-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Choose draft or publish
+        id: release-plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
+          if [[ "$main_sha" != "$RELEASE_SHA" ]]; then
+            echo 'A newer main commit will be handled by its own CI run.'
+            exit 0
+          fi
+
+          latest_tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.draft == false and .prerelease == false)][0].tag_name // ""')
+          if [[ -z "$latest_tag" ]]; then
+            echo 'version=0.1.0' >> "$GITHUB_OUTPUT"
+          else
+            tagged_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$latest_tag" --jq .sha)
+            if [[ "$tagged_sha" == "$RELEASE_SHA" ]]; then
+              echo "This commit is already released as $latest_tag."
+              exit 0
+            fi
+          fi
+
+          publish=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SHA/pulls" |
+            jq -c --arg sha "$RELEASE_SHA" 'any(.[];
+              .base.ref == "main" and .merged_at != null and .merge_commit_sha == $sha
+              and any(.labels[]; .name == "release:publish"))')
+          printf 'run=true\npublish=%s\n' "$publish" >> "$GITHUB_OUTPUT"
+      - name: Update the release
+        id: drafter
+        if: steps.release-plan.outputs.run == 'true'
+        uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+        with:
+          commitish: ${{ env.RELEASE_SHA }}
+          version: ${{ steps.release-plan.outputs.version }}
+          publish: ${{ steps.release-plan.outputs.publish }}
+      - name: Dispatch deployment for an automatically published release
+        if: steps.release-plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.drafter.outputs.tag_name }}
+        run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main -f "release_tag=$RELEASE_TAG"
