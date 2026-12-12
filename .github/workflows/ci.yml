@@ -10,8 +10,55 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.paths.outputs.backend }}
+      frontend: ${{ steps.paths.outputs.frontend }}
+      contracts: ${{ steps.paths.outputs.contracts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Detect component changes
+        id: paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            base_sha=$(git rev-parse "$HEAD_SHA^")
+          else
+            base_sha="$BASE_SHA"
+          fi
+
+          changed_files=$(git diff --name-only "$base_sha" "$HEAD_SHA")
+
+          if grep -Eq '^backend/|^\.github/workflows/ci\.yml$' <<< "$changed_files"; then
+            echo 'backend=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'backend=false' >> "$GITHUB_OUTPUT"
+          fi
+
+          if grep -Eq '^frontend/|^\.github/workflows/ci\.yml$' <<< "$changed_files"; then
+            echo 'frontend=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'frontend=false' >> "$GITHUB_OUTPUT"
+          fi
+
+          if grep -Eq '^contracts/|^\.github/workflows/ci\.yml$' <<< "$changed_files"; then
+            echo 'contracts=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'contracts=false' >> "$GITHUB_OUTPUT"
+          fi
+
   backend:
     name: Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -58,6 +105,8 @@ jobs:
 
   frontend:
     name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -81,6 +130,8 @@ jobs:
 
   contracts:
     name: Contracts
+    needs: changes
+    if: needs.changes.outputs.contracts == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
