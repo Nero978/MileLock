@@ -54,14 +54,23 @@ uv run --locked ruff format --check .
 uv run --locked python -m unittest discover -s tests
 ```
 
-测试默认使用内存 SQLite；CI 设置 `MILELOCK_TEST_MYSQL=1` 时，认证测试使用临时 MySQL。
+测试默认使用内存 SQLite；CI 设置 `MILELOCK_TEST_MYSQL=1` 时，认证和内容版本测试使用临时 MySQL。
 
 ## 数据库表
 
 当前应用使用 `users`、`wallet_challenges`、`auth_sessions`、`project_profiles`、
-`content_versions` 五张表，另有 Alembic 管理的 `alembic_version`。
+`content_versions`、`email_verifications`、`term_bindings` 七张表，另有 Alembic 管理的 `alembic_version`。
 
 `0003_remove_wallet_sessions` 迁移删除旧版 Cookie 认证遗留的 `wallet_sessions`。
 `0004_project_profiles` 保存链下项目名称、简介和需求；
 `0005_content_versions` 保存条款/交付/变更/证据的草稿与已确认版本。
+`0006_profile_email` 保存邮箱验证记录。
+`0007_term_bindings` 把已确认原文关联到链上里程碑和变更提案。
 通过 `uv run --locked alembic upgrade head` 应用。
+
+## 里程碑条款与变更
+
+1. 使用 `POST /api/content/versions` 保存草稿。初始条款使用 `milestone_terms` 和 ProjectRegistry 地址，变更使用 `change_order` 和 ChangeOrderManager 地址。每个草稿使用独立的 subject key。
+2. 钱包交易确认后，调用 `POST /api/content/versions/{id}/confirm`，在原有参数外传入 `terms` 对象，包含 `registry` 和 `project_id`。服务端从交易输入和事件读取金额、期限、摘要及业务 ID，校验发送者和链上角色。重复确认相同绑定不会新增版本。
+3. 项目参与方可通过 `GET /api/content/terms` 查询原文，参数为 `chain_id`、`registry`、`project_id`、`milestone_id`。通用版本列表只返回当前作者的记录。ID、金额、时间戳和基础版本在绑定记录中均为十进制字符串。
+4. `proposal_id=0` 代表初始条款。其余记录对应提案，只有链上 applied 为真才计入历史，生效版本为 baseVersion + 1。当前版本、金额和截止时间以 getTerms 为准。历史摘要没有对应原文时，页面保留可用的链上信息。

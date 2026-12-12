@@ -18,7 +18,9 @@ import {
   roleOf,
   states,
 } from '@/contracts/milelock.js'
-import { milestoneTerms, projectParticipants, WorkspaceInputError } from '@/utils/inputs.js'
+import { emptyTerms, prepareTerms } from '@/utils/terms.js'
+import { createContentDraft, confirmContentVersion } from '@/api/content.js'
+import { projectParticipants, WorkspaceInputError } from '@/utils/inputs.js'
 import MilestoneActions from './MilestoneActions.vue'
 import { formatUnixSeconds } from '@/utils/dateTime.js'
 import TermsFields from './TermsFields.vue'
@@ -63,7 +65,50 @@ const activeMilestone = computed(() => {
   return milestones.find(({ id }) => String(id) === activeMilestoneId.value) ?? milestones[0]
 })
 const newProject = reactive({ freelancer: '', arbitrator: '' })
-const terms = ref({ amount: '', dueAt: '', scope: '' })
+const terms = ref(emptyTerms())
+const retrying = ref(false)
+const pending = shallowRef([])
+const storageKey = 'milelock.pendingTerms'
+try {
+  const stored = JSON.parse(sessionStorage.getItem(storageKey))
+  if (Array.isArray(stored))
+    pending.value = stored.filter((item) => Number.isSafeInteger(item?.id) && item?.request?.terms)
+} catch {
+  /* Storage may be unavailable. */
+}
+const pendingHere = computed(() =>
+  pending.value.filter(
+    (item) =>
+      walletMatchesSession.value &&
+      item.author?.toLowerCase() === account.value.toLowerCase() &&
+      item.request.terms.registry?.toLowerCase() ===
+        deployment.value?.contracts.ProjectRegistry.toLowerCase() &&
+      item.request.terms.project_id === String(projectId.value),
+  ),
+)
+function keepPending(items) {
+  pending.value = items
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify(items))
+  } catch {
+    /* Retry in memory. */
+  }
+}
+async function syncTerms(item) {
+  retrying.value = true
+  try {
+    await confirmContentVersion(item.id, item.request)
+    keepPending(pending.value.filter((entry) => entry.id !== item.id))
+  } catch {
+    MessagePlugin.warning(t('terms.retry'))
+  } finally {
+    retrying.value = false
+  }
+}
+watch(projectId, () => {
+  terms.value = emptyTerms()
+})
+
 const profile = reactive({ name: '', brief: '', requirements: '' })
 const profileStatus = ref('')
 const profileSaving = ref(false)
@@ -80,7 +125,11 @@ const transactionTheme = computed(() => {
     return 'warning'
   }
   if (transaction.value.key === 'work.tx.pending') return 'loading'
-  if (transaction.value.key.startsWith('work.errors.')) return 'error'
+  if (
+    transaction.value.key.startsWith('work.errors.') ||
+    transaction.value.key.startsWith('terms.')
+  )
+    return 'error'
   return 'info'
 })
 const milestoneColumns = computed(() => [
@@ -280,6 +329,40 @@ async function execute(operation, options = {}) {
     await provider.getNetwork()
     const signer = await provider.getSigner(account.value)
     const contracts = getContracts(deployment.value.contracts, signer)
+    let sync
+    if (options.terms) {
+      const { kind, fields, args } = prepareTerms(options.terms, options.milestone)
+      const contract = options.milestone ? contracts.changes : contracts.registry
+      const context = { chain_id: Number(chainId), contract_address: contract.target }
+      const draft = await createContentDraft({
+        ...context,
+        kind,
+        fields,
+        subject_key: 'terms:' + crypto.randomUUID(),
+      }).catch(() => {
+        throw new WorkspaceInputError('terms.draft')
+      })
+      if (
+        draft.created_by.toLowerCase() !== signer.address.toLowerCase() ||
+        !walletMatchesSession.value ||
+        account.value.toLowerCase() !== signer.address.toLowerCase() ||
+        options.projectId !== projectId.value
+      )
+        throw new WorkspaceInputError('work.errors.unauthorized')
+      if (draft.content_hash !== args[2]) throw new WorkspaceInputError('terms.mismatch')
+      sync = {
+        id: draft.id,
+        author: account.value,
+        request: {
+          ...context,
+          terms: { registry: contracts.registry.target, project_id: String(options.projectId) },
+        },
+      }
+      operation = () =>
+        options.milestone
+          ? contract.propose(options.milestone.id, ...args)
+          : contract.addMilestone(options.projectId, ...args)
+    }
     const sent = await operation(contracts)
     transaction.value = { key: 'work.tx.pending', hash: sent.hash }
     let receipt
@@ -291,6 +374,12 @@ async function execute(operation, options = {}) {
     }
 
     transaction.value = { key: 'work.tx.confirmed', hash: receipt.hash }
+    if (sync) {
+      sync.request.tx_hash = receipt.hash
+      keepPending([...pending.value, sync])
+      await syncTerms(sync)
+      if (!options.milestone && projectId.value === options.projectId) terms.value = emptyTerms()
+    }
     if (options.created) {
       const id = createdProjectId(contracts.registry, receipt)
       newProject.freelancer = ''
@@ -341,9 +430,10 @@ function confirmCreate() {
 
 function addMilestone({ validateResult }) {
   if (validateResult !== true) return
-  return execute(({ registry }) =>
-    registry.addMilestone(project.value.id, ...milestoneTerms(terms.value)),
-  )
+  return saveTerms(terms.value)
+}
+function saveTerms(form, milestone) {
+  return execute(null, { terms: { ...form }, projectId: project.value.id, milestone })
 }
 </script>
 
@@ -369,6 +459,22 @@ function addMilestone({ validateResult }) {
         {{ t('work.tx.explorer') }}
       </a>
 
+      <t-alert
+        v-for="item in pendingHere"
+        :key="item.id"
+        theme="warning"
+        :message="t('terms.retry')"
+      >
+        <template #operation
+          ><t-button
+            variant="text"
+            :loading="retrying"
+            :disabled="busy"
+            @click="syncTerms(item).then(refresh)"
+            >{{ t('status.retry') }}</t-button
+          ></template
+        >
+      </t-alert>
       <t-skeleton
         v-if="loadingDeployment || !walletReady || (loading && !project)"
         theme="article"
@@ -597,7 +703,7 @@ function addMilestone({ validateResult }) {
             >
               <h3>{{ t('work.addMilestone') }}</h3>
               <TermsFields v-model="terms" />
-              <p class="input-hint">{{ t('work.hashNote') }}</p>
+
               <t-button type="submit" :disabled="busy">{{ t('work.addMilestone') }}</t-button>
             </t-form>
           </template>
@@ -615,6 +721,8 @@ function addMilestone({ validateResult }) {
           :accepted="project.accepted"
           :enabled="walletMatchesSession"
           :busy="busy"
+          :project="project"
+          @save-terms="saveTerms"
           @execute="execute"
         />
       </template>

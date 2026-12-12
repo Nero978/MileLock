@@ -2,28 +2,34 @@
 import { formatEther } from 'ethers'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { dateFromUnixSeconds, formatUnixSeconds } from '@/utils/dateTime.js'
+import { dateFromUnixSeconds } from '@/utils/dateTime.js'
 import { states } from '@/contracts/milelock.js'
-import { milestoneTerms } from '@/utils/inputs.js'
+import { emptyTerms } from '@/utils/terms.js'
+import TermDetails from './TermDetails.vue'
+import WalletAddress from '@/components/common/WalletAddress.vue'
 import TermsFields from './TermsFields.vue'
 
 const props = defineProps({
+  project: { type: Object, required: true },
+  records: { type: Object, required: true },
   milestone: { type: Object, required: true },
   role: { type: String, required: true },
   enabled: Boolean,
   busy: Boolean,
 })
-const emit = defineEmits(['execute'])
-const { t, locale } = useI18n({ useScope: 'global' })
+const emit = defineEmits(['execute', 'save-terms'])
+const { t } = useI18n({ useScope: 'global' })
 const showForm = ref(false)
-const terms = ref({ amount: '', dueAt: '', scope: '' })
+const terms = ref(emptyTerms())
 
 function proposalForm() {
   if (!showForm.value) {
     terms.value = {
+      ...emptyTerms(),
       amount: formatEther(props.milestone.amount),
       dueAt: dateFromUnixSeconds(props.milestone.dueAt),
-      scope: '',
+      ...props.records.current.fields,
+      reason: '',
     }
   }
   showForm.value = !showForm.value
@@ -31,9 +37,7 @@ function proposalForm() {
 
 function propose({ validateResult }) {
   if (validateResult !== true) return
-  emit('execute', ({ changes }) =>
-    changes.propose(props.milestone.id, ...milestoneTerms(terms.value, props.milestone.amount)),
-  )
+  emit('save-terms', terms.value)
 }
 
 function current(proposal) {
@@ -64,7 +68,6 @@ function topUp(proposal) {
 
 <template>
   <t-card :title="t('work.changeOrders')">
-    <p class="input-hint">{{ t('ui.changesScope') }}</p>
     <template v-if="enabled">
       <t-button variant="outline" :aria-expanded="showForm" @click="proposalForm">
         {{ t(showForm ? 'work.close' : 'work.propose') }}
@@ -76,8 +79,8 @@ function topUp(proposal) {
         :data="terms"
         @submit="propose"
       >
-        <TermsFields v-model="terms" />
-        <p class="input-hint">{{ t('work.hashNote') }}</p>
+        <TermsFields v-model="terms" change />
+
         <t-button type="submit" :disabled="busy">{{ t('work.propose') }}</t-button>
       </t-form>
     </template>
@@ -85,17 +88,34 @@ function topUp(proposal) {
     <ul v-else class="proposal-list">
       <li v-for="proposal in milestone.proposals" :key="String(proposal.id)">
         <strong class="numeric">{{ t('work.proposalNumber', { id: String(proposal.id) }) }}</strong>
-        <p class="numeric">
-          {{ t(changeStatus(proposal)) }} · {{ formatEther(proposal.amount) }} ETH ·
-          {{ formatUnixSeconds(proposal.dueAt, locale) }}
+
+        <t-tag :theme="proposal.applied ? 'success' : 'default'">{{
+          t(changeStatus(proposal))
+        }}</t-tag>
+        <t-row :gutter="20">
+          <t-col :span="12" :md="6"
+            ><h4>
+              {{ t('terms.before') }} ·
+              {{ t('work.version', { version: String(proposal.baseVersion) }) }}
+            </h4>
+            <TermDetails :record="records.versions.get(proposal.baseVersion)" :name="records.name"
+          /></t-col>
+          <t-col :span="12" :md="6"
+            ><h4>
+              {{ t('terms.after')
+              }}<template v-if="proposal.applied">
+                · {{ t('work.version', { version: String(proposal.baseVersion + 1n) }) }}</template
+              >
+            </h4>
+            <TermDetails :record="records.proposals.get(proposal.id)" :name="records.name"
+          /></t-col>
+        </t-row>
+        <p v-for="party in ['client', 'freelancer']" :key="party">
+          {{ t('work.roles.' + party) }} <WalletAddress :address="project[party]" /> ·
+          {{ t(proposal[party + 'Approved'] ? 'work.approved' : 'work.waiting') }}
         </p>
-        <p class="wallet-address">{{ proposal.scopeHash }}</p>
-        <p class="input-hint">
-          {{ t('work.roles.client') }}
-          {{ t(proposal.clientApproved ? 'work.approved' : 'work.waiting') }}
-          ·
-          {{ t('work.roles.freelancer') }}
-          {{ t(proposal.freelancerApproved ? 'work.approved' : 'work.waiting') }}
+        <p v-if="current(proposal)" class="numeric">
+          {{ t('terms.topUp') }} · {{ formatEther(topUp(proposal)) }} ETH
         </p>
         <div v-if="enabled && current(proposal)" class="workspace-actions">
           <t-button
@@ -139,10 +159,5 @@ function topUp(proposal) {
 .proposal-list li {
   border-top: 1px solid var(--td-component-border);
   padding-block: 0.65rem;
-}
-
-.wallet-address {
-  overflow-wrap: anywhere;
-  font-family: monospace;
 }
 </style>

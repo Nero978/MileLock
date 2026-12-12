@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from app.routes.auth.dependencies import require_access_claims
 from app.routes.content import service
 from app.schemas.content import (
+    BoundTerms,
     ContentConfirmRequest,
     ContentDraftRequest,
     ContentHashOnlyRequest,
@@ -81,3 +82,16 @@ def confirm_version(
 ):
     response.headers["Cache-Control"] = "no-store"
     return service.confirm_version(claims, version_id, payload)
+
+
+@router.get("/terms", response_model=list[BoundTerms])
+def list_terms(
+    response: Response,
+    claims: Annotated[SessionClaims, Depends(require_access_claims)],
+    chain_id: int,
+    registry: Annotated[str, Query(pattern=r"^0x[0-9a-fA-F]{40}$")],
+    project_id: Annotated[int, Query(gt=0, lt=2**256)],
+    milestone_id: Annotated[int, Query(gt=0, lt=2**256)],
+):
+    response.headers["Cache-Control"] = "no-store"
+    return service.list_terms(claims, chain_id, registry, project_id, milestone_id)

@@ -23,7 +23,13 @@ class ContentDraftRequest(ContentPayload):
     subject_key: str = Field(min_length=1, max_length=128)
 
 
+class TermContext(BaseModel):
+    registry: str = Field(pattern=r"^0x[0-9a-fA-F]{40}$")
+    project_id: int = Field(gt=0, lt=2**256)
+
+
 class ContentConfirmRequest(BaseModel):
+    terms: TermContext | None = None
     chain_id: int
     contract_address: str = Field(min_length=42, max_length=42)
     tx_hash: str = Field(min_length=66, max_length=66)
@@ -75,3 +81,12 @@ class ContentHashResponse(BaseModel):
     kind: str
     content_hash: str
     values: list[str]
+
+
+class BoundTerms(BaseModel):
+    milestone_id: str
+    proposal_id: str
+    base_version: str
+    amount: str
+    due_at: str
+    content: ContentVersion

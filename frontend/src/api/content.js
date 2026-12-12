@@ -26,3 +26,8 @@ export async function registerHashOnlyContent(payload) {
   const { data } = await api.post('/content/versions/hash-only', payload, { milelockAuth: true })
   return data
 }
+
+export async function listTerms(params) {
+  const { data } = await api.get('/content/terms', { params, milelockAuth: true })
+  return data
+}
