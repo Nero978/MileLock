@@ -10,20 +10,27 @@
 
 ## 平台配置
 
-1. **Render**。将 GitHub 私有仓库连接到 Render，通过 [render.yaml](../render.yaml) 创建 Blueprint，或用相同配置创建 Python Web Service。确认已关闭 Auto-Deploy。记下服务 ID（`srv-...`）和 HTTPS 根地址。将你自行配置的 MySQL 地址、端口、库名、用户和密码填入 Render 的环境变量 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD`。设置 `AUTH_ORIGIN` 为 Cloudflare 的公开 HTTPS 根地址，`AUTH_COOKIE_SECURE` 保持默认 true。已有服务须应用新版启动命令和健康检查路径。Render 免费实例在启动命令中先执行 `alembic upgrade head` 再启动 API。迁移失败时服务不会就绪，CD 不会继续部署 Cloudflare。
+1. **Render**。将 GitHub 私有仓库连接到 Render，通过 [render.yaml](../render.yaml) 创建 Blueprint，或用相同配置创建 Python Web Service。确认已关闭 Auto-Deploy。记下服务 ID（`srv-...`）和 HTTPS 根地址。在 GitHub Actions 集中配置 MySQL 参数。每次发布，工作流在触发指定 commit 的 Render 部署前逐项更新 MySQL 和钱包登录所需的环境变量，保留服务上的其他配置。需允许 `RENDER_API_KEY` 写入环境变量并触发部署。已有服务须应用新版启动命令和健康检查路径。Render 免费实例在启动命令中先执行 `alembic upgrade head` 再启动 API。迁移失败时服务不会就绪，CD 不会继续部署 Cloudflare。
 2. **Cloudflare**。开通账户的 `workers.dev` 子域，建立可编辑 Workers 的 API Token。Wrangler 通过 [frontend/wrangler.jsonc](../frontend/wrangler.jsonc) 配置名为 `milelock` 的 Worker。默认公开 URL 为 `https://milelock.<账户子域>.workers.dev`。如果使用已绑定的自定义域，填该域名。由 GitHub Actions 部署，Cloudflare 侧无需另外开启基于 Git 的自动部署。
 3. **GitHub**。在仓库的 Settings → Secrets and variables → Actions 保存以下内容。仓库级变量和 Secrets 即可使用，也可以集中配置在 `demo` environment。
 
 | 类型 | 名称 | 值 |
 | --- | --- | --- |
 | Secret | `CLOUDFLARE_API_TOKEN` | 可编辑目标账户 Workers 的 Cloudflare API Token |
-| Secret | `RENDER_API_KEY` | 能部署目标服务的 Render API Key |
+| Secret | `RENDER_API_KEY` | 能更新目标服务环境变量并触发部署的 Render API Key |
+| Secret | `MYSQL_HOST` | Render 可连接的 MySQL 主机名或 IP |
+| Secret | `MYSQL_PORT` | MySQL 端口，可省略，默认为 `3306` |
+| Secret | `MYSQL_DATABASE` | 已创建的 MySQL 数据库名 |
+| Secret | `MYSQL_USER` | MySQL 用户名，该账户需能运行迁移 |
+| Secret | `MYSQL_PASSWORD` | 演示环境的 MySQL 密码 |
 | Secret | `SEPOLIA_RPC_URL` | 以太坊 Sepolia 的 RPC URL，链 ID 必须为 `11155111` |
 | Secret | `SEPOLIA_DEPLOYER_PRIVATE_KEY` | 独立的测试网部署账户私钥，使用 `0x` 前缀，并给账户充值 Sepolia ETH 以支付部署 gas |
 | Variable | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID |
 | Variable | `RENDER_SERVICE_ID` | Render 的 `srv-...` 服务 ID |
 | Variable | `RENDER_API_ORIGIN` | Render 服务的 HTTPS 根地址，如 `https://milelock-api.onrender.com` |
-| Variable | `MILELOCK_WEB_URL` | Cloudflare Worker 的公开 HTTPS 根地址 |
+| Variable | `MILELOCK_WEB_URL` | Cloudflare Worker 的公开 HTTPS 根地址，同时作为 Render 的 `AUTH_ORIGIN` |
+
+工作流同时将 Render 的 `AUTH_COOKIE_SECURE` 设为 `true`。GitHub 变量和 Secrets 的改动会在下一次运行发布工作流时同步。要对现有的最新稳定版应用配置，可以在 **Deploy release** 选择 **Run workflow** 并填写该 tag。本地环境继续读取 `backend/.env`。
 
 Release Drafter 使用 GitHub 自动提供的 `GITHUB_TOKEN`。无需另外设置 PAT。自动发布的 Release 会显式调用 `workflow_dispatch`，因为内置 token 发布的 Release 不会自动触发另一个 `release` 工作流。
 

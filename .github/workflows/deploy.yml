@@ -34,12 +34,17 @@ jobs:
       RENDER_API_ORIGIN: ${{ vars.RENDER_API_ORIGIN }}
       MILELOCK_WEB_URL: ${{ vars.MILELOCK_WEB_URL }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      MYSQL_HOST: ${{ secrets.MYSQL_HOST }}
+      MYSQL_PORT: ${{ secrets.MYSQL_PORT || '3306' }}
+      MYSQL_DATABASE: ${{ secrets.MYSQL_DATABASE }}
+      MYSQL_USER: ${{ secrets.MYSQL_USER }}
     steps:
       - name: Check release and deployment settings
         env:
           GH_TOKEN: ${{ github.token }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
         run: |
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
             echo 'Expected a stable release tag like v0.1.0.' >&2
@@ -50,10 +55,14 @@ jobs:
             echo "The latest stable release is $latest_tag. Deploy that release instead." >&2
             exit 1
           }
-          for name in RENDER_SERVICE_ID RENDER_API_ORIGIN MILELOCK_WEB_URL CLOUDFLARE_ACCOUNT_ID RENDER_API_KEY CLOUDFLARE_API_TOKEN; do
+          for name in RENDER_SERVICE_ID RENDER_API_ORIGIN MILELOCK_WEB_URL CLOUDFLARE_ACCOUNT_ID RENDER_API_KEY CLOUDFLARE_API_TOKEN MYSQL_HOST MYSQL_DATABASE MYSQL_USER MYSQL_PASSWORD; do
             [[ -n "${!name}" ]] || { echo "Missing GitHub Actions setting: $name" >&2; exit 1; }
           done
           [[ "$RENDER_SERVICE_ID" =~ ^srv-[a-zA-Z0-9]+$ ]] || { echo 'Invalid RENDER_SERVICE_ID.' >&2; exit 1; }
+          if [[ ! "$MYSQL_PORT" =~ ^[0-9]{1,5}$ ]] || ((10#$MYSQL_PORT < 1 || 10#$MYSQL_PORT > 65535)); then
+            echo 'MYSQL_PORT must be a number from 1 to 65535.' >&2
+            exit 1
+          fi
           for origin in "$RENDER_API_ORIGIN" "$MILELOCK_WEB_URL"; do
             [[ "$origin" =~ ^https://[a-zA-Z0-9.-]+/?$ ]] || {
               echo 'RENDER_API_ORIGIN and MILELOCK_WEB_URL must be HTTPS origins without a path.' >&2
@@ -110,6 +119,27 @@ jobs:
           name: sepolia-${{ env.RELEASE_TAG }}-attempt-${{ github.run_attempt }}
           path: frontend/dist/deployment.json
           if-no-files-found: error
+      - name: Sync GitHub environment settings to Render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+        run: |
+          export AUTH_ORIGIN="${MILELOCK_WEB_URL%/}"
+          export AUTH_COOKIE_SECURE=true
+
+          endpoint="https://api.render.com/v1/services/$RENDER_SERVICE_ID/env-vars"
+          for key in MYSQL_HOST MYSQL_PORT MYSQL_DATABASE MYSQL_USER MYSQL_PASSWORD AUTH_ORIGIN AUTH_COOKIE_SECURE; do
+            if ! jq -nc --arg key "$key" '{value: env[$key]}' |
+                 curl --fail --silent --show-error --max-time 30 --retry 2 \
+                   --request PUT --output /dev/null \
+                   --header @<(printf 'Authorization: Bearer %s\n' "$RENDER_API_KEY") \
+                   --header 'Content-Type: application/json' --data-binary @- "$endpoint/$key"; then
+              echo "Failed to sync Render environment setting: $key" >&2
+              exit 1
+            fi
+          done
+          echo 'Synced MySQL and wallet login settings to Render.'
+
       - name: Deploy and verify the release commit on Render
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}

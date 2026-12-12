@@ -12,13 +12,3 @@ services:
     envVars:
       - key: UV_VERSION
         value: "0.13.10"
-      - key: AUTH_ORIGIN
-        sync: false
-      - key: MYSQL_HOST
-        sync: false
-      - key: MYSQL_DATABASE
-        sync: false
-      - key: MYSQL_USER
-        sync: false
-      - key: MYSQL_PASSWORD
-        sync: false
