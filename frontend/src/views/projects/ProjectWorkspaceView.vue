@@ -13,12 +13,12 @@ import {
   readProject,
   readRecentProjects,
   roleOf,
-} from './contracts.js'
+} from '../../contracts/milelock.js'
 import { milestoneTerms, projectParticipants, WorkspaceInputError } from './inputs.js'
 import MilestoneActions from './MilestoneActions.vue'
 import TermsFields from './TermsFields.vue'
-import { useDapp } from './useDapp.js'
-import WalletCard from './WalletCard.vue'
+import { useDapp } from '../../composables/useDapp.js'
+import WalletCard from '../../components/common/WalletCard.vue'
 
 const { t } = useI18n({ useScope: 'global' })
 const { account, wallet, onSepolia, deployment, loadingDeployment, walletMatchesSession } =

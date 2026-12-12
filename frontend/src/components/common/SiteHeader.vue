@@ -1,11 +1,11 @@
 <script setup>
 import { storeToRefs } from 'pinia'
-import { Button, Dropdown, HeadMenu, MenuItem } from 'tdesign-vue-next'
+import { Button, Dropdown, HeadMenu, Header, MenuItem } from 'tdesign-vue-next'
 import { DesktopIcon, MoonIcon, SunnyIcon, TranslateIcon } from 'tdesign-icons-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { localeOptions } from '../../i18n/index.js'
-import { useDapp } from '../../workspace/useDapp.js'
+import { useDapp } from '../../composables/useDapp.js'
 import { useThemeStore } from '../../stores/theme.js'
 import { computed } from 'vue'
 const { locale, t } = useI18n({ useScope: 'global' })
@@ -42,7 +42,7 @@ async function logout() {
 }
 </script>
 <template>
-  <header class="site-header">
+  <Header class="site-header" role="banner">
     <nav :aria-label="t('nav.main')">
       <HeadMenu class="site-menu" expand-type="normal" :value="activeMenu">
         <template #logo>
@@ -110,7 +110,7 @@ async function logout() {
         </template>
       </HeadMenu>
     </nav>
-  </header>
+  </Header>
 </template>
 
 <style scoped>

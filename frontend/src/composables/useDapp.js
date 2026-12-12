@@ -8,7 +8,7 @@ import {
   verifyWallet,
   walletChallenge,
 } from '../api/session.js'
-import { chainId, isDeployment } from './contracts.js'
+import { chainId, isDeployment } from '../contracts/milelock.js'
 
 const dappKey = Symbol('milelock')
 

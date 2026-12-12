@@ -39,7 +39,3 @@ export function milestoneTerms(form, min = 1n) {
   }
   return [toAmount(form.amount, min), BigInt(timestamp), toHash(form.scope)]
 }
-
-export function localDateFromTimestamp(timestamp) {
-  return new Date(Number(timestamp) * 1000)
-}

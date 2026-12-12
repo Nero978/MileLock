@@ -1,8 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { createAuthGuard } from './guards.js'
-import { getAuthSession } from '../workspace/useDapp.js'
+import { getAuthSession } from '../composables/useDapp.js'
 
-const workspace = () => import('../workspace/ProjectWorkspace.vue')
+const workspace = () => import('../views/projects/ProjectWorkspaceView.vue')
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [

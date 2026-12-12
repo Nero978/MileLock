@@ -1,7 +1,7 @@
 <script setup>
 import { Button, Card } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
-import { useDapp } from './useDapp.js'
+import { useDapp } from '../../composables/useDapp.js'
 
 defineProps({
   title: {
