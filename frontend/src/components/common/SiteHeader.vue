@@ -109,3 +109,83 @@ async function logout() {
     </nav>
   </header>
 </template>
+
+<style scoped>
+.site-header {
+  height: auto;
+  border-bottom: 1px solid var(--td-component-border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--td-bg-color-container);
+  box-shadow: var(--td-shadow-1);
+}
+.site-menu :deep(.t-head-menu__inner) {
+  align-items: center;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 1.5rem);
+  box-sizing: border-box;
+}
+.site-header .site-menu :deep(.t-menu__logo:not(:empty)) {
+  height: auto;
+  margin-inline: 0 clamp(1rem, 3vw, 2rem);
+}
+.site-header .site-menu :deep(.t-menu__logo > .brand) {
+  margin: 0;
+}
+.site-menu :deep(.t-head-menu__inner > .t-menu) {
+  margin: 0;
+  padding: 0;
+}
+.site-header .site-menu :deep(.t-menu__operations:not(:empty)) {
+  gap: 0.25rem;
+  margin: 0;
+  height: auto;
+  overflow: visible;
+  line-height: normal;
+}
+.brand {
+  display: flex;
+  flex-shrink: 0;
+}
+.brand img {
+  width: 153px;
+  height: 36px;
+}
+html[theme-mode='dark'] .brand img {
+  filter: brightness(1.65) saturate(0.8);
+}
+.preference-button {
+  flex-shrink: 0;
+  color: var(--td-text-color-secondary);
+}
+@media (max-width: 40rem) {
+  .site-menu :deep(.t-head-menu__inner) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    height: auto;
+    padding-block: 0.5rem;
+    gap: 0.25rem 0.5rem;
+  }
+  .site-header .site-menu :deep(.t-menu__logo:not(:empty)) {
+    margin: 0;
+  }
+  .site-menu .brand {
+    width: min(100%, 8rem);
+    min-width: 0;
+  }
+  .site-menu .brand img {
+    width: 100%;
+    height: auto;
+  }
+  .site-header .site-menu :deep(.t-menu__operations:not(:empty)) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .site-menu :deep(.t-head-menu__inner > .t-menu) {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+}
+</style>

@@ -176,3 +176,18 @@ function decide({ validateResult }) {
     @execute="emit('execute', $event)"
   />
 </template>
+
+<style scoped>
+.milestone-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.detail-grid dd {
+  margin: 0 0 0.5rem;
+}
+.detail-grid dt {
+  font-weight: 650;
+}
+</style>

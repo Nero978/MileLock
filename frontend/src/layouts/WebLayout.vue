@@ -17,7 +17,45 @@ const { t } = useI18n({ useScope: 'global' })
         <RouterLink to="/projects">{{ t('work.title') }}</RouterLink>
         <RouterLink to="/status">{{ t('nav.systemStatus') }}</RouterLink>
       </nav>
-      <small>© {{ new Date().getFullYear() }} MileLock · Ethereum Sepolia</small>
+      <small>© {{ new Date().getFullYear() }} MileLock</small>
     </footer>
   </div>
 </template>
+
+<style scoped>
+.web-layout {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.web-layout > main {
+  flex: 1;
+}
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2rem;
+  padding-block: 2rem;
+  border-top: 1px solid var(--td-component-border);
+  color: var(--td-text-color-secondary);
+}
+.site-footer strong {
+  color: var(--td-text-color-primary);
+  font-size: 1.25rem;
+}
+.site-footer nav {
+  display: flex;
+  gap: 1.5rem;
+}
+
+@media (max-width: 760px) {
+  .site-footer {
+    gap: 1rem;
+  }
+  .site-footer small {
+    width: 100%;
+  }
+}
+</style>

@@ -127,3 +127,15 @@ function dateLabel(timestamp) {
     </ul>
   </Card>
 </template>
+
+<style scoped>
+.proposal-list {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 0;
+}
+.proposal-list li {
+  border-top: 1px solid var(--td-component-border);
+  padding-block: 0.65rem;
+}
+</style>

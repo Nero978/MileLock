@@ -25,3 +25,103 @@ const { t } = useI18n({ useScope: 'global' })
     </div>
   </div>
 </template>
+
+<style scoped>
+.app-layout {
+  min-height: 100vh;
+}
+.app-frame {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  max-width: 1600px;
+  margin: auto;
+}
+.app-sidebar {
+  position: sticky;
+  top: 5.5rem;
+  height: calc(100svh - 8rem);
+  padding: 2rem 1.25rem;
+  box-sizing: border-box;
+  border-right: 1px solid var(--td-component-border);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.app-sidebar > .eyebrow {
+  color: var(--td-text-color-placeholder);
+  padding-inline: 0.75rem;
+}
+.app-sidebar nav {
+  display: grid;
+  gap: 0.5rem;
+}
+.app-sidebar nav a {
+  padding: 0.875rem;
+  border-radius: 10px;
+  text-decoration: none;
+  color: var(--td-text-color-secondary);
+}
+.app-sidebar nav a:hover,
+.app-sidebar nav a.router-link-exact-active,
+.app-sidebar nav a.selected {
+  background: var(--td-brand-color-light);
+  color: var(--td-brand-color);
+}
+.app-main {
+  min-width: 0;
+  padding: 0 clamp(1rem, 3vw, 3rem) 3rem;
+}
+.app-main :deep(.intro) {
+  margin-block: 2.5rem 2rem;
+}
+.app-main :deep(.intro h1) {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+}
+.network-badge {
+  margin-top: auto;
+  color: var(--td-text-color-secondary);
+  font-size: 0.75rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.network-badge span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2ba471;
+  display: inline-block;
+}
+
+@media (max-width: 1100px) {
+  .app-frame {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .app-frame {
+    display: block;
+  }
+  .app-sidebar {
+    position: static;
+    height: auto;
+    padding: 0.75rem 1rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--td-component-border);
+  }
+  .app-sidebar > .eyebrow,
+  .network-badge {
+    display: none;
+  }
+  .app-sidebar nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .app-sidebar nav a {
+    padding: 0.625rem;
+    font-size: 0.875rem;
+  }
+}
+</style>
