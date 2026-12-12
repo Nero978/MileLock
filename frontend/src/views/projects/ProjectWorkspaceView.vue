@@ -1,4 +1,5 @@
 <script setup>
+import UserSelectInput from '@/components/common/UserSelectInput.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import WalletAddress from '@/components/common/WalletAddress.vue'
 import { formatEther, BrowserProvider, isError, isAddress, ZeroAddress } from 'ethers'
@@ -70,7 +71,6 @@ const readStatus = ref('')
 const loading = ref(false)
 const busy = ref(false)
 const transaction = ref({ key: '', hash: '' })
-const requiredRule = computed(() => [{ required: true, message: t('form.required') }])
 const transactionTheme = computed(() => {
   if (transaction.value.key === 'work.tx.confirmed') return 'success'
   if (
@@ -101,25 +101,20 @@ watch([account, walletMatchesSession, canRead, () => route.name], () => {
   review.value = null
 })
 const participantRules = computed(() => [
-  ...requiredRule.value,
+  { required: true, trigger: 'submit', message: t('form.required') },
   {
+    trigger: 'submit',
     validator: (value) => isAddress(value.trim()) && value.trim() !== ZeroAddress,
     message: t('work.errors.address'),
   },
   {
+    trigger: 'submit',
     validator: (value) =>
       account.value.toLowerCase() !== value.trim().toLowerCase() &&
       newProject.freelancer.trim().toLowerCase() !== newProject.arbitrator.trim().toLowerCase(),
     message: t('work.errors.participants'),
   },
 ])
-async function paste(field) {
-  try {
-    newProject[field] = (await navigator.clipboard.readText()).trim()
-  } catch {
-    MessagePlugin.warning(t('ui.clipboard'))
-  }
-}
 let readVersion = 0
 
 let transactionMessage
@@ -418,23 +413,15 @@ function addMilestone({ validateResult }) {
                   :name="field"
                   :rules="participantRules"
                 >
-                  <t-input
+                  <UserSelectInput
                     v-model="newProject[field]"
-                    clearable
-                    autocomplete="off"
-                    placeholder="0x…"
+                    :label="t('work.roles.' + field)"
                     :disabled="busy"
-                    ><template #suffix
-                      ><t-button
-                        type="button"
-                        size="small"
-                        variant="text"
-                        :disabled="busy"
-                        @click="paste(field)"
-                        >{{ t('ui.paste') }}</t-button
-                      ></template
-                    ></t-input
-                  >
+                    :excluded="[
+                      account,
+                      newProject[field === 'freelancer' ? 'arbitrator' : 'freelancer'],
+                    ]"
+                  />
                 </t-form-item>
               </t-col>
             </t-row>

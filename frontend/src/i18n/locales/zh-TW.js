@@ -64,6 +64,9 @@ export default {
     escrowFlow: '里程碑付款流程',
   },
   form: {
+    userSearch: '電子郵件、暱稱或錢包地址',
+    noUser: '找不到相符使用者，請輸入完整電子郵件或錢包地址。',
+    userSearchFailed: '暫時無法搜尋，可直接輸入錢包地址。',
     reset: '重設',
     required: '此欄位為必填。',
   },

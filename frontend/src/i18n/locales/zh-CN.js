@@ -64,6 +64,9 @@ export default {
     escrowFlow: '里程碑付款流程',
   },
   form: {
+    userSearch: '邮箱、昵称或钱包地址',
+    noUser: '无匹配用户，请输入完整邮箱或钱包地址。',
+    userSearchFailed: '暂时无法搜索，可直接输入钱包地址。',
     reset: '重置',
     required: '此项为必填项。',
   },

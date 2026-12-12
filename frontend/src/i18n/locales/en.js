@@ -65,6 +65,9 @@ export default {
     escrowFlow: 'Milestone payment flow',
   },
   form: {
+    userSearch: 'Email, nickname or wallet address',
+    noUser: 'No match. Enter a full email or wallet address.',
+    userSearchFailed: 'Search unavailable. You can still enter a wallet address.',
     reset: 'Reset',
     required: 'This field is required.',
   },

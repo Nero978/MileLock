@@ -63,6 +63,37 @@ class WalletAuthTest(unittest.TestCase):
             "/api/auth/session", headers={"Authorization": f"Bearer {access}"}
         ).json()
 
+    def test_participant_search(self):
+        path = "/api/users/search"
+        self.assertEqual(self.client.post(path, json={"query": "Alex"}).status_code, 401)
+        session = self.login()
+        headers = {"Authorization": "Bearer " + session["access_token"]}
+        address = Account.create().address
+        nickname = "Alex" + secrets.token_hex(6)
+        email = secrets.token_hex(8) + "@example.test"
+        with self.engine.begin() as connection:
+            connection.execute(
+                users.insert().values(
+                    nickname=nickname,
+                    wallet_address=address,
+                    email=email,
+                    created_at=1,
+                    updated_at=1,
+                )
+            )
+
+        def search(query):
+            result = self.client.post(path, headers=headers, json={"query": query})
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.headers["cache-control"], "no-store")
+            return result.json()
+
+        expected = [{"nickname": nickname, "wallet_address": address}]
+        for query in [nickname[1:].upper(), address[:16].lower(), " " + email.upper() + " "]:
+            self.assertEqual(search(query), expected)
+        for query in [" ", "%%", "__", email[:-2], self.wallet.address]:
+            self.assertEqual(search(query), [])
+
     def test_registers_once_and_returns_profile(self):
         challenge = self.start_challenge()
         self.assertIn("Chain ID: 11155111", challenge["message"])

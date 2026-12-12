@@ -214,11 +214,13 @@ async function withdraw() {
       <t-empty v-else-if="!failed" size="small" :title="t('dashboard.noTasks')" />
     </t-card>
     <t-card :title="t('dashboard.recent')" class="dashboard-recent">
-      <template #actions
-        ><RouterLink :to="{ name: 'projects' }">{{
-          t('dashboard.allProjects')
-        }}</RouterLink></template
-      >
+      <template #actions>
+        <RouterLink v-slot="{ href, navigate }" :to="{ name: 'projects' }" custom>
+          <t-link theme="primary" :href="href" @click="navigate">{{
+            t('dashboard.allProjects')
+          }}</t-link>
+        </RouterLink>
+      </template>
       <t-skeleton
         v-if="loading && credits === null"
         theme="paragraph"
