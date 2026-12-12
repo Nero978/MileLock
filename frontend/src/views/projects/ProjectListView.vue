@@ -16,7 +16,6 @@ const { account, wallet, walletReady, onSepolia, deployment, loadingDeployment, 
 const ready = computed(() => Boolean(account.value && onSepolia.value && deployment.value))
 const recovery = ref(false)
 const search = reactive({ id: '' })
-const searchError = ref(false)
 const projects = shallowRef([])
 const next = ref(null)
 const pages = shallowRef([null])
@@ -86,8 +85,11 @@ function newer() {
 
 function openProject() {
   const id = projectIdOf(search.id.trim())
-  searchError.value = id === null
-  if (id !== null) return router.push({ name: 'project-detail', params: { id: String(id) } })
+  if (id === null) {
+    MessagePlugin.error(t('work.errors.projectId'))
+    return
+  }
+  return router.push({ name: 'project-detail', params: { id: String(id) } })
 }
 </script>
 
@@ -106,7 +108,6 @@ function openProject() {
           :aria-label="t('work.projectId')"
           maxlength="78"
           :input-props="{ inputmode: 'numeric' }"
-          @change="searchError = false"
         />
         <t-button type="submit" variant="outline">{{ t('work.open') }}</t-button>
       </t-form>
@@ -120,7 +121,6 @@ function openProject() {
         />
       </template>
     </div>
-    <t-alert v-if="searchError" theme="error" :message="t('work.errors.projectId')" />
     <div v-if="walletIssue && !ready" class="list-toolbar" role="status">
       <p>{{ t('wallet.recovery.' + walletIssue) }}</p>
       <t-button variant="outline" size="small" @click="recovery = true">{{
