@@ -90,13 +90,23 @@ class WalletAuthTest(unittest.TestCase):
         pair = self.login()
         access = self.claims(pair["access_token"])
         refresh = self.claims(pair["refresh_token"])
-        self.assertEqual(access["exp"] - access["iat"], 12 * 60 * 60)
+        self.assertEqual(access["exp"] - access["iat"], 10 * 60)
         self.assertEqual(refresh["exp"] - refresh["iat"], 7 * 24 * 60 * 60)
         self.assertIsNone(self.session(pair["refresh_token"])["user"])
         expired = jwt.encode(
             {**access, "exp": int(time.time()) - 1}, self.secret, algorithm="HS256"
         )
         self.assertIsNone(self.session(expired)["user"])
+        legacy = jwt.encode(
+            {key: value for key, value in access.items() if key != "ver"},
+            self.secret,
+            algorithm="HS256",
+        )
+        self.assertIsNone(self.session(legacy)["user"])
+        long_lived = jwt.encode(
+            {**access, "exp": access["iat"] + 12 * 60 * 60}, self.secret, algorithm="HS256"
+        )
+        self.assertIsNone(self.session(long_lived)["user"])
         tampered = jwt.encode(access, secrets.token_hex(32), algorithm="HS256")
         self.assertIsNone(self.session(tampered)["user"])
 
@@ -110,7 +120,7 @@ class WalletAuthTest(unittest.TestCase):
 
         new_refresh = {"refresh_token": rotated["refresh_token"]}
         self.assertEqual(self.client.post("/api/auth/logout", json=new_refresh).status_code, 204)
-        self.assertIsNone(self.session(rotated["access_token"])["user"])
+        self.assertEqual(self.session(rotated["access_token"])["user"], rotated["user"])
         self.assertEqual(self.client.post("/api/auth/refresh", json=new_refresh).status_code, 401)
 
     def test_rejects_expired_and_wrong_signer(self):

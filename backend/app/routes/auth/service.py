@@ -25,7 +25,13 @@ from app.schemas.auth import (
     VerifyRequest,
 )
 from app.schemas.user import UserProfile
-from app.utils.jwt_session import REFRESH_TTL, decode_token, issue_tokens, require_jwt_key
+from app.utils.jwt_session import (
+    REFRESH_TTL,
+    SessionClaims,
+    decode_token,
+    issue_tokens,
+    require_jwt_key,
+)
 
 CHALLENGE_TTL = 5 * 60
 
@@ -145,17 +151,12 @@ def verify_challenge(payload: VerifyRequest, access_token: str):
     return {**profile_session(user), **tokens}
 
 
-def get_session(access_token: str):
-    claims = decode_token(access_token, "access", get_settings())
+def get_session(claims: SessionClaims | None):
     if claims is None:
         return LoginSession()
     with auth_connection() as connection:
         user = (
-            connection.execute(
-                select(users)
-                .join(auth_sessions, auth_sessions.c.user_id == users.c.id)
-                .where(claims.condition(), auth_sessions.c.expires_at > int(time.time()))
-            )
+            connection.execute(select(users).where(users.c.id == claims.user_id))
             .mappings()
             .one_or_none()
         )

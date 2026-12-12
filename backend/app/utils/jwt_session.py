@@ -10,7 +10,8 @@ from sqlalchemy import and_
 from app.core.config import Settings
 from app.models import auth_sessions
 
-ACCESS_TTL = 12 * 60 * 60
+ACCESS_TTL = 10 * 60
+ACCESS_VERSION = 2
 REFRESH_TTL = 7 * 24 * 60 * 60
 ISSUER = "milelock"
 
@@ -53,6 +54,13 @@ def decode_token(token: str, use: str, settings: Settings) -> SessionClaims | No
         )
         if (
             payload["token_use"] != use
+            or (
+                use == "access"
+                and (
+                    payload.get("ver") != ACCESS_VERSION
+                    or not 0 < payload["exp"] - payload["iat"] <= ACCESS_TTL
+                )
+            )
             or not re.fullmatch(r"[1-9][0-9]{0,18}", payload["sub"])
             or int(payload["sub"]) >= 2**63
             or not isinstance(payload["sid"], str)
@@ -80,6 +88,7 @@ def issue_tokens(user_id: int, session_id: str, now: int, deadline: int, setting
             **base,
             "jti": secrets.token_hex(16),
             "token_use": "access",
+            "ver": ACCESS_VERSION,
             "exp": min(now + ACCESS_TTL, deadline),
         },
         key,

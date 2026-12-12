@@ -54,4 +54,4 @@ Release 会通过 Foundry 将四个合约部署到 Sepolia，并在同一笔交�
 
 ## JWT 会话
 
-签名成功时按钱包地址注册或查找用户。Access Token 有效期为 12 小时，Refresh Token 从登录起有效 7 天。刷新会轮换 Refresh Token，临近第 7 天时，Access Token 的有效期也以该会话结束时间为上限。前端通过 Axios 请求 API，使用 `localStorage` 保存两枚 Token。退出会撤销该会话。
+签名成功时按钱包地址注册或查找用户。Access Token 最长有效 10 分钟，Refresh Token 从登录起有效 7 天。刷新会轮换 Refresh Token，临近第 7 天时，Access Token 的有效期也以该会话结束时间为上限。前端通过 Axios 请求 API，使用 `localStorage` 保存两枚 Token。普通鉴权只验 Access Token，首次恢复页面时才查询用户资料。退出会撤销 MySQL 会话并阻止刷新，已签发的 Access Token 到期后失效。旧版 Access Token 可以通过现有 Refresh Token 换成新版。
