@@ -39,7 +39,7 @@ const features = [
   padding: 1.25rem;
   border: 1px solid var(--td-component-border);
   background: var(--td-bg-color-container);
-  border-radius: var(--ml-radius);
+  border-radius: var(--td-radius-extraLarge);
 }
 .feature-icon {
   color: var(--td-brand-color);

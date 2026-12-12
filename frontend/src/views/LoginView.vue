@@ -88,7 +88,7 @@ html[theme-mode='dark'] .auth-page {
   min-width: 0;
 }
 .login-page :deep(.t-card) {
-  border-radius: var(--ml-radius);
+  border-radius: var(--td-radius-extraLarge);
   box-shadow: var(--td-shadow-2);
 }
 .login-intro {
