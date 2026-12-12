@@ -128,6 +128,8 @@ export default {
     clipboard: 'Clipboard unavailable. Use the full address instead.',
     paste: 'Paste',
     explore: 'View on Etherscan',
+    refresh: 'Refresh',
+    moreActions: 'More actions',
     network: 'Network',
     walletBalance: 'Wallet balance',
     checked: 'Last checked',

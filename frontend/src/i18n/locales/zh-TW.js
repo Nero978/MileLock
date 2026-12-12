@@ -127,6 +127,8 @@ export default {
     clipboard: '無法存取剪貼簿，請手動操作。',
     paste: '貼上',
     explore: '在 Etherscan 查看',
+    refresh: '重新整理',
+    moreActions: '更多操作',
     network: '網路',
     walletBalance: '錢包餘額',
     checked: '上次檢查',

@@ -4,7 +4,8 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import UserIdentity from '@/components/common/UserIdentity.vue'
 import ProjectTitle from '@/components/common/ProjectTitle.vue'
 import { formatEther, BrowserProvider, isError, isAddress, ZeroAddress } from 'ethers'
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { JumpIcon, MoreIcon, RefreshIcon } from 'tdesign-icons-vue-next'
+import { computed, h, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { getProjectProfile, saveProjectProfile } from '@/api/projects.js'
@@ -157,6 +158,19 @@ const milestoneColumns = computed(() => [
 ])
 const editing = ref(false)
 const savedProfile = ref({})
+const projectActions = computed(() => [
+  {
+    value: 'refresh',
+    content: t('ui.refresh'),
+    prefixIcon: () => h(RefreshIcon),
+    disabled: editing.value || loading.value,
+  },
+  {
+    value: 'explore',
+    content: t('ui.explore'),
+    prefixIcon: () => h(JumpIcon),
+  },
+])
 function cancelEdit() {
   profileStatus.value = ''
   Object.assign(profile, savedProfile.value)
@@ -246,6 +260,16 @@ function resetProfile() {
   profile.brief = ''
   profile.requirements = ''
   profileStatus.value = ''
+}
+
+function projectAction({ value }) {
+  if (value === 'refresh') return refresh()
+  if (value === 'explore')
+    return window.open(
+      explorer + '/address/' + deployment.value.contracts.ProjectRegistry + '#readContract',
+      '_blank',
+      'noopener,noreferrer',
+    )
 }
 
 async function loadProfile() {
@@ -592,15 +616,25 @@ function saveTerms(form, milestone) {
               :name="canViewProfile && !profileLoading ? savedProfile.name : null"
           /></template>
           <template #actions>
-            <t-button
-              size="small"
-              variant="outline"
-              :disabled="editing"
-              :loading="loading"
-              @click="refresh"
+            <t-dropdown
+              :options="projectActions"
+              :min-column-width="150"
+              :max-column-width="260"
+              trigger="click"
+              placement="bottom-right"
+              @click="projectAction"
             >
-              {{ t('status.retry') }}
-            </t-button>
+              <t-button
+                size="medium"
+                variant="text"
+                shape="square"
+                :loading="loading"
+                :aria-label="t('ui.moreActions')"
+                :title="t('ui.moreActions')"
+              >
+                <template #icon><MoreIcon /></template>
+              </t-button>
+            </t-dropdown>
           </template>
           <p class="workspace-actions">
             <t-tag theme="primary" variant="light">{{ t('work.roles.' + role) }}</t-tag>

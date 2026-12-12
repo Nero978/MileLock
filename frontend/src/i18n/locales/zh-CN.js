@@ -127,6 +127,8 @@ export default {
     clipboard: '无法访问剪贴板，请手动操作。',
     paste: '粘贴',
     explore: '在 Etherscan 查看',
+    refresh: '刷新',
+    moreActions: '更多操作',
     network: '网络',
     walletBalance: '钱包余额',
     checked: '上次检查',
