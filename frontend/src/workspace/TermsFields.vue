@@ -1,29 +1,33 @@
 <script setup>
+import { DatePicker, FormItem, Input, Textarea } from 'tdesign-vue-next'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const terms = defineModel({ type: Object, required: true })
 const { t } = useI18n({ useScope: 'global' })
+const requiredRule = computed(() => [{ required: true, message: t('form.required') }])
 </script>
 
 <template>
   <div class="form-columns">
-    <label>
-      <span>{{ t('work.amount') }}</span>
-      <input
+    <FormItem :label="t('work.amount')" name="amount" :rules="requiredRule">
+      <Input
         v-model="terms.amount"
-        inputmode="decimal"
-        required
         maxlength="80"
+        :input-props="{ inputmode: 'decimal' }"
         placeholder="0.01"
       />
-    </label>
-    <label>
-      <span>{{ t('work.deadline') }}</span>
-      <input v-model="terms.dueAt" type="datetime-local" required />
-    </label>
+    </FormItem>
+    <FormItem :label="t('work.deadline')" name="dueAt" :rules="requiredRule">
+      <DatePicker
+        v-model="terms.dueAt"
+        enable-time-picker
+        format="YYYY-MM-DD HH:mm"
+        value-type="Date"
+      />
+    </FormItem>
   </div>
-  <label>
-    <span>{{ t('work.scope') }}</span>
-    <textarea v-model="terms.scope" required maxlength="1000" rows="2" />
-  </label>
+  <FormItem :label="t('work.scope')" name="scope" :rules="requiredRule">
+    <Textarea v-model="terms.scope" :autosize="{ minRows: 2, maxRows: 4 }" maxlength="1000" />
+  </FormItem>
 </template>

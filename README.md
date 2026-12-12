@@ -34,13 +34,11 @@ npm ci
 npm run dev
 ```
 
-打开 [MileLock](http://localhost:5173)。首页可以连接 MetaMask，System status 页面通过 Vite 的代理访问 FastAPI。发布前端构建时，托管端需要让 Vue 路由回退到 `index.html`，并把 `/api` 转发给 FastAPI。
-
 ## 代码检查
 
 ```bash
 (cd backend && uv run ruff check . && uv run ruff format --check .)
-(cd frontend && npm run lint && npm run format:check && npm run build)
+(cd frontend && npm test && npm run lint && npm run format:check && npm run build)
 (cd contracts && forge test)
 ```
 

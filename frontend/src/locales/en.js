@@ -1,4 +1,7 @@
 export default {
+  form: {
+    required: 'This field is required.',
+  },
   nav: {
     main: 'Main navigation',
     systemStatus: 'System status',
@@ -7,6 +10,35 @@ export default {
   home: {
     title: 'Milestone escrow',
     description: 'Manage freelance milestones, change orders, and payment disputes.',
+    eyebrow: 'MILELOCK · MILESTONE PAYMENTS',
+    getStarted: 'Get started',
+    login: 'Wallet sign in',
+    summaryTitle: 'Clear terms. Secure payments.',
+    summaryDescription:
+      'Keep project agreements and milestone payments together, from approval to settlement.',
+    summaryStep1: 'Agree',
+    summaryStep2: 'Fund',
+    summaryStep3: 'Settle',
+    featureHeading: 'A clearer way to work together',
+    featureDescription:
+      'Keep the terms, progress, and payment decisions for every project easy to follow.',
+    feature1Title: 'Milestone escrow',
+    feature1Description: 'Fund agreed milestones and release payment when work is approved.',
+    feature2Title: 'Changes in writing',
+    feature2Description: 'Record scope or deadline changes and get both parties to approve them.',
+    feature3Title: 'Fair dispute resolution',
+    feature3Description: 'Give both parties a shared process for evidence and arbitration.',
+    stepsHeading: 'From agreement to settlement',
+    step1: 'Agree on the project, participants, and milestone terms.',
+    step2: 'Fund the milestone and submit work for review.',
+    step3: 'Approve delivery or resolve a dispute before funds are settled.',
+  },
+  login: {
+    title: 'Sign in to MileLock',
+    description: 'Use your Ethereum wallet to securely access the project workspace.',
+    walletTitle: 'Wallet sign in',
+    note: 'Signing in requests a message signature; it does not send a transaction.',
+    unavailable: 'Could not verify your session. Check the service and try again.',
   },
   wallet: {
     title: 'Wallet',

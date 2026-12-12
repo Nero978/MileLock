@@ -1,10 +1,10 @@
 <script setup>
 import { formatEther } from 'ethers'
-import { Button, Card } from 'tdesign-vue-next'
+import { Button, Card, Form } from 'tdesign-vue-next'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { states } from './contracts.js'
-import { formatLocalInput, milestoneTerms } from './inputs.js'
+import { localDateFromTimestamp, milestoneTerms } from './inputs.js'
 import TermsFields from './TermsFields.vue'
 
 const props = defineProps({
@@ -22,14 +22,15 @@ function proposalForm() {
   if (!showForm.value) {
     terms.value = {
       amount: formatEther(props.milestone.amount),
-      dueAt: formatLocalInput(props.milestone.dueAt),
+      dueAt: localDateFromTimestamp(props.milestone.dueAt),
       scope: '',
     }
   }
   showForm.value = !showForm.value
 }
 
-function propose() {
+function propose({ validateResult }) {
+  if (validateResult !== true) return
   emit('execute', ({ changes }) =>
     changes.propose(props.milestone.id, ...milestoneTerms(terms.value, props.milestone.amount)),
   )
@@ -72,11 +73,11 @@ function dateLabel(timestamp) {
       <Button variant="outline" :aria-expanded="showForm" @click="proposalForm">
         {{ t(showForm ? 'work.close' : 'work.propose') }}
       </Button>
-      <form v-if="showForm" class="workspace-form" @submit.prevent="propose">
+      <Form v-if="showForm" class="workspace-form" :data="terms" @submit="propose">
         <TermsFields v-model="terms" />
         <p class="input-hint">{{ t('work.hashNote') }}</p>
         <Button type="submit" :disabled="busy">{{ t('work.propose') }}</Button>
-      </form>
+      </Form>
     </template>
     <p v-if="!milestone.proposals.length">{{ t('work.noChanges') }}</p>
     <ul v-else class="proposal-list">

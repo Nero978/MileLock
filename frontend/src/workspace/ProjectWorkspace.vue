@@ -1,6 +1,6 @@
 <script setup>
 import { BrowserProvider, formatEther, isError } from 'ethers'
-import { Button, Card, Tag } from 'tdesign-vue-next'
+import { Button, Card, Form, FormItem, Input, MessagePlugin, Select, Tag } from 'tdesign-vue-next'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -36,14 +36,78 @@ const activeMilestone = computed(() => {
   const milestones = project.value?.milestones ?? []
   return milestones.find(({ id }) => String(id) === activeMilestoneId.value) ?? milestones[0]
 })
-const searchId = ref('')
+const searchForm = reactive({ id: '' })
 const newProject = reactive({ freelancer: '', arbitrator: '' })
 const terms = ref({ amount: '', dueAt: '', scope: '' })
 const readStatus = ref('')
 const loading = ref(false)
 const busy = ref(false)
 const transaction = ref({ key: '', hash: '' })
+const requiredRule = computed(() => [{ required: true, message: t('form.required') }])
+const transactionTheme = computed(() => {
+  if (transaction.value.key === 'work.tx.confirmed') return 'success'
+  if (
+    transaction.value.key === 'work.tx.declined' ||
+    transaction.value.key === 'work.tx.cancelled'
+  ) {
+    return 'warning'
+  }
+  if (transaction.value.key === 'work.tx.pending') return 'loading'
+  if (transaction.value.key.startsWith('work.errors.')) return 'error'
+  return 'info'
+})
+const projectSearchRules = computed(() => ({
+  id: [
+    { required: true, message: t('work.errors.projectId') },
+    { pattern: /^[1-9][0-9]*$/, message: t('work.errors.projectId') },
+  ],
+}))
+const milestoneOptions = computed(() =>
+  (project.value?.milestones ?? []).map(({ id }) => ({
+    label: t('work.milestoneNumber', { id: String(id) }),
+    value: String(id),
+  })),
+)
 let readVersion = 0
+
+let transactionMessage
+let projectLoadingMessage
+
+watch(
+  transaction,
+  ({ key }) => {
+    if (!key) return
+    if (transactionMessage) MessagePlugin.close(transactionMessage)
+    const duration = transactionTheme.value === 'loading' ? 0 : 5000
+    transactionMessage = MessagePlugin[transactionTheme.value](t(key), duration)
+  },
+  { deep: true },
+)
+
+watch(readStatus, (key) => {
+  if (key) MessagePlugin.error(t(key))
+})
+
+watch(loading, (isLoading) => {
+  if (isLoading) {
+    projectLoadingMessage = MessagePlugin.loading(t('work.loading'), 0)
+  } else if (projectLoadingMessage) {
+    MessagePlugin.close(projectLoadingMessage)
+    projectLoadingMessage = undefined
+  }
+})
+
+watch([loadingDeployment, deployment], ([isLoading, manifest]) => {
+  if (!isLoading && !manifest) MessagePlugin.warning(t('work.noDeployment'))
+})
+
+watch([deployment, canRead], ([manifest, readable]) => {
+  if (manifest && !readable) MessagePlugin.info(t('work.connectPrompt'))
+})
+
+watch([canRead, authenticated], ([readable, isAuthenticated]) => {
+  if (readable && !isAuthenticated) MessagePlugin.warning(t('work.auth.required'))
+})
 
 async function refresh() {
   const version = ++readVersion
@@ -87,6 +151,11 @@ async function openProject(id) {
     return
   }
   await router.replace({ query: { project: String(value) } })
+}
+
+function submitProjectSearch({ validateResult }) {
+  if (validateResult !== true) return
+  return openProject(searchForm.id)
 }
 
 async function execute(operation, options = {}) {
@@ -141,7 +210,8 @@ async function execute(operation, options = {}) {
   }
 }
 
-function createProject() {
+function createProject({ validateResult }) {
+  if (validateResult !== true) return
   return execute(
     ({ registry }) =>
       registry.createProject(
@@ -151,7 +221,8 @@ function createProject() {
   )
 }
 
-function addMilestone() {
+function addMilestone({ validateResult }) {
+  if (validateResult !== true) return
   return execute(({ registry }) =>
     registry.addMilestone(project.value.id, ...milestoneTerms(terms.value)),
   )
@@ -176,19 +247,17 @@ function addMilestone() {
         </Button>
       </Card>
       <Card v-if="canRead" :title="t('work.projects')">
-        <form class="workspace-form" @submit.prevent="openProject(searchId)">
-          <label>
-            <span>{{ t('work.projectId') }}</span>
-            <input
-              v-model="searchId"
-              required
-              inputmode="numeric"
-              pattern="[1-9][0-9]*"
-              maxlength="78"
-            />
-          </label>
+        <Form
+          class="workspace-form"
+          :data="searchForm"
+          :rules="projectSearchRules"
+          @submit="submitProjectSearch"
+        >
+          <FormItem :label="t('work.projectId')" name="id">
+            <Input v-model="searchForm.id" maxlength="78" :input-props="{ inputmode: 'numeric' }" />
+          </FormItem>
           <Button type="submit" variant="outline">{{ t('work.open') }}</Button>
-        </form>
+        </Form>
         <ul v-if="recent.length" class="project-list">
           <li v-for="item in recent" :key="String(item.id)">
             <RouterLink :to="{ path: '/projects', query: { project: String(item.id) } }">
@@ -201,52 +270,30 @@ function addMilestone() {
     </aside>
 
     <div class="workspace-detail">
-      <p v-if="!deployment" role="status">
-        {{ t(loadingDeployment ? 'deployment.loading' : 'work.noDeployment') }}
-      </p>
-      <p v-else-if="!canRead" role="status">{{ t('work.connectPrompt') }}</p>
-
-      <div v-if="transaction.key" class="workspace-notice" role="status">
-        {{ t(transaction.key) }}
-        <a
-          v-if="transaction.hash"
-          :href="explorer + '/tx/' + transaction.hash"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {{ t('work.tx.explorer') }}
-        </a>
-      </div>
-      <p v-if="readStatus" role="status">{{ t(readStatus) }}</p>
+      <a
+        v-if="transaction.hash"
+        class="transaction-link"
+        :href="explorer + '/tx/' + transaction.hash"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {{ t('work.tx.explorer') }}
+      </a>
 
       <template v-if="canRead">
         <Card v-if="authenticated" :title="t('work.createProject')">
-          <form class="workspace-form" @submit.prevent="createProject">
+          <Form class="workspace-form" :data="newProject" @submit="createProject">
             <div class="form-columns">
-              <label>
-                <span>{{ t('work.roles.freelancer') }}</span>
-                <input
-                  v-model="newProject.freelancer"
-                  required
-                  autocomplete="off"
-                  placeholder="0x…"
-                />
-              </label>
-              <label>
-                <span>{{ t('work.roles.arbitrator') }}</span>
-                <input
-                  v-model="newProject.arbitrator"
-                  required
-                  autocomplete="off"
-                  placeholder="0x…"
-                />
-              </label>
+              <FormItem :label="t('work.roles.freelancer')" name="freelancer" :rules="requiredRule">
+                <Input v-model="newProject.freelancer" autocomplete="off" placeholder="0x…" />
+              </FormItem>
+              <FormItem :label="t('work.roles.arbitrator')" name="arbitrator" :rules="requiredRule">
+                <Input v-model="newProject.arbitrator" autocomplete="off" placeholder="0x…" />
+              </FormItem>
             </div>
             <Button type="submit" :disabled="busy">{{ t('work.createProject') }}</Button>
-          </form>
+          </Form>
         </Card>
-        <p v-else role="status">{{ t('work.auth.required') }}</p>
-
         <Card v-if="project" :title="t('work.projectNumber', { id: String(project.id) })">
           <template #actions>
             <Button size="small" variant="outline" :loading="loading" @click="refresh">
@@ -263,16 +310,17 @@ function addMilestone() {
               <dd class="wallet-address">{{ project[key] }}</dd>
             </template>
           </dl>
-          <form
+          <Form
             v-if="authenticated && role === 'client' && !project.accepted"
             class="workspace-form"
-            @submit.prevent="addMilestone"
+            :data="terms"
+            @submit="addMilestone"
           >
             <h3>{{ t('work.addMilestone') }}</h3>
             <TermsFields v-model="terms" />
             <p class="input-hint">{{ t('work.hashNote') }}</p>
             <Button type="submit" :disabled="busy">{{ t('work.addMilestone') }}</Button>
-          </form>
+          </Form>
           <Button
             v-if="authenticated && role === 'freelancer' && !project.accepted"
             :disabled="busy || !project.milestoneCount"
@@ -282,25 +330,18 @@ function addMilestone() {
           >
             {{ t('work.acceptProject') }}
           </Button>
-          <label v-if="project.milestones.length" class="milestone-picker">
+          <div v-if="project.milestones.length" class="milestone-picker">
             <span>{{ t('work.milestones') }}</span>
-            <select
+            <Select
               :value="String(activeMilestone.id)"
-              @change="activeMilestoneId = $event.target.value"
-            >
-              <option
-                v-for="item in project.milestones"
-                :key="String(item.id)"
-                :value="String(item.id)"
-              >
-                {{ t('work.milestoneNumber', { id: String(item.id) }) }}
-              </option>
-            </select>
-          </label>
+              :options="milestoneOptions"
+              :aria-label="t('work.milestones')"
+              @change="activeMilestoneId = $event"
+            />
+          </div>
           <p v-else>{{ t('work.noMilestones') }}</p>
         </Card>
-        <p v-else-if="loading" role="status">{{ t('work.loading') }}</p>
-        <p v-else-if="!readStatus">{{ t('work.selectProject') }}</p>
+        <p v-else-if="!loading && !readStatus">{{ t('work.selectProject') }}</p>
 
         <MilestoneActions
           v-if="project && activeMilestone"

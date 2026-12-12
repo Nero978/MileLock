@@ -1,4 +1,7 @@
 export default {
+  form: {
+    required: '此欄位為必填。',
+  },
   nav: {
     main: '主導覽',
     systemStatus: '系統狀態',
@@ -7,6 +10,33 @@ export default {
   home: {
     title: '里程碑付款託管',
     description: '管理自由接案專案的里程碑、變更單和付款爭議。',
+    eyebrow: 'MILELOCK · 里程碑付款',
+    getStarted: '開始使用',
+    login: '錢包登入',
+    summaryTitle: '條款清楚，付款安心。',
+    summaryDescription: '集中管理專案約定與里程碑付款，從雙方確認到款項結算。',
+    summaryStep1: '約定',
+    summaryStep2: '託管',
+    summaryStep3: '結算',
+    featureHeading: '讓合作過程一目了然',
+    featureDescription: '清楚掌握每個專案的條款、進度與付款決定。',
+    feature1Title: '里程碑託管',
+    feature1Description: '依雙方確認的里程碑託管款項，驗收後再結算。',
+    feature2Title: '變更雙方確認',
+    feature2Description: '記錄範圍或期限變更，並由雙方確認後生效。',
+    feature3Title: '爭議處理流程',
+    feature3Description: '為雙方提供共同的證據提交與仲裁流程。',
+    stepsHeading: '從約定到結算',
+    step1: '確認專案參與者與里程碑條款。',
+    step2: '託管里程碑款項並提交交付內容。',
+    step3: '驗收交付，或先處理爭議再結算款項。',
+  },
+  login: {
+    title: '登入 MileLock',
+    description: '使用以太坊錢包安全存取專案工作台。',
+    walletTitle: '錢包登入',
+    note: '登入只需簽署訊息，不會發起鏈上交易。',
+    unavailable: '無法驗證登入狀態，請檢查服務後重試。',
   },
   wallet: {
     title: '錢包',

@@ -2,19 +2,27 @@ import { createApp, watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import 'tdesign-vue-next/es/style/index.css'
 import App from './App.vue'
-import HomeView from './HomeView.vue'
 import { createAppI18n, localeStorageKey, resolveLocale } from './i18n.js'
+import { createAuthGuard } from './routerGuard.js'
 import StatusView from './StatusView.vue'
+import { getAuthSession } from './workspace/useDapp.js'
 import './style.css'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', component: HomeView },
-    { path: '/status', component: StatusView },
-    { path: '/projects', component: () => import('./workspace/ProjectWorkspace.vue') },
+    { path: '/', name: 'home', component: () => import('./HomeView.vue') },
+    { path: '/login', name: 'login', component: () => import('./LoginView.vue') },
+    { path: '/status', name: 'status', component: StatusView },
+    {
+      path: '/projects',
+      name: 'projects',
+      component: () => import('./workspace/ProjectWorkspace.vue'),
+      meta: { requiresAuth: true },
+    },
   ],
 })
+router.beforeEach(createAuthGuard(getAuthSession))
 
 let savedLocale = null
 try {

@@ -32,15 +32,14 @@ export function toHash(text) {
 }
 
 export function milestoneTerms(form, min = 1n) {
-  const timestamp = Math.floor(Date.parse(form.dueAt) / 1000)
+  const date = form.dueAt instanceof Date ? form.dueAt : new Date(form.dueAt)
+  const timestamp = Math.floor(date.getTime() / 1000)
   if (!Number.isFinite(timestamp) || timestamp <= Math.floor(Date.now() / 1000)) {
     throw new WorkspaceInputError('work.errors.deadline')
   }
   return [toAmount(form.amount, min), BigInt(timestamp), toHash(form.scope)]
 }
 
-export function formatLocalInput(timestamp) {
-  const date = new Date(Number(timestamp) * 1000)
-  const pad = (number) => String(number).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+export function localDateFromTimestamp(timestamp) {
+  return new Date(Number(timestamp) * 1000)
 }
