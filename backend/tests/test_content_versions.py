@@ -18,7 +18,6 @@ from app.utils.content_hash import content_hash
 
 CONTRACT = to_checksum_address("0x2222222222222222222222222222222222222222")
 CHAIN_ID = 11155111
-TX = "0x" + "ab" * 32
 FIELDS = {
     "name": "Website redesign",
     "scope": "Build landing page",
@@ -37,6 +36,9 @@ class ContentVersionTest(unittest.TestCase):
             )
             metadata.create_all(self.engine)
             self.addCleanup(self.engine.dispose)
+        # CI shares one database. Isolate both version numbering and transaction hashes.
+        self.subject_key = f"milestone:{secrets.randbits(64)}"
+        self.tx_hash = "0x" + secrets.token_hex(32)
         self.secret = secrets.token_hex(32)
         self.settings = Settings(
             auth_origin="https://demo.milelock.test",
@@ -70,7 +72,7 @@ class ContentVersionTest(unittest.TestCase):
         )
 
     def _receipt(self, tx_hash, settings=None):
-        if tx_hash.lower() != TX:
+        if tx_hash.lower() != self.tx_hash:
             from fastapi import HTTPException
 
             raise HTTPException(status_code=400, detail="Transaction receipt not found")
@@ -98,7 +100,7 @@ class ContentVersionTest(unittest.TestCase):
             "kind": "milestone_terms",
             "chain_id": CHAIN_ID,
             "contract_address": CONTRACT,
-            "subject_key": "milestone:1",
+            "subject_key": self.subject_key,
             "fields": FIELDS,
         }
 
@@ -122,12 +124,12 @@ class ContentVersionTest(unittest.TestCase):
 
         confirmed = self.api.post(
             f"/api/content/versions/{body['id']}/confirm",
-            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": TX},
+            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": self.tx_hash},
             headers=self.auth(token),
         )
         self.assertEqual(confirmed.status_code, 200, confirmed.text)
         self.assertEqual(confirmed.json()["status"], "confirmed")
-        self.assertEqual(confirmed.json()["tx_hash"], TX)
+        self.assertEqual(confirmed.json()["tx_hash"], self.tx_hash)
 
         listed = self.api.get(
             "/api/content/versions",
@@ -135,7 +137,7 @@ class ContentVersionTest(unittest.TestCase):
                 "kind": "milestone_terms",
                 "chain_id": CHAIN_ID,
                 "contract_address": CONTRACT,
-                "subject_key": "milestone:1",
+                "subject_key": self.subject_key,
             },
             headers=self.auth(token),
         )
@@ -151,7 +153,7 @@ class ContentVersionTest(unittest.TestCase):
         self.receipt = {"status": "0x0", "to": CONTRACT, "logs": []}
         failed = self.api.post(
             f"/api/content/versions/{draft['id']}/confirm",
-            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": TX},
+            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": self.tx_hash},
             headers=self.auth(token),
         )
         self.assertEqual(failed.status_code, 400)
@@ -163,7 +165,7 @@ class ContentVersionTest(unittest.TestCase):
         }
         wrong_contract = self.api.post(
             f"/api/content/versions/{draft['id']}/confirm",
-            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": TX},
+            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": self.tx_hash},
             headers=self.auth(token),
         )
         self.assertEqual(wrong_contract.status_code, 400)
@@ -171,7 +173,7 @@ class ContentVersionTest(unittest.TestCase):
         self.receipt = {"status": "0x1", "to": CONTRACT, "logs": []}
         wrong_chain = self.api.post(
             f"/api/content/versions/{draft['id']}/confirm",
-            json={"chain_id": 1, "contract_address": CONTRACT, "tx_hash": TX},
+            json={"chain_id": 1, "contract_address": CONTRACT, "tx_hash": self.tx_hash},
             headers=self.auth(token),
         )
         self.assertEqual(wrong_chain.status_code, 400)
@@ -179,21 +181,21 @@ class ContentVersionTest(unittest.TestCase):
         other = self.login(self.other)
         foreign = self.api.post(
             f"/api/content/versions/{draft['id']}/confirm",
-            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": TX},
+            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": self.tx_hash},
             headers=self.auth(other),
         )
         self.assertEqual(foreign.status_code, 403)
 
         ok = self.api.post(
             f"/api/content/versions/{draft['id']}/confirm",
-            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": TX},
+            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": self.tx_hash},
             headers=self.auth(token),
         )
         self.assertEqual(ok.status_code, 200, ok.text)
 
         duplicate = self.api.post(
             f"/api/content/versions/{draft['id']}/confirm",
-            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": TX},
+            json={"chain_id": CHAIN_ID, "contract_address": CONTRACT, "tx_hash": self.tx_hash},
             headers=self.auth(token),
         )
         self.assertEqual(duplicate.status_code, 409)
@@ -223,9 +225,9 @@ class ContentVersionTest(unittest.TestCase):
                 "kind": "delivery",
                 "chain_id": CHAIN_ID,
                 "contract_address": CONTRACT,
-                "subject_key": "milestone:2",
+                "subject_key": self.subject_key,
                 "content_hash": digest,
-                "tx_hash": TX,
+                "tx_hash": self.tx_hash,
             },
             headers=self.auth(token),
         )
