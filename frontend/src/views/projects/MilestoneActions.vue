@@ -1,22 +1,60 @@
 <script setup>
 import { ZeroHash, formatEther } from 'ethers'
-import { computed, reactive } from 'vue'
+import { computed, reactive, shallowRef, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { formatUnixSeconds } from '@/utils/dateTime.js'
+
 import ChangeOrders from './ChangeOrders.vue'
-import { states } from '@/contracts/milelock.js'
+import { listTerms } from '@/api/content.js'
+import { resolveTerms } from '@/utils/terms.js'
+import { useDapp } from '@/composables/useDapp.js'
+import TermDetails from './TermDetails.vue'
+import { chainId, states } from '@/contracts/milelock.js'
 import { toAmount, toHash } from '@/utils/inputs.js'
 
 const props = defineProps({
   tab: { type: String, required: true },
+  project: { type: Object, required: true },
   milestone: { type: Object, required: true },
   role: { type: String, required: true },
   accepted: Boolean,
   enabled: Boolean,
   busy: Boolean,
 })
-const emit = defineEmits(['execute'])
-const { t, locale } = useI18n({ useScope: 'global' })
+const emit = defineEmits(['execute', 'save-terms'])
+const { t } = useI18n({ useScope: 'global' })
+const { deployment, account } = useDapp()
+const originals = shallowRef([])
+const loading = ref(false)
+const failed = ref(false)
+const records = computed(() => resolveTerms(props.milestone, originals.value))
+watch(
+  [() => props.milestone, () => props.enabled, () => props.role, account, deployment],
+  async ([milestone, enabled, role], _, onCleanup) => {
+    let stale = false
+    onCleanup(() => {
+      stale = true
+    })
+    originals.value = []
+    failed.value = false
+    loading.value = false
+    if (!enabled || role === 'viewer' || !deployment.value) return
+    loading.value = true
+    try {
+      const rows = await listTerms({
+        chain_id: Number(chainId),
+        registry: deployment.value.contracts.ProjectRegistry,
+        project_id: String(milestone.projectId),
+        milestone_id: String(milestone.id),
+      })
+      if (!stale) originals.value = rows
+    } catch {
+      if (!stale) failed.value = true
+    } finally {
+      if (!stale) loading.value = false
+    }
+  },
+  { immediate: true },
+)
 const delivery = reactive({ reference: '' })
 const evidence = reactive({ reference: '' })
 const award = reactive({ amount: '' })
@@ -36,7 +74,6 @@ const canChange = computed(
     !alreadyDelivered.value &&
     [states.open, states.funded].includes(state.value),
 )
-const due = computed(() => formatUnixSeconds(props.milestone.dueAt, locale.value))
 
 function escrowAction(method, ...args) {
   emit('execute', ({ escrow }) => escrow[method](props.milestone.id, ...args))
@@ -76,6 +113,8 @@ function decide({ validateResult }) {
       >
       <span class="numeric">{{ t('work.version', { version: String(milestone.version) }) }}</span>
     </div>
+    <t-skeleton v-if="loading" theme="paragraph" animation="gradient" />
+    <t-alert v-else-if="failed" theme="warning" :message="t('terms.unavailable')" />
     <template v-if="tab === 'milestones'">
       <t-steps
         v-if="state !== states.disputed"
@@ -87,15 +126,24 @@ function decide({ validateResult }) {
       >
         <t-step-item v-for="step in [0, 1, 2, 4]" :key="step" :title="t('work.states.' + step)" />
       </t-steps>
+      <template v-if="!loading">
+        <h3>{{ t('terms.current') }}</h3>
+        <TermDetails :record="records.current" :name="records.name" />
+        <t-collapse v-if="milestone.version > 1n">
+          <t-collapse-panel :header="t('terms.history')" value="history">
+            <t-paragraph v-if="BigInt(records.history.length) < milestone.version - 1n">{{
+              t('terms.partial')
+            }}</t-paragraph>
+            <div v-for="record in records.history" :key="String(record.version)">
+              <h4>{{ t('work.version', { version: String(record.version) }) }}</h4>
+              <TermDetails
+                :record="record"
+                :name="records.name"
+              /></div></t-collapse-panel></t-collapse
+      ></template>
       <dl class="detail-grid">
-        <dt>{{ t('work.amount') }}</dt>
-        <dd class="numeric eth-amount">{{ formatEther(milestone.amount) }} ETH</dd>
         <dt>{{ t('work.held') }}</dt>
         <dd class="numeric eth-amount">{{ formatEther(milestone.balance) }} ETH</dd>
-        <dt>{{ t('work.deadline') }}</dt>
-        <dd class="numeric">{{ due }}</dd>
-        <dt>{{ t('work.scopeHash') }}</dt>
-        <dd class="wallet-address">{{ milestone.scopeHash }}</dd>
         <template v-if="alreadyDelivered">
           <dt>{{ t('work.deliveryHash') }}</dt>
           <dd class="wallet-address">{{ milestone.deliveryHash }}</dd>
@@ -192,11 +240,14 @@ function decide({ validateResult }) {
     </template>
   </t-card>
   <ChangeOrders
-    v-if="tab === 'changes'"
+    v-if="tab === 'changes' && !loading"
+    :records="records"
+    :project="project"
     :milestone="milestone"
     :role="role"
     :enabled="enabled && accepted && canChange"
     :busy="busy"
+    @save-terms="emit('save-terms', $event, milestone)"
     @execute="emit('execute', $event)"
   />
 </template>

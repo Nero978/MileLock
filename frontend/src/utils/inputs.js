@@ -31,11 +31,11 @@ export function toHash(text) {
   return id(value)
 }
 
-export function milestoneTerms(form, min = 1n) {
+export function amountAndDeadline(form, min = 1n) {
   const date = form.dueAt instanceof Date ? form.dueAt : new Date(form.dueAt)
   const timestamp = Math.floor(date.getTime() / 1000)
   if (!Number.isFinite(timestamp) || timestamp <= Math.floor(Date.now() / 1000)) {
     throw new WorkspaceInputError('work.errors.deadline')
   }
-  return [toAmount(form.amount, min), BigInt(timestamp), toHash(form.scope)]
+  return [toAmount(form.amount, min), BigInt(timestamp)]
 }

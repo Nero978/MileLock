@@ -1,4 +1,13 @@
-from sqlalchemy import BigInteger, Column, Integer, String, Table, Text, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    Column,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+)
 
 from app.db.base import metadata
 from app.models.user import user_id_type
@@ -46,5 +55,30 @@ content_versions = Table(
         "subject_key",
         "version_no",
         name="uq_content_versions_subject_version",
+    ),
+)
+
+# One immutable transaction binding per draft. Version numbers on content_versions
+# count drafts, not effective on-chain terms.
+term_bindings = Table(
+    "term_bindings",
+    metadata,
+    Column(
+        "content_id",
+        user_id_type,
+        ForeignKey("content_versions.id"),
+        primary_key=True,
+        autoincrement=False,
+    ),
+    Column("chain_id", BigInteger(), nullable=False),
+    Column("registry", String(42), nullable=False),
+    Column("project_id", String(78), nullable=False),
+    Column("milestone_id", String(78), nullable=False),
+    Column("proposal_id", String(78), nullable=False),
+    Column("base_version", String(20), nullable=False),
+    Column("amount", String(78), nullable=False),
+    Column("due_at", String(20), nullable=False),
+    UniqueConstraint(
+        "chain_id", "registry", "project_id", "milestone_id", "proposal_id", name="uq_term_binding"
     ),
 )

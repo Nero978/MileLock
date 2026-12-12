@@ -5,12 +5,14 @@ from contextlib import contextmanager
 from eth_utils import to_checksum_address
 from fastapi import HTTPException
 from sqlalchemy import func, insert, select, update
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.core.config import get_settings
 from app.db.session import get_engine
-from app.models import content_versions, users
+from app.models import content_versions, term_bindings, users
+from app.routes.content.terms import verify_terms
 from app.schemas.content import (
+    BoundTerms,
     ContentConfirmRequest,
     ContentDraftRequest,
     ContentHashOnlyRequest,
@@ -18,7 +20,7 @@ from app.schemas.content import (
     ContentPayload,
     ContentVersion,
 )
-from app.utils.chain import assert_successful_receipt, fetch_receipt
+from app.utils.chain import assert_successful_receipt, fetch_receipt, require_participant
 from app.utils.content_hash import content_hash, require_nonempty_hash_input
 from app.utils.jwt_session import SessionClaims
 
@@ -153,6 +155,24 @@ def confirm_version(
         if row is None:
             raise HTTPException(status_code=404, detail="Content version not found")
         if row["status"] == "confirmed":
+            # A successful commit can outlive the HTTP response. Only replay the
+            # same author's exact binding, without publishing another version.
+            if (
+                payload.terms
+                and row["created_by"] == wallet
+                and row["tx_hash"] == payload.tx_hash.lower()
+                and row["contract_address"] == contract
+                and connection.scalar(
+                    select(term_bindings.c.content_id).where(
+                        term_bindings.c.content_id == version_id,
+                        term_bindings.c.chain_id == payload.chain_id,
+                        term_bindings.c.registry == to_checksum_address(payload.terms.registry),
+                        term_bindings.c.project_id == str(payload.terms.project_id),
+                    )
+                )
+                is not None
+            ):
+                return row_version(row)
             raise HTTPException(status_code=409, detail="Content version already confirmed")
         if row["status"] != "draft":
             raise HTTPException(status_code=400, detail="Only draft versions can be confirmed")
@@ -176,6 +196,13 @@ def confirm_version(
             content_hash=row["content_hash"],
             settings=settings,
         )
+
+        if payload.terms:
+            binding = verify_terms(row, payload, receipt, wallet, settings)
+            try:
+                connection.execute(insert(term_bindings).values(**binding))
+            except IntegrityError as exc:
+                raise HTTPException(409, "Terms already recorded") from exc
 
         duplicate = connection.scalar(
             select(content_versions.c.id).where(
@@ -259,13 +286,15 @@ def list_versions(
     contract_address: str,
     subject_key: str,
 ) -> list[ContentVersion]:
-    wallet_for(claims)
+    wallet = wallet_for(claims)
     contract = to_checksum_address(contract_address)
     with db_connection() as connection:
         rows = (
             connection.execute(
                 select(content_versions)
                 .where(
+                    # Shared terms are read via list_terms after a project role check.
+                    content_versions.c.created_by == wallet,
                     content_versions.c.kind == kind,
                     content_versions.c.chain_id == chain_id,
                     content_versions.c.contract_address == contract,
@@ -318,3 +347,26 @@ def update_draft(claims: SessionClaims, version_id: int, payload: ContentPayload
             .one()
         )
     return row_version(row)
+
+
+def list_terms(claims, chain_id, registry, project_id, milestone_id):
+    settings = get_settings()
+    if chain_id != settings.chain_id:
+        raise HTTPException(400, "Unexpected chain id")
+    registry = to_checksum_address(registry)
+    require_participant(registry, project_id, wallet_for(claims), settings)
+    b = term_bindings.c
+    query = (
+        select(content_versions, b.milestone_id, b.proposal_id, b.base_version, b.amount, b.due_at)
+        .join(term_bindings)
+        .where(
+            b.chain_id == chain_id,
+            b.registry == registry,
+            b.project_id == str(project_id),
+            b.milestone_id == str(milestone_id),
+            content_versions.c.status == "confirmed",
+        )
+    )
+    with db_connection() as connection:
+        rows = connection.execute(query).mappings().all()
+    return [BoundTerms(content=row_version(row), **row) for row in rows]

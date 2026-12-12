@@ -236,3 +236,174 @@ class ContentVersionTest(unittest.TestCase):
         self.assertEqual(body["status"], "confirmed")
         self.assertIsNone(body["payload"])
         self.assertEqual(body["content_hash"], digest)
+
+    def test_terms_check_calldata_and_limit_shared_reads_to_participants(self):
+        from eth_abi import encode
+        from eth_utils import keccak
+
+        project_id = secrets.randbits(64) + 1
+        token = self.login()
+        other = self.login(self.other)
+        draft = self.api.post(
+            "/api/content/versions", json=self.draft_body(), headers=self.auth(token)
+        ).json()
+        self.receipt["logs"] = [
+            {
+                "address": CONTRACT,
+                "topics": ["0x" + keccak(text="TermsRecorded(uint256,uint64)").hex(), hex(3)],
+                "data": hex(1),
+            }
+        ]
+        tx = {
+            "from": self.wallet.address,
+            "hash": self.tx_hash,
+            "chainId": hex(CHAIN_ID),
+            "to": CONTRACT,
+        }
+        participants = self.enterContext(
+            patch(
+                "app.utils.chain.read_project_roles",
+                return_value={
+                    "client": self.wallet.address,
+                    "freelancer": CONTRACT,
+                    "arbitrator": CONTRACT,
+                },
+            )
+        )
+        self.enterContext(patch("app.routes.content.terms.rpc_call", return_value=tx))
+        url = f"/api/content/versions/{draft['id']}/confirm"
+        context = {"project_id": str(project_id), "registry": CONTRACT}
+        request = {
+            "chain_id": CHAIN_ID,
+            "contract_address": CONTRACT,
+            "tx_hash": self.tx_hash,
+            "terms": context,
+        }
+        for digest, expected in [(bytes(32), 409), (bytes.fromhex(draft["content_hash"][2:]), 200)]:
+            tx["input"] = (
+                "0x"
+                + keccak(text="addMilestone(uint256,uint256,uint64,bytes32)")[:4].hex()
+                + encode(
+                    ["uint256", "uint256", "uint64", "bytes32"],
+                    [project_id, 2**100, 2000000000, digest],
+                ).hex()
+            )
+            result = self.api.post(url, json=request, headers=self.auth(token))
+            self.assertEqual(result.status_code, expected, result.text)
+        retry = self.api.post(url, json=request, headers=self.auth(token))
+        self.assertEqual(retry.status_code, 200, retry.text)
+        self.assertEqual(retry.json()["id"], draft["id"])
+        params = {**context, "chain_id": CHAIN_ID, "milestone_id": "3"}
+        result = self.api.get("/api/content/terms", params=params, headers=self.auth(other))
+        self.assertEqual(result.status_code, 403)
+        participants.return_value["freelancer"] = self.other.address
+        result = self.api.get("/api/content/terms", params=params, headers=self.auth(other))
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()[0]["content"]["payload"], FIELDS)
+        self.assertEqual(result.json()[0]["amount"], str(2**100))
+        self.assertEqual(result.json()[0]["proposal_id"], "0")
+        query = {k: v for k, v in self.draft_body().items() if k != "fields"}
+        result = self.api.get("/api/content/versions", params=query, headers=self.auth(other))
+        self.assertEqual(result.json(), [])
+
+    def test_change_binding_uses_chain_base_and_checks_project(self):
+        from eth_abi import encode
+        from eth_utils import keccak
+
+        manager = to_checksum_address("0x" + "3" * 40)
+        token = self.login()
+        project_id = secrets.randbits(64) + 1
+        draft = self.api.post(
+            "/api/content/versions",
+            json={
+                **self.draft_body(),
+                "kind": "change_order",
+                "contract_address": manager,
+                "fields": {
+                    "reason": "New layout",
+                    "scope": "Updated",
+                    "links": "ipfs://new",
+                    "acceptance": "Review",
+                },
+            },
+            headers=self.auth(token),
+        ).json()
+        digest = bytes.fromhex(draft["content_hash"][2:])
+        self.receipt.update(
+            to=manager,
+            logs=[
+                {
+                    "address": manager,
+                    "topics": [
+                        "0x" + keccak(text="Proposed(uint256,uint256)").hex(),
+                        hex(42),
+                        hex(7),
+                    ],
+                }
+            ],
+        )
+        self.enterContext(
+            patch(
+                "app.utils.chain.read_project_roles",
+                return_value={
+                    "client": CONTRACT,
+                    "freelancer": self.wallet.address,
+                    "arbitrator": manager,
+                },
+            )
+        )
+        tx = {
+            "hash": self.tx_hash,
+            "from": self.wallet.address,
+            "to": manager,
+            "chainId": hex(CHAIN_ID),
+            "input": "0x"
+            + keccak(text="propose(uint256,uint256,uint64,bytes32)")[:4].hex()
+            + encode(["uint256", "uint256", "uint64", "bytes32"], [7, 120, 999, digest]).hex(),
+        }
+
+        def rpc(method, params, settings):
+            if method == "eth_getTransactionByHash":
+                return tx
+            outputs = {
+                "changeOrders()": (["address"], [manager]),
+                "registry()": (["address"], [CONTRACT]),
+                "proposals(uint256)": (
+                    ["uint256", "uint256", "uint64", "uint64", "bytes32", "bool", "bool", "bool"],
+                    [7, 120, 4, 999, digest, False, True, False],
+                ),
+                "getTerms(uint256)": (
+                    ["uint256", "uint256", "uint64", "uint64", "bytes32"],
+                    [project_id, 100, 888, 4, bytes(32)],
+                ),
+            }
+            for name, args in outputs.items():
+                if params[0]["data"][2:10] == keccak(text=name).hex()[:8]:
+                    return "0x" + encode(*args).hex()
+            self.fail("Unexpected call")
+
+        self.enterContext(patch("app.routes.content.terms.rpc_call", side_effect=rpc))
+        for pid, expected in [(project_id + 1, 409), (project_id, 200)]:
+            result = self.api.post(
+                f"/api/content/versions/{draft['id']}/confirm",
+                json={
+                    "chain_id": CHAIN_ID,
+                    "contract_address": manager,
+                    "tx_hash": self.tx_hash,
+                    "terms": {"project_id": str(pid), "registry": CONTRACT},
+                },
+                headers=self.auth(token),
+            )
+            self.assertEqual(result.status_code, expected, result.text)
+        item = self.api.get(
+            "/api/content/terms",
+            params={
+                "registry": CONTRACT,
+                "project_id": str(project_id),
+                "milestone_id": 7,
+                "chain_id": CHAIN_ID,
+            },
+            headers=self.auth(token),
+        ).json()[0]
+        self.assertEqual((item["proposal_id"], item["base_version"]), ("42", "4"))
+        self.assertEqual(item["content"]["payload"]["reason"], "New layout")

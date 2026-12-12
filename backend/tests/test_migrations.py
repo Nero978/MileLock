@@ -12,7 +12,12 @@ from app import models  # noqa: F401 -- load all table definitions
 from app.db.base import metadata
 
 AUTH_TABLES = {"users", "wallet_challenges", "auth_sessions"}
-LATER_REVISIONS = ("0004_project_profiles", "0005_content_versions", "0006_profile_email")
+LATER_REVISIONS = (
+    "0004_project_profiles",
+    "0005_content_versions",
+    "0006_profile_email",
+    "0007_term_bindings",
+)
 
 
 class LegacySessionMigrationTest(unittest.TestCase):
@@ -42,7 +47,8 @@ class LegacySessionMigrationTest(unittest.TestCase):
     def assert_current_schema(self):
         self.assertEqual(
             self.tables(),
-            AUTH_TABLES | {"project_profiles", "content_versions", "email_verifications"},
+            AUTH_TABLES
+            | {"project_profiles", "content_versions", "email_verifications", "term_bindings"},
         )
         self.assertEqual(compare_metadata(self.context, metadata), [])
 

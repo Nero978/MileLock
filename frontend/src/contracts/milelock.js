@@ -172,12 +172,17 @@ export async function readProject({ registry, escrow, changes }, id, blockTag) {
   }
   milestones.reverse()
 
-  const lastProposals = await Promise.all(
-    idsEndingAt(proposalCount, 32).map(async (proposalId) => ({
-      id: proposalId,
-      ...(await changes.proposals(proposalId, { blockTag })).toObject(),
-    })),
-  )
+  // Older applied changes still define history, even after many unrelated proposals.
+  const proposalsByMilestone = new Map(milestones.map(({ id }) => [id, []]))
+  for (let high = proposalCount; high > 0n && milestones.length; high -= 16n) {
+    const page = await Promise.all(
+      idsEndingAt(high, 16).map(async (proposalId) => ({
+        id: proposalId,
+        ...(await changes.proposals(proposalId, { blockTag })).toObject(),
+      })),
+    )
+    for (const proposal of page) proposalsByMilestone.get(proposal.milestoneId)?.push(proposal)
+  }
   return {
     id,
     ...project,
@@ -185,7 +190,7 @@ export async function readProject({ registry, escrow, changes }, id, blockTag) {
       milestones.map(async (milestone) => ({
         ...milestone,
         ...(await escrow.escrows(milestone.id, { blockTag })).toObject(),
-        proposals: lastProposals.filter((proposal) => proposal.milestoneId === milestone.id),
+        proposals: proposalsByMilestone.get(milestone.id),
       })),
     ),
   }
