@@ -1,0 +1,77 @@
+import unittest
+from pathlib import Path
+
+from alembic.autogenerate import compare_metadata
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from alembic.script import ScriptDirectory
+from sqlalchemy import create_engine, inspect, text
+
+from app import models  # noqa: F401 -- load all table definitions
+from app.db.base import metadata
+
+
+class LegacySessionMigrationTest(unittest.TestCase):
+    def setUp(self):
+        config = Config()
+        config.set_main_option(
+            "script_location", str(Path(__file__).resolve().parents[1] / "alembic")
+        )
+        self.scripts = ScriptDirectory.from_config(config)
+        self.engine = create_engine("sqlite://")
+        self.addCleanup(self.engine.dispose)
+        self.connection = self.enterContext(self.engine.begin())
+        self.context = MigrationContext.configure(self.connection)
+        self.enterContext(Operations.context(self.context))
+        self.cleanup = self.scripts.get_revision("0003_remove_wallet_sessions").module
+
+    def assert_current_schema(self):
+        self.assertEqual(
+            set(inspect(self.connection).get_table_names()),
+            {"users", "wallet_challenges", "auth_sessions"},
+        )
+        self.assertEqual(compare_metadata(self.context, metadata), [])
+
+    def test_fresh_database_upgrades_to_current_models(self):
+        for revision in reversed(list(self.scripts.walk_revisions())):
+            revision.module.upgrade()
+        self.assert_current_schema()
+
+    def test_removes_legacy_sessions_preserves_jwt_data_and_supports_rollback(self):
+        self.scripts.get_revision("0001_wallet_auth").module.upgrade()
+        self.scripts.get_revision("0002_jwt_user_accounts").module.upgrade()
+        statements = [
+            "INSERT INTO wallet_sessions VALUES ('legacy-token-hash', '0x123', 9999999999)",
+            "INSERT INTO wallet_challenges VALUES ('nonce', '0x123', 'message', 9999999999)",
+            "INSERT INTO users VALUES (1, '0x123', 'Alice', NULL, 1, 1)",
+            "INSERT INTO auth_sessions VALUES ('session', 1, 'refresh-hash', 9999999999)",
+        ]
+        for statement in statements:
+            self.connection.execute(text(statement))
+        active_tables = ["users", "wallet_challenges", "auth_sessions"]
+        before = {
+            name: self.connection.execute(text(f"SELECT * FROM {name}")).all()
+            for name in active_tables
+        }
+
+        self.cleanup.upgrade()
+        self.assert_current_schema()
+        for name, rows in before.items():
+            self.assertEqual(self.connection.execute(text(f"SELECT * FROM {name}")).all(), rows)
+
+        self.cleanup.downgrade()
+        schema = inspect(self.connection)
+        self.assertEqual(
+            [column["name"] for column in schema.get_columns("wallet_sessions")],
+            ["token_hash", "address", "expires_at"],
+        )
+        self.assertEqual(
+            schema.get_pk_constraint("wallet_sessions")["constrained_columns"], ["token_hash"]
+        )
+        self.assertEqual(
+            schema.get_indexes("wallet_sessions")[0]["name"], "ix_wallet_sessions_expires_at"
+        )
+        self.assertEqual(self.connection.scalar(text("SELECT COUNT(*) FROM wallet_sessions")), 0)
+        self.cleanup.upgrade()
+        self.assert_current_schema()
