@@ -2,8 +2,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 
 from alembic import context
-from app.db import metadata
-from app.settings import get_settings
+from app import models  # noqa: F401 -- register all tables for autogenerate
+from app.core.config import get_settings
+from app.db.base import metadata
 
 url = get_settings().database_url()
 
