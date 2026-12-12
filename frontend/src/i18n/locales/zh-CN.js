@@ -64,6 +64,7 @@ export default {
     escrowFlow: '里程碑付款流程',
   },
   form: {
+    reset: '重置',
     required: '此项为必填项。',
   },
   nav: {

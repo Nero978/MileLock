@@ -141,10 +141,6 @@ watch(readStatus, (key) => {
   if (key) MessagePlugin.error(t(key))
 })
 
-watch([loadingDeployment, deployment], ([isLoading, manifest]) => {
-  if (!isLoading && !manifest) MessagePlugin.warning(t('work.noDeployment'))
-})
-
 watch(
   walletIssue,
   (issue, previous) => {
@@ -181,10 +177,6 @@ async function refresh() {
 }
 
 watch([canRead, account, projectId], refresh, { immediate: true })
-
-watch(profileStatus, (key) => {
-  if (key) MessagePlugin.error(t(key))
-})
 
 function resetProfile() {
   profile.name = ''
@@ -258,12 +250,13 @@ async function saveProfile({ validateResult }) {
     MessagePlugin.success(t('work.profile.saved'))
   } catch (error) {
     if (version !== profileVersion) return
-    profileStatus.value =
+    const key =
       error.response?.status === 403
         ? 'work.errors.unauthorized'
         : error.response?.status === 401
           ? 'work.auth.required'
           : 'work.profile.saveFailed'
+    MessagePlugin.error(t(key))
   } finally {
     profileSaving.value = false
   }
@@ -415,6 +408,7 @@ function addMilestone({ validateResult }) {
           <t-form
             :label-width="locale === 'en' ? 112 : 80"
             :data="newProject"
+            reset-type="empty"
             @submit="createProject"
           >
             <t-row :gutter="24">
@@ -447,8 +441,8 @@ function addMilestone({ validateResult }) {
             <t-form-item>
               <t-space break-line>
                 <t-button type="submit" :disabled="busy">{{ t('work.createProject') }}</t-button>
-                <t-button variant="outline" @click="router.push({ name: 'projects' })">
-                  {{ t('dashboard.cancel') }}
+                <t-button type="reset" variant="outline" :disabled="busy">
+                  {{ t('form.reset') }}
                 </t-button>
               </t-space>
             </t-form-item>

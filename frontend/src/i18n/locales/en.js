@@ -65,6 +65,7 @@ export default {
     escrowFlow: 'Milestone payment flow',
   },
   form: {
+    reset: 'Reset',
     required: 'This field is required.',
   },
   nav: {
