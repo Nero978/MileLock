@@ -37,3 +37,7 @@ input[inputmode='numeric'] {
   font-family: 'TCloudNumber', var(--td-font-family), sans-serif;
   font-variant-numeric: tabular-nums;
 }
+
+.eth-amount {
+  overflow-wrap: anywhere;
+}

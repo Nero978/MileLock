@@ -1,11 +1,7 @@
 <script setup>
 import PageHeader from '../../components/common/PageHeader.vue'
 import WalletAddress from '../../components/common/WalletAddress.vue'
-import ProjectStatusTag from '../../components/common/ProjectStatusTag.vue'
-import EthAmount from '../../components/common/EthAmount.vue'
-import MilestoneStatusTag from '../../components/common/MilestoneStatusTag.vue'
-import DataSkeleton from '../../components/common/DataSkeleton.vue'
-import { BrowserProvider, isError, isAddress, ZeroAddress } from 'ethers'
+import { formatEther, BrowserProvider, isError, isAddress, ZeroAddress } from 'ethers'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -19,6 +15,7 @@ import {
   projectIdOf,
   readProject,
   roleOf,
+  states,
 } from '../../contracts/milelock.js'
 import { milestoneTerms, projectParticipants, WorkspaceInputError } from './inputs.js'
 import MilestoneActions from './MilestoneActions.vue'
@@ -384,9 +381,14 @@ function addMilestone({ validateResult }) {
         {{ t('work.tx.explorer') }}
       </a>
 
-      <DataSkeleton v-if="loadingDeployment || !walletReady || (loading && !project)" /><template
-        v-else-if="canRead"
-      >
+      <t-skeleton
+        v-if="loadingDeployment || !walletReady || (loading && !project)"
+        theme="article"
+        animation="gradient"
+        role="status"
+        :aria-label="t('ui.loading')"
+      />
+      <template v-else-if="canRead">
         <t-card
           v-if="walletMatchesSession && route.name === 'project-new'"
           class="create-project-card"
@@ -470,7 +472,9 @@ function addMilestone({ validateResult }) {
           </template>
           <p class="workspace-actions">
             <t-tag theme="primary" variant="light">{{ t('work.roles.' + role) }}</t-tag>
-            <ProjectStatusTag :accepted="project.accepted" />
+            <t-tag :theme="project.accepted ? 'success' : 'warning'" variant="light">{{
+              t(project.accepted ? 'work.accepted' : 'work.awaitingAcceptance')
+            }}</t-tag>
           </p>
           <t-descriptions :column="1" table-layout="auto">
             <t-descriptions-item
@@ -491,7 +495,14 @@ function addMilestone({ validateResult }) {
               >{{ t('work.milestones') }} ·
               <span class="numeric">{{ String(project.milestoneCount) }}</span></t-paragraph
             >
-            <DataSkeleton v-if="profileLoading" />
+            <t-skeleton
+              v-if="profileLoading"
+              theme="paragraph"
+              animation="gradient"
+              role="status"
+              :aria-label="t('ui.loading')"
+            />
+
             <t-alert
               v-else-if="profileStatus && !editing"
               theme="warning"
@@ -571,9 +582,21 @@ function addMilestone({ validateResult }) {
                 ></template
               >
               <template #state="{ row }"
-                ><MilestoneStatusTag :state="Number(row.state)"
-              /></template>
-              <template #amount="{ row }"><EthAmount :value="row.amount" /></template>
+                ><t-tag
+                  :theme="
+                    Number(row.state) === states.disputed
+                      ? 'danger'
+                      : Number(row.state) === states.settled
+                        ? 'success'
+                        : 'primary'
+                  "
+                  variant="light"
+                  >{{ t('work.states.' + Number(row.state)) }}</t-tag
+                ></template
+              >
+              <template #amount="{ row }"
+                ><span class="numeric eth-amount">{{ formatEther(row.amount) }} ETH</span></template
+              >
               <template #dueAt="{ row }"
                 ><span class="numeric">{{ formatUnixSeconds(row.dueAt, locale) }}</span></template
               >

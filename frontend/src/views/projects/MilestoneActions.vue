@@ -1,6 +1,4 @@
 <script setup>
-import EthAmount from '../../components/common/EthAmount.vue'
-import MilestoneStatusTag from '../../components/common/MilestoneStatusTag.vue'
 import { ZeroHash, formatEther } from 'ethers'
 import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -69,7 +67,13 @@ function decide({ validateResult }) {
 <template>
   <t-card class="numeric-title" :title="t('work.milestoneNumber', { id: String(milestone.id) })">
     <div class="milestone-summary">
-      <MilestoneStatusTag :state="state" />
+      <t-tag
+        :theme="
+          state === states.disputed ? 'danger' : state === states.settled ? 'success' : 'primary'
+        "
+        variant="light"
+        >{{ t('work.states.' + state) }}</t-tag
+      >
       <span class="numeric">{{ t('work.version', { version: String(milestone.version) }) }}</span>
     </div>
     <template v-if="tab === 'milestones'">
@@ -85,9 +89,9 @@ function decide({ validateResult }) {
       </t-steps>
       <dl class="detail-grid">
         <dt>{{ t('work.amount') }}</dt>
-        <dd class="numeric"><EthAmount :value="milestone.amount" /></dd>
+        <dd class="numeric eth-amount">{{ formatEther(milestone.amount) }} ETH</dd>
         <dt>{{ t('work.held') }}</dt>
-        <dd class="numeric"><EthAmount :value="milestone.balance" /></dd>
+        <dd class="numeric eth-amount">{{ formatEther(milestone.balance) }} ETH</dd>
         <dt>{{ t('work.deadline') }}</dt>
         <dd class="numeric">{{ due }}</dd>
         <dt>{{ t('work.scopeHash') }}</dt>

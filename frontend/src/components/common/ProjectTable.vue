@@ -5,7 +5,6 @@ import { getProjectProfile } from '../../api/projects.js'
 import { chainId, roleOf } from '../../contracts/milelock.js'
 import { useDapp } from '../../composables/useDapp.js'
 import { useSidebarStore } from '../../stores/sidebar.js'
-import ProjectStatusTag from './ProjectStatusTag.vue'
 const props = defineProps({
   projects: { type: Array, required: true },
   loading: Boolean,
@@ -86,14 +85,20 @@ function detail(id) {
         }}</span></RouterLink
       >
       <div v-if="sidebar.isMobile" class="summary">
-        <ProjectStatusTag :accepted="row.accepted" /><span
+        <t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
+          t(row.accepted ? 'work.accepted' : 'work.awaitingAcceptance')
+        }}</t-tag><span
           >{{ t('work.roles.' + row.role) }} · {{ t('work.milestones') }}
           <span class="numeric">{{ row.count }}</span></span
         >
       </div>
     </template>
     <template #role="{ row }">{{ t('work.roles.' + row.role) }}</template>
-    <template #accepted="{ row }"><ProjectStatusTag :accepted="row.accepted" /></template>
+    <template #accepted="{ row }"
+      ><t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
+        t(row.accepted ? 'work.accepted' : 'work.awaitingAcceptance')
+      }}</t-tag></template
+    >
     <template #milestoneCount="{ row }"
       ><span class="numeric">{{ row.count }}</span></template
     >

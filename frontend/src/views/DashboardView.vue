@@ -1,9 +1,7 @@
 <script setup>
 import PageHeader from '../components/common/PageHeader.vue'
 import ProjectTable from '../components/common/ProjectTable.vue'
-import EthAmount from '../components/common/EthAmount.vue'
-import DataSkeleton from '../components/common/DataSkeleton.vue'
-import { BrowserProvider, isError } from 'ethers'
+import { formatEther, BrowserProvider, isError } from 'ethers'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WalletRecoveryDialog from '../components/common/WalletRecoveryDialog.vue'
@@ -121,7 +119,14 @@ async function withdraw() {
     }}</t-button>
   </div>
   <p v-else-if="!loadingDeployment && !deployment" role="status">{{ t('work.noDeployment') }}</p>
-  <DataSkeleton v-if="loadingDeployment || !walletReady" />
+  <t-skeleton
+    v-if="loadingDeployment || !walletReady"
+    theme="paragraph"
+    animation="gradient"
+    role="status"
+    :aria-label="t('ui.loading')"
+  />
+
   <div v-if="failed" class="dashboard-message" role="status">
     <span>{{ t('work.errors.read') }}</span>
     <t-button variant="outline" size="small" @click="refresh">{{ t('status.retry') }}</t-button>
@@ -129,9 +134,16 @@ async function withdraw() {
 
   <div v-if="ready" class="dashboard-grid">
     <t-card :title="t('dashboard.balance')">
-      <DataSkeleton v-if="loading && credits === null" />
+      <t-skeleton
+        v-if="loading && credits === null"
+        theme="text"
+        animation="gradient"
+        role="status"
+        :aria-label="t('ui.loading')"
+      />
+
       <p v-else-if="credits !== null" class="dashboard-balance numeric">
-        <EthAmount :value="credits" />
+        {{ formatEther(credits) }} ETH
       </p>
       <t-button :loading="withdrawing" :disabled="!credits || withdrawing" @click="withdraw">{{
         t('work.withdraw')
@@ -143,23 +155,34 @@ async function withdraw() {
       </p>
     </t-card>
 
-    <t-card
-      ><DataSkeleton v-if="loading && credits === null" /><t-statistic
-        v-else-if="credits !== null"
+    <t-card>
+      <t-statistic
+        v-if="loading || credits !== null"
+        :loading="loading && credits === null"
         :title="t('ui.joined')"
         :value="recent.length"
-      /><span v-else>—</span></t-card
-    >
-    <t-card
-      ><DataSkeleton v-if="loading" /><t-statistic
-        v-else-if="!failed"
+      />
+      <span v-else>—</span>
+    </t-card>
+    <t-card>
+      <t-statistic
+        v-if="!failed"
+        :loading="loading"
         :title="t('dashboard.tasks')"
         :value="tasks.length"
-      /><span v-else>—</span></t-card
-    >
+      />
+      <span v-else>—</span>
+    </t-card>
     <small class="scope">{{ t('ui.scope') }}</small>
     <t-card :title="t('dashboard.tasks')" class="dashboard-tasks">
-      <DataSkeleton v-if="loading" />
+      <t-skeleton
+        v-if="loading"
+        theme="paragraph"
+        animation="gradient"
+        role="status"
+        :aria-label="t('ui.loading')"
+      />
+
       <ul v-else-if="tasks.length" class="dashboard-list">
         <li
           v-for="task in tasks"
@@ -196,7 +219,14 @@ async function withdraw() {
           t('dashboard.allProjects')
         }}</RouterLink></template
       >
-      <DataSkeleton v-if="loading && credits === null" />
+      <t-skeleton
+        v-if="loading && credits === null"
+        theme="paragraph"
+        animation="gradient"
+        role="status"
+        :aria-label="t('ui.loading')"
+      />
+
       <ProjectTable
         v-else-if="credits !== null"
         :projects="recent"

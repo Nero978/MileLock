@@ -22,7 +22,6 @@ const requiredRule = computed(() => [{ required: true, message: t('form.required
       ><t-form-item :label="t('work.deadline')" name="dueAt" :rules="requiredRule">
         <t-date-picker
           v-model="terms.dueAt"
-          class="numeric"
           enable-time-picker
           format="YYYY-MM-DD HH:mm"
           value-type="Date"

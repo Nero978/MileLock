@@ -1,7 +1,6 @@
 <script setup>
 import PageHeader from '../../components/common/PageHeader.vue'
 import ProjectTable from '../../components/common/ProjectTable.vue'
-import DataSkeleton from '../../components/common/DataSkeleton.vue'
 import { BrowserProvider } from 'ethers'
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -129,7 +128,14 @@ function openProject() {
       }}</t-button>
     </div>
     <p v-else-if="!loadingDeployment && !deployment" role="status">{{ t('work.noDeployment') }}</p>
-    <DataSkeleton v-if="loadingDeployment || !walletReady" />
+    <t-skeleton
+      v-if="loadingDeployment || !walletReady"
+      theme="paragraph"
+      animation="gradient"
+      role="status"
+      :aria-label="t('ui.loading')"
+    />
+
     <div v-if="failed" class="list-toolbar" role="status">
       <p>{{ t('work.errors.read') }}</p>
       <t-button variant="outline" size="small" @click="loadPage()">{{

@@ -1,13 +1,11 @@
 <script setup>
-import { BrowserProvider } from 'ethers'
+import { formatEther, BrowserProvider } from 'ethers'
 import { ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { chainId, getContracts } from '../contracts/milelock.js'
 import { useDapp } from '../composables/useDapp.js'
 import WalletCard from '../components/common/WalletCard.vue'
 import PageHeader from '../components/common/PageHeader.vue'
-import DataSkeleton from '../components/common/DataSkeleton.vue'
-import EthAmount from '../components/common/EthAmount.vue'
 import WalletAddress from '../components/common/WalletAddress.vue'
 const { t } = useI18n()
 const {
@@ -59,7 +57,14 @@ watch(
       t('status.retry')
     }}</t-button></PageHeader
   >
-  <DataSkeleton v-if="!walletReady" />
+  <t-skeleton
+    v-if="!walletReady"
+    theme="text"
+    animation="gradient"
+    role="status"
+    :aria-label="t('ui.loading')"
+  />
+
   <WalletCard v-else-if="!ready" :title="t('wallet.recovery.title')" />
   <t-card v-else>
     <t-descriptions :column="1">
@@ -71,7 +76,14 @@ watch(
       >
     </t-descriptions>
     <t-divider />
-    <DataSkeleton v-if="loading || loadingDeployment" />
+    <t-skeleton
+      v-if="loading || loadingDeployment"
+      theme="paragraph"
+      animation="gradient"
+      role="status"
+      :aria-label="t('ui.loading')"
+    />
+
     <t-row v-else-if="balances" :gutter="[16, 16]"
       ><t-col
         v-for="(label, i) in ['ui.walletBalance', 'dashboard.balance']"
@@ -80,7 +92,8 @@ watch(
         :sm="6"
       >
         <t-paragraph>{{ t(label) }}</t-paragraph>
-        <strong v-if="balances[i] !== null"><EthAmount :value="balances[i]" /></strong
+        <strong v-if="balances[i] !== null" class="numeric eth-amount"
+          >{{ formatEther(balances[i]) }} ETH</strong
         ><t-alert v-else theme="warning" :message="t('work.noDeployment')" /> </t-col
     ></t-row>
     <t-alert v-else theme="error" :message="t('work.errors.read')" />

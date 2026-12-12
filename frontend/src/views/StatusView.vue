@@ -32,17 +32,16 @@ onMounted(checkStatus)
     <t-card :title="t('status.api')">
       <t-space break-line align="center" role="status">
         <t-loading v-if="loading" size="small" />
-        <template v-else-if="checked"
-          ><t-tag
+        <template v-else-if="checked">
+          <t-tag
             :theme="
               status === 'online' ? 'success' : status === 'unexpected' ? 'warning' : 'danger'
             "
-            >{{ t('status.' + status) }}</t-tag
           >
-          <span class="numeric"
-            >{{ t('ui.checked') }} · {{ checked.toLocaleString(locale) }}</span
-          ></template
-        >
+            {{ t('status.' + status) }}
+          </t-tag>
+          {{ t('ui.checked') }} · {{ checked.toLocaleString(locale) }}
+        </template>
         <t-button variant="outline" :loading="loading" @click="checkStatus">{{
           loading ? t('status.checking') : t('status.retry')
         }}</t-button></t-space
