@@ -3,8 +3,9 @@ import { ZeroHash, formatEther } from 'ethers'
 import { Button, Card, Form, FormItem, Input, Tag, Textarea } from 'tdesign-vue-next'
 import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatUnixSeconds } from '../../utils/dateTime.js'
 import ChangeOrders from './ChangeOrders.vue'
-import { states } from './contracts.js'
+import { states } from '../../contracts/milelock.js'
 import { toAmount, toHash } from './inputs.js'
 
 const props = defineProps({
@@ -35,12 +36,7 @@ const canChange = computed(
     !alreadyDelivered.value &&
     [states.open, states.funded].includes(state.value),
 )
-const due = computed(() => {
-  const date = new Date(Number(props.milestone.dueAt) * 1000)
-  return Number.isNaN(date.getTime())
-    ? String(props.milestone.dueAt)
-    : date.toLocaleString(locale.value)
-})
+const due = computed(() => formatUnixSeconds(props.milestone.dueAt, locale.value))
 
 function escrowAction(method, ...args) {
   emit('execute', ({ escrow }) => escrow[method](props.milestone.id, ...args))

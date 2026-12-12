@@ -1,14 +1,15 @@
 <script setup>
+import { Aside, Content, Layout } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
 import SiteHeader from '../components/common/SiteHeader.vue'
 const { t } = useI18n({ useScope: 'global' })
 </script>
 <template>
-  <div class="app-layout">
+  <Layout class="app-layout">
     <a class="skip-link" href="#main-content">{{ t('ui.skipContent') }}</a>
     <SiteHeader />
-    <div class="app-frame">
-      <aside class="app-sidebar">
+    <Layout class="app-frame">
+      <Aside class="app-sidebar">
         <p class="eyebrow">MILELOCK</p>
         <nav :aria-label="t('ui.workspaceNav')">
           <RouterLink
@@ -20,24 +21,29 @@ const { t } = useI18n({ useScope: 'global' })
           <RouterLink to="/wallet">{{ t('wallet.title') }}</RouterLink>
         </nav>
         <div class="network-badge"><span /> Ethereum Sepolia</div>
-      </aside>
-      <main id="main-content" class="app-main" tabindex="-1"><RouterView /></main>
-    </div>
-  </div>
+      </Aside>
+      <Content id="main-content" class="app-main" tabindex="-1"><RouterView /></Content>
+    </Layout>
+  </Layout>
 </template>
 
 <style scoped>
 .app-layout {
+  display: block;
   min-height: 100vh;
+  font: inherit;
 }
 .app-frame {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
   max-width: 1600px;
+  font: inherit;
   margin: auto;
 }
 .app-sidebar {
   position: sticky;
+  width: auto;
+  background: transparent;
   top: 5.5rem;
   height: calc(100svh - 8rem);
   padding: 2rem 1.25rem;

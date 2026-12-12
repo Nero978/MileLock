@@ -3,8 +3,9 @@ import { formatEther } from 'ethers'
 import { Button, Card, Form } from 'tdesign-vue-next'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { states } from './contracts.js'
-import { localDateFromTimestamp, milestoneTerms } from './inputs.js'
+import { dateFromUnixSeconds, formatUnixSeconds } from '../../utils/dateTime.js'
+import { states } from '../../contracts/milelock.js'
+import { milestoneTerms } from './inputs.js'
 import TermsFields from './TermsFields.vue'
 
 const props = defineProps({
@@ -22,7 +23,7 @@ function proposalForm() {
   if (!showForm.value) {
     terms.value = {
       amount: formatEther(props.milestone.amount),
-      dueAt: localDateFromTimestamp(props.milestone.dueAt),
+      dueAt: dateFromUnixSeconds(props.milestone.dueAt),
       scope: '',
     }
   }
@@ -60,11 +61,6 @@ function topUp(proposal) {
     ? proposal.amount - props.milestone.balance
     : 0n
 }
-
-function dateLabel(timestamp) {
-  const date = new Date(Number(timestamp) * 1000)
-  return Number.isNaN(date.getTime()) ? String(timestamp) : date.toLocaleString(locale.value)
-}
 </script>
 
 <template>
@@ -85,7 +81,7 @@ function dateLabel(timestamp) {
         <strong>{{ t('work.proposalNumber', { id: String(proposal.id) }) }}</strong>
         <p>
           {{ t(changeStatus(proposal)) }} · {{ formatEther(proposal.amount) }} ETH ·
-          {{ dateLabel(proposal.dueAt) }}
+          {{ formatUnixSeconds(proposal.dueAt, locale) }}
         </p>
         <p class="wallet-address">{{ proposal.scopeHash }}</p>
         <p class="input-hint">

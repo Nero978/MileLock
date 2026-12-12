@@ -3,8 +3,8 @@ import { MessagePlugin } from 'tdesign-vue-next'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import WalletCard from '../workspace/WalletCard.vue'
-import { useDapp } from '../workspace/useDapp.js'
+import WalletCard from '../components/common/WalletCard.vue'
+import { useDapp } from '../composables/useDapp.js'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()

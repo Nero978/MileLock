@@ -1,14 +1,15 @@
 <script setup>
+import { Content, Footer, Layout } from 'tdesign-vue-next'
 import SiteHeader from '../components/common/SiteHeader.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n({ useScope: 'global' })
 </script>
 <template>
-  <div class="web-layout">
+  <Layout class="web-layout">
     <a class="skip-link" href="#main-content">{{ t('ui.skipContent') }}</a>
     <SiteHeader />
-    <main id="main-content" tabindex="-1"><RouterView /></main>
-    <footer class="site-footer shell">
+    <Content id="main-content" tabindex="-1"><RouterView /></Content>
+    <Footer class="site-footer shell" role="contentinfo">
       <div>
         <strong>MileLock</strong>
         <p>{{ t('home.summaryTitle') }}</p>
@@ -18,18 +19,14 @@ const { t } = useI18n({ useScope: 'global' })
         <RouterLink to="/status">{{ t('nav.systemStatus') }}</RouterLink>
       </nav>
       <small>© {{ new Date().getFullYear() }} MileLock</small>
-    </footer>
-  </div>
+    </Footer>
+  </Layout>
 </template>
 
 <style scoped>
 .web-layout {
   min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-}
-.web-layout > main {
-  flex: 1;
+  font: inherit;
 }
 .site-footer {
   display: flex;
@@ -37,7 +34,7 @@ const { t } = useI18n({ useScope: 'global' })
   justify-content: space-between;
   align-items: center;
   gap: 2rem;
-  padding-block: 2rem;
+  padding: 2rem 0;
   border-top: 1px solid var(--td-component-border);
   color: var(--td-text-color-secondary);
 }

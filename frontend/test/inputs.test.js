@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { id, parseEther } from 'ethers'
 import { test } from 'node:test'
-import { milestoneTerms, WorkspaceInputError } from '../src/workspace/inputs.js'
+import { milestoneTerms, WorkspaceInputError } from '../src/views/projects/inputs.js'
 
 test('converts a TDesign DatePicker Date value into milestone terms', () => {
   const dueAt = new Date(Date.now() + 60_000)

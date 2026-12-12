@@ -1,6 +1,6 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
-import WalletCard from '../workspace/WalletCard.vue'
+import WalletCard from '../components/common/WalletCard.vue'
 const { t } = useI18n({ useScope: 'global' })
 </script>
 <template>
