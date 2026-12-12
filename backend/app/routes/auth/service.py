@@ -8,56 +8,26 @@ from eth_account import Account
 from eth_account.messages import encode_defunct
 from eth_keys.exceptions import BadSignature
 from eth_utils import to_checksum_address
-from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from fastapi import HTTPException
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 
-from .db import auth_sessions, get_engine, users, wallet_challenges
-from .jwt_session import REFRESH_TTL, decode_token, issue_tokens, require_jwt_key
-from .settings import get_settings
+from app.core.config import get_settings
+from app.db.session import get_engine
+from app.models import auth_sessions, users, wallet_challenges
+from app.schemas.auth import (
+    ChallengeRequest,
+    LoginSession,
+    LogoutRequest,
+    RefreshRequest,
+    VerifyRequest,
+)
+from app.schemas.user import UserProfile
+from app.utils.jwt_session import REFRESH_TTL, decode_token, issue_tokens, require_jwt_key
 
-router = APIRouter(prefix="/api/auth", tags=["wallet authentication"])
 CHALLENGE_TTL = 5 * 60
-
-
-class ChallengeRequest(BaseModel):
-    address: str = Field(pattern=r"^0x[0-9a-fA-F]{40}$")
-
-
-class VerifyRequest(BaseModel):
-    nonce: str = Field(pattern=r"^[0-9a-f]{32}$")
-    signature: str = Field(pattern=r"^0x[0-9a-fA-F]{130}$")
-
-
-class RefreshRequest(BaseModel):
-    refresh_token: str = Field(min_length=1, max_length=2048)
-
-
-class LogoutRequest(BaseModel):
-    refresh_token: str = Field(default="", max_length=2048)
-
-
-class UserProfile(BaseModel):
-    id: int
-    wallet_address: str
-    nickname: str
-    email: str | None
-    created_at: int
-    updated_at: int
-
-
-class LoginSession(BaseModel):
-    address: str | None = None
-    user: UserProfile | None = None
-
-
-class TokenSession(LoginSession):
-    access_token: str
-    refresh_token: str
-    token_type: str
 
 
 @contextmanager
@@ -68,11 +38,6 @@ def auth_connection():
             yield connection
     except (ValueError, SQLAlchemyError):
         raise HTTPException(status_code=503, detail="Authentication database unavailable") from None
-
-
-def require_origin(request: Request) -> None:
-    if request.headers.get("origin") != get_settings().origin:
-        raise HTTPException(status_code=403, detail="Unexpected application origin")
 
 
 def make_message(address: str, nonce: str, origin: str, now: int) -> str:
@@ -90,11 +55,6 @@ def make_message(address: str, nonce: str, origin: str, now: int) -> str:
         f"Sign in to MileLock.\n\nURI: {origin}\nVersion: 1\nChain ID: 11155111\n"
         f"Nonce: {nonce}\nIssued At: {issued_at}\nExpiration Time: {expires_at}"
     )
-
-
-def bearer_token(request: Request) -> str:
-    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
-    return token if scheme.lower() == "bearer" else ""
 
 
 def find_or_create_user(connection, address: str, now: int):
@@ -126,9 +86,7 @@ def profile_session(row):
     return {"address": row["wallet_address"], "user": UserProfile.model_validate(dict(row))}
 
 
-@router.post("/challenge")
-def challenge(payload: ChallengeRequest, request: Request, response: Response) -> dict[str, str]:
-    require_origin(request)
+def create_challenge(payload: ChallengeRequest):
     now = int(time.time())
     address = to_checksum_address(payload.address)
     nonce = secrets.token_hex(16)
@@ -140,16 +98,13 @@ def challenge(payload: ChallengeRequest, request: Request, response: Response) -
                 nonce=nonce, address=address, message=message, expires_at=now + CHALLENGE_TTL
             )
         )
-    response.headers["Cache-Control"] = "no-store"
     return {"nonce": nonce, "message": message}
 
 
-@router.post("/verify", response_model=TokenSession)
-def verify(payload: VerifyRequest, request: Request, response: Response):
-    require_origin(request)
+def verify_challenge(payload: VerifyRequest, access_token: str):
     settings = get_settings()
     require_jwt_key(settings)
-    previous = decode_token(bearer_token(request), "access", settings)
+    previous = decode_token(access_token, "access", settings)
     session_id = secrets.token_hex(16)
 
     with auth_connection() as connection:
@@ -187,14 +142,11 @@ def verify(payload: VerifyRequest, request: Request, response: Response):
             )
         )
 
-    response.headers["Cache-Control"] = "no-store"
     return {**profile_session(user), **tokens}
 
 
-@router.get("/session", response_model=LoginSession)
-def session(request: Request, response: Response):
-    response.headers["Cache-Control"] = "no-store"
-    claims = decode_token(bearer_token(request), "access", get_settings())
+def get_session(access_token: str):
+    claims = decode_token(access_token, "access", get_settings())
     if claims is None:
         return LoginSession()
     with auth_connection() as connection:
@@ -210,9 +162,7 @@ def session(request: Request, response: Response):
     return profile_session(user) if user else LoginSession()
 
 
-@router.post("/refresh", response_model=TokenSession)
-def refresh(payload: RefreshRequest, request: Request, response: Response):
-    require_origin(request)
+def refresh_session(payload: RefreshRequest):
     settings = get_settings()
     claims = decode_token(payload.refresh_token, "refresh", settings)
     if claims is None:
@@ -239,15 +189,12 @@ def refresh(payload: RefreshRequest, request: Request, response: Response):
         if rotated.rowcount != 1:
             raise HTTPException(status_code=401, detail="Refresh token already used")
 
-    response.headers["Cache-Control"] = "no-store"
     return {**profile_session(user), **tokens}
 
 
-@router.post("/logout", status_code=204)
-def logout(payload: LogoutRequest, request: Request) -> Response:
-    require_origin(request)
+def revoke_session(payload: LogoutRequest, access_token: str):
     settings = get_settings()
-    access = decode_token(bearer_token(request), "access", settings)
+    access = decode_token(access_token, "access", settings)
     refresh_claims = decode_token(payload.refresh_token, "refresh", settings)
     condition = (
         access.condition()
@@ -257,7 +204,6 @@ def logout(payload: LogoutRequest, request: Request) -> Response:
     if condition is not None:
         with auth_connection() as connection:
             connection.execute(delete(auth_sessions).where(condition))
-    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 def verify_signature(message: str, signature: str, address: str) -> bool:

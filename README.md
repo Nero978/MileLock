@@ -24,6 +24,8 @@ uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
 
+后端模块职责与目录说明见 [backend/README.md](backend/README.md)。
+
 打开 [FastAPI 文档](http://127.0.0.1:8000/docs)。`GET /api/health` 检查 API，`GET /api/ready` 在配置 MySQL 时检查数据库连接。API 和 Alembic 都从 `backend/.env` 读取配置。数据库和用户由组员自行创建。默认本地前端为 `http://localhost:5173`，若使用其他端口或域名，请同步修改 `AUTH_ORIGIN`。
 
 **前端**

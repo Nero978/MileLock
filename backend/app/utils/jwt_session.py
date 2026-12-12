@@ -7,8 +7,8 @@ import jwt
 from fastapi import HTTPException
 from sqlalchemy import and_
 
-from .db import auth_sessions
-from .settings import Settings
+from app.core.config import Settings
+from app.models import auth_sessions
 
 ACCESS_TTL = 12 * 60 * 60
 REFRESH_TTL = 7 * 24 * 60 * 60

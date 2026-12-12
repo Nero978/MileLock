@@ -11,9 +11,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select, update
 from sqlalchemy.pool import StaticPool
 
-from app.db import get_engine, metadata, users, wallet_challenges
+from app.core.config import Settings
+from app.db.base import metadata
+from app.db.session import get_engine
 from app.main import app
-from app.settings import Settings
+from app.models import users, wallet_challenges
 
 
 class WalletAuthTest(unittest.TestCase):
@@ -28,8 +30,9 @@ class WalletAuthTest(unittest.TestCase):
             self.addCleanup(self.engine.dispose)
         self.secret = secrets.token_hex(32)
         settings = Settings(auth_origin="https://demo.milelock.test", auth_jwt_secret=self.secret)
-        self.enterContext(patch("app.auth.get_engine", return_value=self.engine))
-        self.enterContext(patch("app.auth.get_settings", return_value=settings))
+        self.enterContext(patch("app.routes.auth.service.get_engine", return_value=self.engine))
+        self.enterContext(patch("app.routes.auth.service.get_settings", return_value=settings))
+        self.enterContext(patch("app.routes.auth.dependencies.get_settings", return_value=settings))
         self.client = self.enterContext(
             TestClient(app, base_url=settings.origin, headers={"Origin": settings.origin})
         )
