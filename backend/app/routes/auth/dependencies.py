@@ -16,3 +16,10 @@ def bearer_token(request: Request) -> str:
 
 def access_claims(request: Request) -> SessionClaims | None:
     return decode_token(bearer_token(request), "access", get_settings())
+
+
+def require_access_claims(request: Request) -> SessionClaims:
+    claims = access_claims(request)
+    if claims is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return claims

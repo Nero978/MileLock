@@ -12,19 +12,30 @@ app/
   models/
     user.py               # 用户表
     auth.py               # 钱包挑战与认证会话表
+    project.py            # 项目资料与内容版本表
   schemas/
     user.py               # 用户资料模型
     auth.py               # 认证请求与响应模型
+    project.py            # 项目资料请求与响应
+    content.py            # 内容摘要与版本请求响应
   routes/
     router.py             # 汇总路由，统一 /api 前缀
     auth/
       router.py           # 参数、Origin 校验、响应和缓存头
       dependencies.py     # Origin 校验与 Bearer token 提取
       service.py          # 签名认证、用户注册、刷新及会话撤销
+    projects/
+      router.py           # 项目资料读写
+      service.py          # 链上角色校验与资料持久化
+    content/
+      router.py           # 内容摘要、草稿与确认
+      service.py          # 版本化内容与交易核对
     system/
       router.py           # /health 和 /ready 路由
       service.py          # 健康状态与数据库就绪检查
   utils/jwt_session.py    # JWT 签发、解析和会话声明
+  utils/content_hash.py   # 与前端一致的 ABI 内容摘要
+  utils/chain.py          # Sepolia eth_call / receipt 辅助函数
 alembic/                  # 已有迁移及 metadata 注册入口
 tests/                    # API 回归测试（认证和健康检查）
 ```
@@ -47,9 +58,10 @@ uv run --locked python -m unittest discover -s tests
 
 ## 数据库表
 
-当前应用使用 `users`（用户资料）、`wallet_challenges`（钱包登录挑战）、
-`auth_sessions`（JWT 刷新和撤销会话）三张表，另有 Alembic 管理的 `alembic_version`。
+当前应用使用 `users`、`wallet_challenges`、`auth_sessions`、`project_profiles`、
+`content_versions` 五张表，另有 Alembic 管理的 `alembic_version`。
 
 `0003_remove_wallet_sessions` 迁移删除旧版 Cookie 认证遗留的 `wallet_sessions`。
-通过 `uv run --locked alembic upgrade head` 应用；用户资料和 JWT 会话保留。
-回滚到 `0002_jwt_user_accounts` 只恢复旧表结构及索引，不恢复已删除的旧会话数据。
+`0004_project_profiles` 保存链下项目名称、简介和需求；
+`0005_content_versions` 保存条款/交付/变更/证据的草稿与已确认版本。
+通过 `uv run --locked alembic upgrade head` 应用。

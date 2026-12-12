@@ -7,7 +7,7 @@ from sqlalchemy import URL
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
 
     mysql_host: str = ""
     mysql_port: int = 3306
@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     mysql_password: SecretStr = SecretStr("")
     auth_origin: AnyHttpUrl = AnyHttpUrl("http://localhost:5173")
     auth_jwt_secret: SecretStr = SecretStr("")
+    chain_id: int = 11155111
+    chain_rpc_url: str = "https://ethereum-sepolia-rpc.publicnode.com"
 
     @field_validator("auth_origin")
     @classmethod

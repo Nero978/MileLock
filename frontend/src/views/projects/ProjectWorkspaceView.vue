@@ -10,11 +10,14 @@ import {
   Paragraph,
   Select,
   Tag,
+  Textarea,
   Title,
 } from 'tdesign-vue-next'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { getProjectProfile, saveProjectProfile } from '../../api/projects.js'
+import { sessionUser } from '../../api/session.js'
 import {
   chainId,
   createdProjectId,
@@ -51,6 +54,10 @@ const project = shallowRef(null)
 const recent = shallowRef([])
 const credits = ref(0n)
 const role = computed(() => (project.value ? roleOf(project.value, account.value) : 'viewer'))
+const canViewProfile = computed(() => role.value !== 'viewer')
+const canEditProfile = computed(
+  () => role.value === 'client' && walletMatchesSession.value && Boolean(sessionUser.value),
+)
 const activeMilestoneId = ref('')
 const activeMilestone = computed(() => {
   const milestones = project.value?.milestones ?? []
@@ -59,6 +66,9 @@ const activeMilestone = computed(() => {
 const searchForm = reactive({ id: '' })
 const newProject = reactive({ freelancer: '', arbitrator: '' })
 const terms = ref({ amount: '', dueAt: '', scope: '' })
+const profile = reactive({ name: '', brief: '', requirements: '' })
+const profileStatus = ref('')
+const profileSaving = ref(false)
 const readStatus = ref('')
 const loading = ref(false)
 const busy = ref(false)
@@ -163,6 +173,78 @@ async function refresh() {
 }
 
 watch([canRead, account, projectId], refresh, { immediate: true })
+
+watch(profileStatus, (key) => {
+  if (key) MessagePlugin.error(t(key))
+})
+
+function resetProfile() {
+  profile.name = ''
+  profile.brief = ''
+  profile.requirements = ''
+  profileStatus.value = ''
+}
+
+async function loadProfile() {
+  profileStatus.value = ''
+  if (!project.value || !deployment.value || !sessionUser.value || !canViewProfile.value) {
+    resetProfile()
+    return
+  }
+  try {
+    const data = await getProjectProfile(
+      Number(chainId),
+      deployment.value.contracts.ProjectRegistry,
+      String(project.value.id),
+    )
+    profile.name = data.name ?? ''
+    profile.brief = data.brief ?? ''
+    profile.requirements = data.requirements ?? ''
+  } catch (error) {
+    resetProfile()
+    profileStatus.value =
+      error.response?.status === 401
+        ? 'work.auth.required'
+        : error.response?.status === 403
+          ? 'work.errors.unauthorized'
+          : 'work.profile.loadFailed'
+  }
+}
+
+watch([project, deployment, sessionUser, canViewProfile], loadProfile, { immediate: true })
+
+async function saveProfile({ validateResult }) {
+  if (validateResult !== true || !canEditProfile.value || !project.value || !deployment.value) {
+    return
+  }
+  profileSaving.value = true
+  profileStatus.value = ''
+  try {
+    const data = await saveProjectProfile(
+      Number(chainId),
+      deployment.value.contracts.ProjectRegistry,
+      String(project.value.id),
+      {
+        name: profile.name,
+        brief: profile.brief,
+        requirements: profile.requirements,
+      },
+    )
+    profile.name = data.name ?? ''
+    profile.brief = data.brief ?? ''
+    profile.requirements = data.requirements ?? ''
+    MessagePlugin.success(t('work.profile.saved'))
+  } catch (error) {
+    profileStatus.value =
+      error.response?.status === 403
+        ? 'work.errors.unauthorized'
+        : error.response?.status === 401
+          ? 'work.auth.required'
+          : 'work.profile.saveFailed'
+  } finally {
+    profileSaving.value = false
+  }
+}
 
 async function openProject(id) {
   const value = projectIdOf(String(id).trim())
@@ -347,6 +429,38 @@ function addMilestone({ validateResult }) {
               <dd class="wallet-address">{{ project[key] }}</dd>
             </template>
           </dl>
+          <Form
+            v-if="canViewProfile && sessionUser"
+            class="workspace-form"
+            :data="profile"
+            @submit="saveProfile"
+          >
+            <h3>{{ t('work.profile.title') }}</h3>
+            <p class="input-hint">{{ t('work.profile.hint') }}</p>
+            <FormItem :label="t('work.profile.name')" name="name">
+              <Input v-model="profile.name" :readonly="!canEditProfile" maxlength="120" />
+            </FormItem>
+            <FormItem :label="t('work.profile.brief')" name="brief">
+              <Textarea
+                v-model="profile.brief"
+                :readonly="!canEditProfile"
+                :autosize="{ minRows: 2, maxRows: 6 }"
+                maxlength="8000"
+              />
+            </FormItem>
+            <FormItem :label="t('work.profile.requirements')" name="requirements">
+              <Textarea
+                v-model="profile.requirements"
+                :readonly="!canEditProfile"
+                :autosize="{ minRows: 3, maxRows: 8 }"
+                maxlength="16000"
+              />
+            </FormItem>
+            <Button v-if="canEditProfile" type="submit" :loading="profileSaving">
+              {{ t('work.profile.save') }}
+            </Button>
+            <p v-else class="input-hint">{{ t('work.profile.readOnly') }}</p>
+          </Form>
           <Form
             v-if="walletMatchesSession && role === 'client' && !project.accepted"
             class="workspace-form"
