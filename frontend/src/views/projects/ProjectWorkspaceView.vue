@@ -18,11 +18,19 @@ import { milestoneTerms, projectParticipants, WorkspaceInputError } from './inpu
 import MilestoneActions from './MilestoneActions.vue'
 import TermsFields from './TermsFields.vue'
 import { useDapp } from '../../composables/useDapp.js'
-import WalletCard from '../../components/common/WalletCard.vue'
+import WalletRecoveryDialog from '../../components/common/WalletRecoveryDialog.vue'
 
 const { t } = useI18n({ useScope: 'global' })
-const { account, wallet, onSepolia, deployment, loadingDeployment, walletMatchesSession } =
-  useDapp()
+const {
+  account,
+  wallet,
+  onSepolia,
+  deployment,
+  loadingDeployment,
+  walletMatchesSession,
+  walletIssue,
+} = useDapp()
+const recoveryVisible = ref(false)
 const route = useRoute()
 const router = useRouter()
 
@@ -102,13 +110,13 @@ watch([loadingDeployment, deployment], ([isLoading, manifest]) => {
   if (!isLoading && !manifest) MessagePlugin.warning(t('work.noDeployment'))
 })
 
-watch([deployment, canRead], ([manifest, readable]) => {
-  if (manifest && !readable) MessagePlugin.info(t('work.connectPrompt'))
-})
-
-watch([canRead, walletMatchesSession], ([readable, matchesSession]) => {
-  if (readable && !matchesSession) MessagePlugin.warning(t('work.auth.required'))
-})
+watch(
+  walletIssue,
+  (issue, previous) => {
+    if (issue && !previous) recoveryVisible.value = true
+  },
+  { immediate: true },
+)
 
 async function refresh() {
   const version = ++readVersion
@@ -160,7 +168,12 @@ function submitProjectSearch({ validateResult }) {
 }
 
 async function execute(operation, options = {}) {
-  if (busy.value || !canRead.value || !walletMatchesSession.value) return
+  if (busy.value) return
+  if (walletIssue.value) {
+    recoveryVisible.value = true
+    return
+  }
+  if (!canRead.value || !walletMatchesSession.value) return
   busy.value = true
   transaction.value = { key: 'work.tx.sign', hash: '' }
   try {
@@ -235,10 +248,10 @@ function addMilestone({ validateResult }) {
     <h1>{{ t(route.name === 'project-new' ? 'work.createProject' : 'work.title') }}</h1>
     <p>{{ t('work.description') }}</p>
   </section>
-  <div class="workspace-layout">
-    <aside class="workspace-sidebar">
-      <WalletCard />
-      <Card v-if="canRead" :title="t('work.balances')">
+  <WalletRecoveryDialog v-model="recoveryVisible" />
+  <div class="workspace-layout" :class="{ 'workspace-layout--single': !canRead }">
+    <aside v-if="canRead" class="workspace-sidebar">
+      <Card :title="t('work.balances')">
         <p>{{ t('work.withdrawable', { amount: formatEther(credits) }) }}</p>
         <Button
           :disabled="busy || credits === 0n || !walletMatchesSession"
@@ -247,7 +260,7 @@ function addMilestone({ validateResult }) {
           {{ t('work.withdraw') }}
         </Button>
       </Card>
-      <Card v-if="canRead" :title="t('work.projects')">
+      <Card :title="t('work.projects')">
         <Form
           class="workspace-form"
           :data="searchForm"
@@ -271,10 +284,13 @@ function addMilestone({ validateResult }) {
     </aside>
 
     <div class="workspace-detail">
-      <Card v-if="!canRead" :title="t('wallet.title')">
-        <p>{{ t('work.connectPrompt') }}</p>
-        <RouterLink to="/wallet">{{ t('wallet.title') }} →</RouterLink>
-      </Card>
+      <div v-if="walletIssue" class="wallet-recovery" role="status">
+        <span>{{ t('wallet.recovery.' + walletIssue) }}</span>
+        <Button size="small" variant="outline" @click="recoveryVisible = true">
+          {{ t('wallet.recovery.open') }}
+        </Button>
+      </div>
+      <p v-else-if="!loadingDeployment && !deployment">{{ t('work.noDeployment') }}</p>
       <a
         v-if="transaction.hash"
         class="transaction-link"
@@ -375,6 +391,19 @@ function addMilestone({ validateResult }) {
   align-items: start;
   gap: 1rem;
   padding-bottom: 2rem;
+}
+.workspace-layout.workspace-layout--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wallet-recovery {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  color: var(--td-text-color-primary);
+  background: var(--td-warning-color-light);
+  border-radius: var(--td-radius-default);
 }
 .workspace-sidebar,
 .workspace-detail,

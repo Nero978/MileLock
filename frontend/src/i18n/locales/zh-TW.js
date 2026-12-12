@@ -56,6 +56,14 @@ export default {
     unavailable: '無法驗證登入狀態，請檢查服務後重試。',
   },
   wallet: {
+    recovery: {
+      title: '恢復錢包連線',
+      open: '處理錢包連線',
+      connect: '請重新連接 MetaMask 後繼續。',
+      network: '請將錢包切換至以太坊 Sepolia 測試網。',
+      account:
+        '目前連接的錢包與登入錢包不一致。請在 MetaMask 切回原帳戶，或使用目前的錢包重新簽章登入。',
+    },
     title: '錢包',
     connect: '連接 MetaMask',
     connected: '已連接至以太坊 Sepolia 測試網路，請使用 Sepolia ETH。',
