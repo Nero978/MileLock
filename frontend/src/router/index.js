@@ -71,9 +71,13 @@ export const router = createRouter({
         },
         {
           path: 'wallet',
-          name: 'wallet',
-          component: () => import('@/views/WalletView.vue'),
-          meta: { titleKey: 'wallet.title' },
+          redirect: { name: 'profile' },
+        },
+        {
+          path: 'profile',
+          name: 'profile',
+          component: () => import('@/views/ProfileView.vue'),
+          meta: { titleKey: 'profile.title' },
         },
       ],
     },

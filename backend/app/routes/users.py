@@ -35,7 +35,11 @@ def search_users(
     nickname = func.lower(users.c.nickname)
     address = func.lower(users.c.wallet_address)
     # Only a complete email can match. Never include emails in the results.
-    exact = or_(func.lower(users.c.email) == query, address == query, nickname == query)
+    exact = or_(
+        (users.c.email_verified_at.is_not(None) & (users.c.email_normalized == query)),
+        address == query,
+        nickname == query,
+    )
     statement = (
         select(users.c.nickname, users.c.wallet_address)
         .where(

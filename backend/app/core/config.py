@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     mysql_password: SecretStr = SecretStr("")
     auth_origin: AnyHttpUrl = AnyHttpUrl("http://localhost:5173")
     auth_jwt_secret: SecretStr = SecretStr("")
+    resend_api_key: SecretStr = SecretStr("")
+    resend_from_email: str = ""
     chain_id: int = 11155111
     chain_rpc_url: str = "https://ethereum-sepolia-rpc.publicnode.com"
 

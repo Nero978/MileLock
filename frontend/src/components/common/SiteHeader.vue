@@ -1,4 +1,5 @@
 <script setup>
+import UserAvatar from './UserAvatar.vue'
 import { storeToRefs } from 'pinia'
 import {
   CopyIcon,
@@ -8,7 +9,6 @@ import {
   MoonIcon,
   SunnyIcon,
   UserIcon,
-  WalletIcon,
 } from 'tdesign-icons-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -50,7 +50,7 @@ const languages = computed(() =>
 )
 const address = computed(() => sessionUser.value?.wallet_address)
 const walletMenu = computed(() => [
-  { value: 'wallet', content: t('wallet.title'), prefixIcon: () => h(WalletIcon) },
+  { value: 'profile', content: t('profile.title'), prefixIcon: () => h(UserIcon) },
   { value: 'copy', content: t('ui.copy'), prefixIcon: () => h(CopyIcon) },
   { value: 'explore', content: t('ui.explore'), prefixIcon: () => h(JumpIcon), divider: true },
   {
@@ -61,7 +61,7 @@ const walletMenu = computed(() => [
   },
 ])
 function walletAction({ value }) {
-  if (value === 'wallet') return router.push('/wallet')
+  if (value === 'profile') return router.push('/profile')
   if (value === 'copy') return copyAddress(address.value, t)
   if (value === 'explore')
     return window.open(explorer + '/address/' + address.value, '_blank', 'noopener,noreferrer')
@@ -160,20 +160,18 @@ async function logout() {
               placement="bottom-right"
               @click="walletAction"
             >
-              <t-avatar
-                shape="circle"
+              <UserAvatar
+                :address="address"
                 size="32px"
                 class="wallet-avatar"
                 role="button"
                 tabindex="0"
                 aria-haspopup="menu"
                 :title="shortAddress(address)"
-                :aria-label="t('wallet.title') + ' ' + address"
+                :aria-label="t('profile.title') + ' ' + address"
                 @keydown.enter.prevent="$event.currentTarget.click()"
                 @keydown.space.prevent="$event.currentTarget.click()"
-              >
-                <template #icon><UserIcon size="20" /></template>
-              </t-avatar>
+              />
             </t-dropdown>
           </template>
           <t-button v-else @click="router.push('/login')">{{ t('home.login') }}</t-button>

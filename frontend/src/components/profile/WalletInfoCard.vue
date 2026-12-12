@@ -5,7 +5,6 @@ import { useI18n } from 'vue-i18n'
 import { chainId, getContracts } from '@/contracts/milelock.js'
 import { useDapp } from '@/composables/useDapp.js'
 import WalletCard from '@/components/common/WalletCard.vue'
-import PageHeader from '@/components/common/PageHeader.vue'
 import WalletAddress from '@/components/common/WalletAddress.vue'
 const { t } = useI18n()
 const {
@@ -52,11 +51,6 @@ watch(
 )
 </script>
 <template>
-  <PageHeader :title="t('wallet.title')"
-    ><t-button v-if="ready" variant="outline" :loading="loading" @click="retry++">{{
-      t('status.retry')
-    }}</t-button></PageHeader
-  >
   <t-skeleton
     v-if="!walletReady"
     theme="text"
@@ -66,7 +60,12 @@ watch(
   />
 
   <WalletCard v-else-if="!ready" :title="t('wallet.recovery.title')" />
-  <t-card v-else>
+  <t-card v-else :title="t('wallet.title')">
+    <template #actions
+      ><t-button size="small" variant="outline" :loading="loading" @click="retry++">{{
+        t('status.retry')
+      }}</t-button></template
+    >
     <t-descriptions :column="1">
       <t-descriptions-item :label="t('ui.address')"
         ><WalletAddress :address="account"

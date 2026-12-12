@@ -12,7 +12,7 @@ from app import models  # noqa: F401 -- load all table definitions
 from app.db.base import metadata
 
 AUTH_TABLES = {"users", "wallet_challenges", "auth_sessions"}
-CONTENT_REVISIONS = ("0004_project_profiles", "0005_content_versions")
+LATER_REVISIONS = ("0004_project_profiles", "0005_content_versions", "0006_profile_email")
 
 
 class LegacySessionMigrationTest(unittest.TestCase):
@@ -36,11 +36,14 @@ class LegacySessionMigrationTest(unittest.TestCase):
         self.assertEqual(self.tables(), AUTH_TABLES)
 
     def upgrade_content_tables(self):
-        for name in CONTENT_REVISIONS:
+        for name in LATER_REVISIONS:
             self.scripts.get_revision(name).module.upgrade()
 
     def assert_current_schema(self):
-        self.assertEqual(self.tables(), AUTH_TABLES | {"project_profiles", "content_versions"})
+        self.assertEqual(
+            self.tables(),
+            AUTH_TABLES | {"project_profiles", "content_versions", "email_verifications"},
+        )
         self.assertEqual(compare_metadata(self.context, metadata), [])
 
     def test_fresh_database_upgrades_to_current_models(self):
@@ -51,7 +54,7 @@ class LegacySessionMigrationTest(unittest.TestCase):
     def test_content_tables_downgrade_cleanly(self):
         for revision in reversed(list(self.scripts.walk_revisions())):
             revision.module.upgrade()
-        for name in reversed(CONTENT_REVISIONS):
+        for name in reversed(LATER_REVISIONS):
             self.scripts.get_revision(name).module.downgrade()
         self.assert_auth_schema()
 
@@ -77,9 +80,11 @@ class LegacySessionMigrationTest(unittest.TestCase):
         self.upgrade_content_tables()
         self.assert_current_schema()
         for name, rows in before.items():
+            if name == "users":
+                rows = [(*row, None, None) for row in rows]
             self.assertEqual(self.connection.execute(text(f"SELECT * FROM {name}")).all(), rows)
 
-        for name in reversed(CONTENT_REVISIONS):
+        for name in reversed(LATER_REVISIONS):
             self.scripts.get_revision(name).module.downgrade()
         self.assert_auth_schema()
         self.cleanup.downgrade()

@@ -1,4 +1,5 @@
 <script setup>
+import UserAvatar from './UserAvatar.vue'
 import { computed, ref, watch } from 'vue'
 import { isAddress } from 'ethers'
 import { useI18n } from 'vue-i18n'
@@ -154,6 +155,7 @@ const panel = ref(null)
             @click="choose(user)"
             @mouseenter="active = index"
           >
+            <UserAvatar :address="user.wallet_address" size="24px" class="candidate-avatar" />
             <strong v-if="user.nickname !== shortAddress(user.wallet_address)">{{
               user.nickname
             }}</strong>
@@ -195,6 +197,10 @@ const panel = ref(null)
 .candidates button[aria-selected='true'],
 .candidates button:hover {
   background: var(--td-bg-color-container-hover);
+}
+.candidate-avatar {
+  float: left;
+  margin-right: 8px;
 }
 .candidates code {
   display: block;
