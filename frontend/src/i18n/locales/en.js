@@ -326,11 +326,11 @@ export default {
       viewer: 'Viewer',
     },
     states: {
-      0: 'Unfunded',
-      1: 'Funded · awaiting delivery',
-      2: 'Submitted · awaiting review',
+      0: 'Awaiting escrow',
+      1: 'Awaiting delivery',
+      2: 'Awaiting review',
       3: 'In dispute',
-      4: 'Settled',
+      4: 'Completed',
     },
     auth: {
       signIn: 'Sign in with MetaMask',
