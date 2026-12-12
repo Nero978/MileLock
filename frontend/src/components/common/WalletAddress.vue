@@ -1,7 +1,7 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
-import { explorer } from '../../contracts/milelock.js'
-import { shortAddress, copyAddress } from '../../utils/address.js'
+import { explorer } from '@/contracts/milelock.js'
+import { shortAddress, copyAddress } from '@/utils/address.js'
 defineProps({ address: { type: String, required: true } })
 const { t } = useI18n()
 </script>

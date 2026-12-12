@@ -1,6 +1,6 @@
 <script setup>
-import SiteHeader from '../components/common/SiteHeader.vue'
-import SkipLink from '../components/common/SkipLink.vue'
+import SiteHeader from '@/components/common/SiteHeader.vue'
+import SkipLink from '@/components/common/SkipLink.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n({ useScope: 'global' })
 </script>

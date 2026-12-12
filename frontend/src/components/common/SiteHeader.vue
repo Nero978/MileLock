@@ -12,12 +12,12 @@ import {
 } from 'tdesign-icons-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { localeOptions } from '../../i18n/index.js'
-import { useDapp } from '../../composables/useDapp.js'
-import { useThemeStore } from '../../stores/theme.js'
-import { shortAddress, copyAddress } from '../../utils/address.js'
-import { explorer } from '../../contracts/milelock.js'
-import { sessionUser } from '../../api/session.js'
+import { localeOptions } from '@/i18n/index.js'
+import { useDapp } from '@/composables/useDapp.js'
+import { useThemeStore } from '@/stores/theme.js'
+import { shortAddress, copyAddress } from '@/utils/address.js'
+import { explorer } from '@/contracts/milelock.js'
+import { sessionUser } from '@/api/session.js'
 import { computed, h, ref } from 'vue'
 const { locale, t } = useI18n({ useScope: 'global' })
 const mobileNav = ref(false)

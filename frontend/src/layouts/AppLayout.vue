@@ -2,11 +2,11 @@
 import { onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import SiteHeader from '../components/common/SiteHeader.vue'
-import SkipLink from '../components/common/SkipLink.vue'
-import SidebarToggle from '../components/common/SidebarToggle.vue'
-import WorkspaceSidebar from '../components/common/WorkspaceSidebar.vue'
-import { useSidebarStore } from '../stores/sidebar.js'
+import SiteHeader from '@/components/common/SiteHeader.vue'
+import SkipLink from '@/components/common/SkipLink.vue'
+import SidebarToggle from '@/components/common/SidebarToggle.vue'
+import WorkspaceSidebar from '@/components/common/WorkspaceSidebar.vue'
+import { useSidebarStore } from '@/stores/sidebar.js'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()

@@ -1,7 +1,7 @@
 <script setup>
 import WalletAddress from './WalletAddress.vue'
 import { useI18n } from 'vue-i18n'
-import { useDapp } from '../../composables/useDapp.js'
+import { useDapp } from '@/composables/useDapp.js'
 
 defineProps({
   title: {

@@ -2,8 +2,8 @@
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import WalletCard from '../components/common/WalletCard.vue'
-import { useDapp } from '../composables/useDapp.js'
+import WalletCard from '@/components/common/WalletCard.vue'
+import { useDapp } from '@/composables/useDapp.js'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
@@ -63,13 +63,13 @@ watch(
   padding: 5rem max(2rem, calc((100vw - 1100px) / 2));
   background:
     linear-gradient(rgb(255 255 255 / 72%), rgb(255 255 255 / 88%)),
-    url('../assets/images/login.png') center / cover;
+    url('@/assets/images/login.png') center / cover;
   min-height: 70svh;
   box-sizing: border-box;
 }
 html[theme-mode='dark'] .auth-page {
   background-image:
-    linear-gradient(rgb(12 17 27 / 86%), rgb(12 17 27 / 94%)), url('../assets/images/login.png');
+    linear-gradient(rgb(12 17 27 / 86%), rgb(12 17 27 / 94%)), url('@/assets/images/login.png');
 }
 .auth-story h2 {
   text-wrap: balance;

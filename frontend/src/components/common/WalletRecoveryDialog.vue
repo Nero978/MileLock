@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useDapp } from '../../composables/useDapp.js'
+import { useDapp } from '@/composables/useDapp.js'
 
 const visible = defineModel({ type: Boolean, required: true })
 const { t } = useI18n({ useScope: 'global' })

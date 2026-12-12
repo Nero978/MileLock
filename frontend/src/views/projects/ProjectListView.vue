@@ -1,13 +1,13 @@
 <script setup>
-import PageHeader from '../../components/common/PageHeader.vue'
-import ProjectTable from '../../components/common/ProjectTable.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
+import ProjectTable from '@/components/common/ProjectTable.vue'
 import { BrowserProvider } from 'ethers'
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import WalletRecoveryDialog from '../../components/common/WalletRecoveryDialog.vue'
-import { useDapp } from '../../composables/useDapp.js'
-import { chainId, getContracts, projectIdOf, readProjectPage } from '../../contracts/milelock.js'
+import WalletRecoveryDialog from '@/components/common/WalletRecoveryDialog.vue'
+import { useDapp } from '@/composables/useDapp.js'
+import { chainId, getContracts, projectIdOf, readProjectPage } from '@/contracts/milelock.js'
 
 const { t } = useI18n({ useScope: 'global' })
 const router = useRouter()

@@ -1,12 +1,12 @@
 <script setup>
-import PageHeader from '../../components/common/PageHeader.vue'
-import WalletAddress from '../../components/common/WalletAddress.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
+import WalletAddress from '@/components/common/WalletAddress.vue'
 import { formatEther, BrowserProvider, isError, isAddress, ZeroAddress } from 'ethers'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { getProjectProfile, saveProjectProfile } from '../../api/projects.js'
-import { sessionUser } from '../../api/session.js'
+import { getProjectProfile, saveProjectProfile } from '@/api/projects.js'
+import { sessionUser } from '@/api/session.js'
 import {
   chainId,
   createdProjectId,
@@ -16,13 +16,13 @@ import {
   readProject,
   roleOf,
   states,
-} from '../../contracts/milelock.js'
-import { milestoneTerms, projectParticipants, WorkspaceInputError } from './inputs.js'
+} from '@/contracts/milelock.js'
+import { milestoneTerms, projectParticipants, WorkspaceInputError } from '@/utils/inputs.js'
 import MilestoneActions from './MilestoneActions.vue'
-import { formatUnixSeconds } from '../../utils/dateTime.js'
+import { formatUnixSeconds } from '@/utils/dateTime.js'
 import TermsFields from './TermsFields.vue'
-import { useDapp } from '../../composables/useDapp.js'
-import WalletRecoveryDialog from '../../components/common/WalletRecoveryDialog.vue'
+import { useDapp } from '@/composables/useDapp.js'
+import WalletRecoveryDialog from '@/components/common/WalletRecoveryDialog.vue'
 
 const { t, locale } = useI18n({ useScope: 'global' })
 const {

@@ -2,9 +2,9 @@
 import { formatEther } from 'ethers'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { dateFromUnixSeconds, formatUnixSeconds } from '../../utils/dateTime.js'
-import { states } from '../../contracts/milelock.js'
-import { milestoneTerms } from './inputs.js'
+import { dateFromUnixSeconds, formatUnixSeconds } from '@/utils/dateTime.js'
+import { states } from '@/contracts/milelock.js'
+import { milestoneTerms } from '@/utils/inputs.js'
 import TermsFields from './TermsFields.vue'
 
 const props = defineProps({

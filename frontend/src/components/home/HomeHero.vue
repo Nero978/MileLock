@@ -40,7 +40,7 @@ const router = useRouter()
   --ml-hero-muted: #c1cfe4;
   background:
     linear-gradient(90deg, rgb(3 13 26 / 82%), rgb(3 13 26 / 46%)),
-    url('../../assets/images/hero.png') center / cover;
+    url('@/assets/images/hero.png') center / cover;
   color: var(--ml-hero-text);
 }
 

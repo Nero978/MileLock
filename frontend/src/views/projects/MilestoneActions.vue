@@ -2,10 +2,10 @@
 import { ZeroHash, formatEther } from 'ethers'
 import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { formatUnixSeconds } from '../../utils/dateTime.js'
+import { formatUnixSeconds } from '@/utils/dateTime.js'
 import ChangeOrders from './ChangeOrders.vue'
-import { states } from '../../contracts/milelock.js'
-import { toAmount, toHash } from './inputs.js'
+import { states } from '@/contracts/milelock.js'
+import { toAmount, toHash } from '@/utils/inputs.js'
 
 const props = defineProps({
   tab: { type: String, required: true },

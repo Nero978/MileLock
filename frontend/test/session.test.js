@@ -27,9 +27,9 @@ test('restores the profile once, replaces legacy access, retries one 401 and log
     delete globalThis.window
   })
 
-  const { api } = await import('../src/api/client.js')
+  const { api } = await import('@/api/client.js')
   const { getAuthSession, logoutSession, sessionUser, syncSessionFromStorage } =
-    await import('../src/api/session.js')
+    await import('@/api/session.js')
   const user = { id: 1, wallet_address: '0x123', nickname: 'MileLock', email: null }
   const calls = []
   t.mock.property(api.defaults, 'adapter', async (config) => {

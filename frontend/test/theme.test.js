@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createPinia, storeToRefs } from 'pinia'
-import { useThemeStore } from '../src/stores/theme.js'
+import { useThemeStore } from '@/stores/theme.js'
 
 function browser(t, { saved = null, dark = false, blocked = false } = {}) {
   const listeners = {}

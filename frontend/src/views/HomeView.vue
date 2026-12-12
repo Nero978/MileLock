@@ -1,7 +1,7 @@
 <script setup>
-import HomeHero from '../components/home/HomeHero.vue'
-import HomeFeatures from '../components/home/HomeFeatures.vue'
-import HomeProcess from '../components/home/HomeProcess.vue'
+import HomeHero from '@/components/home/HomeHero.vue'
+import HomeFeatures from '@/components/home/HomeFeatures.vue'
+import HomeProcess from '@/components/home/HomeProcess.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n({ useScope: 'global' })
 </script>

@@ -14,9 +14,9 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test test/*.test.js",
+    "test": "node --import ./test/register.js --test test/*.test.js",
     "worker:check": "node --test test/worker.test.js && wrangler deploy --dry-run",
-    "test:i18n": "node --test test/i18n.test.js"
+    "test:i18n": "node --import ./test/register.js --test test/i18n.test.js"
   },
   "dependencies": {
     "axios": "^1.22.0",

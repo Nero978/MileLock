@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useSidebarStore } from '../../stores/sidebar.js'
+import { useSidebarStore } from '@/stores/sidebar.js'
 
 const { t } = useI18n({ useScope: 'global' })
 const sidebar = useSidebarStore()

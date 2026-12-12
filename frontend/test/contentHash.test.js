@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { canonicalValues, contentHash } from '../src/utils/contentHash.js'
+import { canonicalValues, contentHash } from '@/utils/contentHash.js'
 
 const sample = {
   name: 'Website redesign',

@@ -1,11 +1,11 @@
 <script setup>
-import PageHeader from '../components/common/PageHeader.vue'
-import ProjectTable from '../components/common/ProjectTable.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
+import ProjectTable from '@/components/common/ProjectTable.vue'
 import { formatEther, BrowserProvider, isError } from 'ethers'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import WalletRecoveryDialog from '../components/common/WalletRecoveryDialog.vue'
-import { useDapp } from '../composables/useDapp.js'
+import WalletRecoveryDialog from '@/components/common/WalletRecoveryDialog.vue'
+import { useDapp } from '@/composables/useDapp.js'
 import {
   chainId,
   explorer,
@@ -13,7 +13,7 @@ import {
   readProjectPage,
   readRecentTasks,
   roleOf,
-} from '../contracts/milelock.js'
+} from '@/contracts/milelock.js'
 
 const { t } = useI18n({ useScope: 'global' })
 const {

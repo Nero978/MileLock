@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readProjectPage, readRecentTasks, states } from '../src/contracts/milelock.js'
+import { readProjectPage, readRecentTasks, states } from '@/contracts/milelock.js'
 
 test('paginates projects without repeating project IDs', async () => {
   const registry = {

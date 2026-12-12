@@ -1,56 +1,56 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { createAuthGuard } from './guards.js'
-import { getAuthSession } from '../composables/useDapp.js'
+import { getAuthSession } from '@/composables/useDapp.js'
 
-const workspace = () => import('../views/projects/ProjectWorkspaceView.vue')
+const workspace = () => import('@/views/projects/ProjectWorkspaceView.vue')
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
-      component: () => import('../layouts/WebLayout.vue'),
+      component: () => import('@/layouts/WebLayout.vue'),
       children: [
         {
           path: '',
           name: 'home',
-          component: () => import('../views/HomeView.vue'),
+          component: () => import('@/views/HomeView.vue'),
           meta: { titleKey: 'ui.home' },
         },
         {
           path: 'login',
           name: 'login',
-          component: () => import('../views/LoginView.vue'),
+          component: () => import('@/views/LoginView.vue'),
           meta: { titleKey: 'login.title' },
         },
         {
           path: 'status',
           name: 'status',
-          component: () => import('../views/StatusView.vue'),
+          component: () => import('@/views/StatusView.vue'),
           meta: { titleKey: 'status.title' },
         },
         {
           path: ':pathMatch(.*)*',
           name: 'not-found',
-          component: () => import('../views/NotFoundView.vue'),
+          component: () => import('@/views/NotFoundView.vue'),
           meta: { titleKey: 'ui.notFound' },
         },
       ],
     },
     {
       path: '/',
-      component: () => import('../layouts/AppLayout.vue'),
+      component: () => import('@/layouts/AppLayout.vue'),
       meta: { requiresAuth: true },
       children: [
         {
           path: 'dashboard',
           name: 'dashboard',
-          component: () => import('../views/DashboardView.vue'),
+          component: () => import('@/views/DashboardView.vue'),
           meta: { titleKey: 'dashboard.title' },
         },
         {
           path: 'projects',
           name: 'projects',
-          component: () => import('../views/projects/ProjectListView.vue'),
+          component: () => import('@/views/projects/ProjectListView.vue'),
           meta: { titleKey: 'ui.projects' },
           beforeEnter: (to) =>
             typeof to.query.project === 'string' && /^[1-9][0-9]*$/.test(to.query.project)
@@ -72,7 +72,7 @@ export const router = createRouter({
         {
           path: 'wallet',
           name: 'wallet',
-          component: () => import('../views/WalletView.vue'),
+          component: () => import('@/views/WalletView.vue'),
           meta: { titleKey: 'wallet.title' },
         },
       ],

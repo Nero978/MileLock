@@ -1,10 +1,10 @@
 <script setup>
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getProjectProfile } from '../../api/projects.js'
-import { chainId, roleOf } from '../../contracts/milelock.js'
-import { useDapp } from '../../composables/useDapp.js'
-import { useSidebarStore } from '../../stores/sidebar.js'
+import { getProjectProfile } from '@/api/projects.js'
+import { chainId, roleOf } from '@/contracts/milelock.js'
+import { useDapp } from '@/composables/useDapp.js'
+import { useSidebarStore } from '@/stores/sidebar.js'
 const props = defineProps({
   projects: { type: Array, required: true },
   loading: Boolean,

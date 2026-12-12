@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { useSidebarStore } from '../../stores/sidebar.js'
+import { useSidebarStore } from '@/stores/sidebar.js'
 import {
   InfoCircleIcon,
   AddCircleIcon,

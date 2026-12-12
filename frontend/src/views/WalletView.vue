@@ -2,11 +2,11 @@
 import { formatEther, BrowserProvider } from 'ethers'
 import { ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { chainId, getContracts } from '../contracts/milelock.js'
-import { useDapp } from '../composables/useDapp.js'
-import WalletCard from '../components/common/WalletCard.vue'
-import PageHeader from '../components/common/PageHeader.vue'
-import WalletAddress from '../components/common/WalletAddress.vue'
+import { chainId, getContracts } from '@/contracts/milelock.js'
+import { useDapp } from '@/composables/useDapp.js'
+import WalletCard from '@/components/common/WalletCard.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
+import WalletAddress from '@/components/common/WalletAddress.vue'
 const { t } = useI18n()
 const {
   account,

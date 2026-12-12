@@ -7,8 +7,8 @@ import {
   syncSessionFromStorage,
   verifyWallet,
   walletChallenge,
-} from '../api/session.js'
-import { chainId, isDeployment } from '../contracts/milelock.js'
+} from '@/api/session.js'
+import { chainId, isDeployment } from '@/contracts/milelock.js'
 
 import { getWalletIssue } from './walletIssue.js'
 

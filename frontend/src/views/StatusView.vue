@@ -1,6 +1,6 @@
 <script setup>
-import PageHeader from '../components/common/PageHeader.vue'
-import { api } from '../api/client.js'
+import PageHeader from '@/components/common/PageHeader.vue'
+import { api } from '@/api/client.js'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
