@@ -19,18 +19,6 @@ body {
   background: var(--td-bg-color-container);
   border-bottom: 1px solid var(--td-component-border);
 }
-.navigation {
-  min-height: 4rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding-block: 0.5rem;
-}
-.navigation .brand {
-  line-height: 0;
-}
 .intro {
   margin-block: clamp(2rem, 7vw, 5rem) 2rem;
 }
@@ -55,20 +43,6 @@ body {
 .deployment-card dd {
   margin: 0 0 0.75rem;
 }
-.navigation-actions {
-  display: flex;
-  align-items: center;
-}
-.navigation-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-}
-.site-menu {
-  width: auto;
-}
-
 .workspace-link {
   display: inline-block;
   color: var(--td-brand-color);

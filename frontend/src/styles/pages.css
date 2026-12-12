@@ -281,9 +281,6 @@ html[theme-mode='dark'] .auth-page {
   font-size: 1.75rem;
 }
 @media (max-width: 1100px) {
-  .status-link {
-    display: none;
-  }
   .workspace-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -292,17 +289,6 @@ html[theme-mode='dark'] .auth-page {
   }
 }
 @media (max-width: 760px) {
-  .header-inner {
-    flex-wrap: wrap;
-    padding: 0.75rem 1rem;
-  }
-  .navigation-actions {
-    gap: 0.25rem;
-    flex-wrap: nowrap;
-  }
-  .navigation-actions > .nav-link {
-    display: none;
-  }
   .app-frame {
     display: block;
   }
