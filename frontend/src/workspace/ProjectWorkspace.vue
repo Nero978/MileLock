@@ -363,3 +363,95 @@ function addMilestone({ validateResult }) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.workspace-layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  padding-bottom: 2rem;
+}
+.workspace-sidebar,
+.workspace-detail,
+.workspace-layout :deep(.workspace-form) {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.workspace-layout :deep(.workspace-form) {
+  margin-block: 0.75rem;
+}
+.workspace-layout :deep(.workspace-form .t-form__item),
+.milestone-picker {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.workspace-layout :deep(.workspace-form .t-input),
+.workspace-layout :deep(.workspace-form .t-textarea),
+.workspace-layout :deep(.workspace-form .t-date-picker),
+.workspace-layout :deep(.workspace-form .t-select),
+.workspace-layout :deep(.milestone-picker .t-select) {
+  width: 100%;
+  min-width: 0;
+}
+.workspace-layout :deep(.workspace-form .t-button) {
+  justify-self: start;
+}
+.workspace-layout :deep(.workspace-form h3),
+.workspace-layout :deep(.input-hint) {
+  margin: 0;
+}
+.workspace-layout :deep(.form-columns) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.workspace-layout :deep(.workspace-actions) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.workspace-layout :deep(.input-hint) {
+  font-size: 0.875rem;
+  color: var(--td-text-color-secondary);
+}
+.transaction-link {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+}
+.project-list {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 0;
+}
+.project-list a {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+.project-roles dd {
+  margin: 0 0 0.5rem;
+}
+.project-roles dt {
+  font-weight: 650;
+}
+.milestone-picker {
+  margin-top: 1rem;
+}
+
+@media (max-width: 1100px) {
+  .workspace-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 44rem) {
+  .workspace-layout :deep(.form-columns) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

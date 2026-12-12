@@ -11,3 +11,9 @@ const { t } = useI18n({ useScope: 'global' })
   </section>
   <div class="wallet-page"><WalletCard /></div>
 </template>
+
+<style scoped>
+.wallet-page {
+  max-width: 40rem;
+}
+</style>

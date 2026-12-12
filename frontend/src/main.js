@@ -5,9 +5,7 @@ import { createAppI18n, localeStorageKey, resolveLocale } from './i18n/index.js'
 import { router } from './router/index.js'
 import { initializeTheme } from './composables/useTheme.js'
 import './styles/theme.css'
-import './styles/base.css'
-import './styles/layouts.css'
-import './styles/pages.css'
+import './styles/common.css'
 
 initializeTheme()
 
@@ -31,7 +29,7 @@ watch(i18n.global.locale, (locale) => {
 
 function updateTitle() {
   const key = router.currentRoute.value.meta.titleKey
-  document.title = key ? `${i18n.global.t(key)} · MileLock` : 'MileLock'
+  document.title = key ? `${i18n.global.t(key)} - MileLock` : 'MileLock'
 }
 router.afterEach(updateTitle)
 watch(i18n.global.locale, updateTitle)

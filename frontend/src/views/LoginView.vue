@@ -53,3 +53,79 @@ watch(
     </div>
   </section>
 </template>
+
+<style scoped>
+.auth-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4rem;
+  align-items: center;
+  padding: 5rem max(2rem, calc((100vw - 1100px) / 2));
+  background:
+    linear-gradient(rgb(255 255 255 / 72%), rgb(255 255 255 / 88%)),
+    url('../assets/images/login.png') center / cover;
+  min-height: 70svh;
+  box-sizing: border-box;
+}
+html[theme-mode='dark'] .auth-page {
+  background-image:
+    linear-gradient(rgb(12 17 27 / 86%), rgb(12 17 27 / 94%)), url('../assets/images/login.png');
+}
+.auth-story h2 {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  margin-block: 1.25rem;
+}
+.auth-story > p {
+  color: var(--td-text-color-secondary);
+  line-height: 1.8;
+}
+.login-page {
+  width: 100%;
+  max-width: 30rem;
+  margin: 0;
+  min-width: 0;
+}
+.login-page :deep(.t-card) {
+  border-radius: var(--ml-radius);
+  box-shadow: var(--td-shadow-2);
+}
+.login-intro {
+  margin-bottom: 1.5rem;
+  text-align: left;
+}
+.login-intro h1 {
+  margin-bottom: 0.5rem;
+  font-size: 1.75rem;
+}
+
+.login-intro p,
+.login-note {
+  color: var(--td-text-color-secondary);
+  line-height: 1.6;
+}
+.login-note {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 760px) {
+  .auth-page {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 2.5rem 1rem;
+    gap: 2rem;
+  }
+  .auth-story {
+    max-width: 30rem;
+    margin: auto;
+  }
+  .auth-story h2 {
+    font-size: 2rem;
+  }
+  .login-page {
+    margin: auto;
+  }
+}
+</style>

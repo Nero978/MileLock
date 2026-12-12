@@ -40,3 +40,9 @@ onMounted(checkStatus)
     </Card>
   </div>
 </template>
+
+<style scoped>
+.status-page {
+  padding-bottom: 4rem;
+}
+</style>

@@ -1,0 +1,85 @@
+body {
+  margin: 0;
+  color: var(--td-text-color-primary);
+  background: var(--td-bg-color-page);
+  font-family: system-ui, sans-serif;
+}
+
+.shell {
+  width: min(var(--ml-content-width), calc(100% - 3rem));
+  margin-inline: auto;
+}
+
+.intro {
+  margin-block: clamp(2rem, 7vw, 5rem) 2rem;
+}
+.intro h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  letter-spacing: -0.045em;
+}
+.intro p {
+  color: var(--td-text-color-secondary);
+}
+.wallet-address {
+  overflow-wrap: anywhere;
+  font-family: monospace;
+}
+
+.skip-link {
+  position: fixed;
+  top: -5rem;
+  left: 1rem;
+  z-index: 200;
+  padding: 1rem;
+  background: var(--td-bg-color-container);
+}
+.skip-link:focus {
+  top: 1rem;
+}
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.primary-link {
+  display: inline-flex;
+  padding: 0.875rem 1.25rem;
+  border-radius: 8px;
+  background: var(--td-brand-color);
+  color: var(--td-text-color-anti);
+  text-decoration: none;
+  font-weight: 600;
+}
+.primary-link:hover {
+  background: var(--td-brand-color-hover);
+}
+
+a {
+  color: var(--td-brand-color);
+  text-underline-offset: 4px;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--td-brand-color);
+  outline-offset: 4px;
+}
+
+@media (max-width: 760px) {
+  .shell {
+    width: calc(100% - 2rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
