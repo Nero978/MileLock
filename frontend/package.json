@@ -19,7 +19,9 @@
     "test:i18n": "node --test test/i18n.test.js"
   },
   "dependencies": {
+    "axios": "^1.22.0",
     "ethers": "^6.17.0",
+    "pinia": "^3.0.4",
     "tdesign-icons-vue-next": "^0.4.12",
     "tdesign-vue-next": "^1.18.0",
     "vue": "^3.5.0",

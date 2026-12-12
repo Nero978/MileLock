@@ -1,15 +1,18 @@
 <script setup>
+import { storeToRefs } from 'pinia'
 import { Button, Dropdown, HeadMenu, MenuItem } from 'tdesign-vue-next'
 import { DesktopIcon, MoonIcon, SunnyIcon, TranslateIcon } from 'tdesign-icons-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { localeOptions } from '../../i18n/index.js'
 import { useDapp } from '../../workspace/useDapp.js'
-import { useTheme } from '../../composables/useTheme.js'
+import { useThemeStore } from '../../stores/theme.js'
 import { computed } from 'vue'
 const { locale, t } = useI18n({ useScope: 'global' })
 const { authenticated, signOut } = useDapp()
-const { setting, setTheme } = useTheme()
+const themeStore = useThemeStore()
+const { setting } = storeToRefs(themeStore)
+const { setTheme } = themeStore
 const route = useRoute()
 const router = useRouter()
 const activeMenu = computed(() => {

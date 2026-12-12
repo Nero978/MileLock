@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import 'vue'
+import { createPinia, storeToRefs } from 'pinia'
+import { useThemeStore } from '../src/stores/theme.js'
 
 function browser(t, { saved = null, dark = false, blocked = false } = {}) {
   const listeners = {}
@@ -37,6 +38,7 @@ function browser(t, { saved = null, dark = false, blocked = false } = {}) {
       },
     },
   }
+  fixtures.window.localStorage = fixtures.localStorage
   for (const [key, value] of Object.entries(fixtures)) {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, key)
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true })
@@ -48,10 +50,12 @@ function browser(t, { saved = null, dark = false, blocked = false } = {}) {
   return { listeners, media, attrs, storage }
 }
 
-test('persists explicit appearance, follows system changes and syncs other tabs', async (t) => {
+test('persists explicit appearance, follows system changes and syncs other tabs', (t) => {
   const env = browser(t, { saved: 'dark' })
-  const { useTheme } = await import('../src/composables/useTheme.js?preferences')
-  const { setting, theme, setTheme } = useTheme()
+  const store = useThemeStore(createPinia())
+  store.initialize()
+  const { setting, theme } = storeToRefs(store)
+  const { setTheme } = store
   assert.equal(theme.value, 'dark')
   assert.equal(env.attrs.get('theme-mode'), 'dark')
   setTheme('light')
@@ -72,10 +76,12 @@ test('persists explicit appearance, follows system changes and syncs other tabs'
   assert.equal(setting.value, 'dark')
 })
 
-test('appearance still works when browser storage is blocked', async (t) => {
+test('appearance still works when browser storage is blocked', (t) => {
   browser(t, { blocked: true, dark: true })
-  const { useTheme } = await import('../src/composables/useTheme.js?blocked')
-  const { setting, theme, setTheme } = useTheme()
+  const store = useThemeStore(createPinia())
+  store.initialize()
+  const { setting, theme } = storeToRefs(store)
+  const { setTheme } = store
   assert.equal(setting.value, 'auto')
   assert.equal(theme.value, 'dark')
   assert.doesNotThrow(() => setTheme('light'))

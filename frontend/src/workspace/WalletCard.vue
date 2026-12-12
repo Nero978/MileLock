@@ -18,7 +18,7 @@ const {
   switching,
   connectWallet,
   switchToSepolia,
-  authenticated,
+  walletMatchesSession,
   signingIn,
   signIn,
   signOut,
@@ -31,7 +31,7 @@ const {
       <p class="wallet-address">{{ account }}</p>
       <div v-if="onSepolia">
         <p>{{ t('wallet.connected') }}</p>
-        <Button v-if="authenticated" variant="outline" @click="signOut">
+        <Button v-if="walletMatchesSession" variant="outline" @click="signOut">
           {{ t('work.auth.signOut') }}
         </Button>
         <Button v-else :loading="signingIn" @click="signIn">

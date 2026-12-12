@@ -1,31 +1,18 @@
 import { hexlify, toUtf8Bytes } from 'ethers'
 import { computed, inject, onMounted, onUnmounted, provide, ref } from 'vue'
+import {
+  getAuthSession,
+  logoutSession,
+  sessionUser,
+  syncSessionFromStorage,
+  verifyWallet,
+  walletChallenge,
+} from '../api/session.js'
 import { chainId, isDeployment } from './contracts.js'
 
 const dappKey = Symbol('milelock')
 
-async function authRequest(path, body) {
-  const response = await fetch('/api/auth/' + path, {
-    cache: 'no-store',
-    ...(body === undefined
-      ? {}
-      : {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        }),
-  })
-  if (!response.ok) {
-    const error = new Error('Wallet login request failed')
-    error.status = response.status
-    throw error
-  }
-  return response.status === 204 ? null : response.json()
-}
-
-export function getAuthSession() {
-  return authRequest('session')
-}
+export { getAuthSession }
 
 export function provideDapp() {
   const wallet = window.ethereum
@@ -34,11 +21,13 @@ export function provideDapp() {
   const walletMessage = ref('')
   const connecting = ref(false)
   const switching = ref(false)
-  const sessionAddress = ref(null)
-  let sessionVersion = 0
   const signingIn = ref(false)
-  const authenticated = computed(() =>
-    Boolean(account.value && sessionAddress.value?.toLowerCase() === account.value.toLowerCase()),
+  const authenticated = computed(() => Boolean(sessionUser.value))
+  const walletMatchesSession = computed(() =>
+    Boolean(
+      account.value &&
+      sessionUser.value?.wallet_address?.toLowerCase() === account.value.toLowerCase(),
+    ),
   )
   const deployment = ref(null)
   const loadingDeployment = ref(true)
@@ -49,22 +38,20 @@ export function provideDapp() {
     const address = account.value
     if (!address || !onSepolia.value || signingIn.value) return
     signingIn.value = true
-    const version = ++sessionVersion
     try {
-      const { nonce, message } = await authRequest('challenge', { address })
+      const { nonce, message } = await walletChallenge(address)
       if (account.value !== address || !onSepolia.value) return
       const signature = await wallet.request({
         method: 'personal_sign',
         params: [hexlify(toUtf8Bytes(message)), address],
       })
       if (account.value !== address || !onSepolia.value) return
-      const session = await authRequest('verify', { nonce, signature })
-      if (version === sessionVersion) sessionAddress.value = session.address
+      await verifyWallet({ nonce, signature })
     } catch (error) {
       walletMessage.value =
         error?.code === 4001
           ? 'work.auth.declined'
-          : error?.status === 503
+          : error?.response?.status === 503
             ? 'work.auth.unavailable'
             : 'work.auth.failed'
     } finally {
@@ -73,10 +60,8 @@ export function provideDapp() {
   }
 
   async function signOut() {
-    const version = ++sessionVersion
     try {
-      await authRequest('logout', {})
-      if (version === sessionVersion) sessionAddress.value = null
+      await logoutSession()
       walletMessage.value = ''
     } catch {
       walletMessage.value = 'work.auth.failed'
@@ -141,12 +126,8 @@ export function provideDapp() {
 
   onMounted(async () => {
     void loadDeployment()
-    const version = sessionVersion
-    void getAuthSession()
-      .then((session) => {
-        if (version === sessionVersion) sessionAddress.value = session.address
-      })
-      .catch(() => {})
+    window.addEventListener('storage', syncSessionFromStorage)
+    void getAuthSession().catch(() => {})
     if (!wallet) return
     wallet.on?.('accountsChanged', updateAccount)
     wallet.on?.('chainChanged', updateNetwork)
@@ -163,6 +144,7 @@ export function provideDapp() {
   })
 
   onUnmounted(() => {
+    window.removeEventListener('storage', syncSessionFromStorage)
     wallet?.removeListener?.('accountsChanged', updateAccount)
     wallet?.removeListener?.('chainChanged', updateNetwork)
   })
@@ -179,6 +161,7 @@ export function provideDapp() {
     deployment,
     loadingDeployment,
     authenticated,
+    walletMatchesSession,
     signingIn,
     signIn,
     signOut,

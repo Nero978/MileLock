@@ -19,7 +19,7 @@ MileLock 是面向小企业和自由职业者的里程碑付款托管课程项�
 ```bash
 cd backend
 uv sync --locked
-cp .env.example .env # 填写你自己的 MySQL 参数后继续
+cp .env.example .env # 填写 MySQL 参数与 AUTH_JWT_SECRET 后继续
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```

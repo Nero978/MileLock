@@ -1,15 +1,17 @@
 import os
+import secrets
+import time
 import unittest
 from unittest.mock import patch
 
+import jwt
 from eth_account import Account
 from eth_account.messages import encode_defunct
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, update
+from sqlalchemy import create_engine, func, select, update
 from sqlalchemy.pool import StaticPool
 
-from app.auth import SESSION_COOKIE
-from app.db import get_engine, metadata, wallet_challenges
+from app.db import get_engine, metadata, users, wallet_challenges
 from app.main import app
 from app.settings import Settings
 
@@ -24,7 +26,8 @@ class WalletAuthTest(unittest.TestCase):
             )
             metadata.create_all(self.engine)
             self.addCleanup(self.engine.dispose)
-        settings = Settings(auth_origin="https://demo.milelock.test", auth_cookie_secure=True)
+        self.secret = secrets.token_hex(32)
+        settings = Settings(auth_origin="https://demo.milelock.test", auth_jwt_secret=self.secret)
         self.enterContext(patch("app.auth.get_engine", return_value=self.engine))
         self.enterContext(patch("app.auth.get_settings", return_value=settings))
         self.client = self.enterContext(
@@ -41,24 +44,71 @@ class WalletAuthTest(unittest.TestCase):
         signature = (signer or self.wallet).sign_message(encode_defunct(text=challenge["message"]))
         return {"nonce": challenge["nonce"], "signature": "0x" + bytes(signature.signature).hex()}
 
-    def test_sign_in_replay_and_sign_out(self):
+    def login(self):
+        challenge = self.start_challenge()
+        result = self.client.post("/api/auth/verify", json=self.payload(challenge))
+        self.assertEqual(result.status_code, 200, result.text)
+        return result.json()
+
+    def claims(self, token):
+        return jwt.decode(
+            token, self.secret, algorithms=["HS256"], audience="https://demo.milelock.test"
+        )
+
+    def session(self, access):
+        return self.client.get(
+            "/api/auth/session", headers={"Authorization": f"Bearer {access}"}
+        ).json()
+
+    def test_registers_once_and_returns_profile(self):
         challenge = self.start_challenge()
         self.assertIn("Chain ID: 11155111", challenge["message"])
         self.assertIn("URI: https://demo.milelock.test", challenge["message"])
         payload = self.payload(challenge)
         result = self.client.post("/api/auth/verify", json=payload)
-        self.assertEqual(result.status_code, 200)
-        self.assertIn("HttpOnly", result.headers["set-cookie"])
-        self.assertIn("Secure", result.headers["set-cookie"])
-        session_token = self.client.cookies[SESSION_COOKIE]
-        self.assertEqual(
-            self.client.get("/api/auth/session").json()["address"], self.wallet.address
-        )
+        self.assertEqual(result.status_code, 200, result.text)
+        first = result.json()
+        self.assertNotIn("set-cookie", result.headers)
+        self.assertEqual(first["user"]["wallet_address"], self.wallet.address)
+        self.assertTrue(first["user"]["nickname"])
+        self.assertIsNone(first["user"]["email"])
+        self.assertEqual(self.session(first["access_token"])["user"], first["user"])
         self.assertEqual(self.client.post("/api/auth/verify", json=payload).status_code, 401)
+        self.assertEqual(self.login()["user"]["id"], first["user"]["id"])
+        with self.engine.connect() as connection:
+            count = connection.scalar(
+                select(func.count())
+                .select_from(users)
+                .where(users.c.wallet_address == self.wallet.address)
+            )
+        self.assertEqual(count, 1)
 
-        self.assertEqual(self.client.post("/api/auth/logout").status_code, 204)
-        self.client.cookies.set(SESSION_COOKIE, session_token)
-        self.assertIsNone(self.client.get("/api/auth/session").json()["address"])
+    def test_token_lifetimes_rotation_replay_and_revocation(self):
+        pair = self.login()
+        access = self.claims(pair["access_token"])
+        refresh = self.claims(pair["refresh_token"])
+        self.assertEqual(access["exp"] - access["iat"], 12 * 60 * 60)
+        self.assertEqual(refresh["exp"] - refresh["iat"], 7 * 24 * 60 * 60)
+        self.assertIsNone(self.session(pair["refresh_token"])["user"])
+        expired = jwt.encode(
+            {**access, "exp": int(time.time()) - 1}, self.secret, algorithm="HS256"
+        )
+        self.assertIsNone(self.session(expired)["user"])
+        tampered = jwt.encode(access, secrets.token_hex(32), algorithm="HS256")
+        self.assertIsNone(self.session(tampered)["user"])
+
+        old_refresh = {"refresh_token": pair["refresh_token"]}
+        result = self.client.post("/api/auth/refresh", json=old_refresh)
+        self.assertEqual(result.status_code, 200, result.text)
+        rotated = result.json()
+        self.assertNotEqual(rotated["refresh_token"], pair["refresh_token"])
+        self.assertEqual(self.claims(rotated["refresh_token"])["exp"], refresh["exp"])
+        self.assertEqual(self.client.post("/api/auth/refresh", json=old_refresh).status_code, 401)
+
+        new_refresh = {"refresh_token": rotated["refresh_token"]}
+        self.assertEqual(self.client.post("/api/auth/logout", json=new_refresh).status_code, 204)
+        self.assertIsNone(self.session(rotated["access_token"])["user"])
+        self.assertEqual(self.client.post("/api/auth/refresh", json=new_refresh).status_code, 401)
 
     def test_rejects_expired_and_wrong_signer(self):
         challenge = self.start_challenge()

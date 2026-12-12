@@ -1,4 +1,5 @@
 <script setup>
+import { api } from '../api/client.js'
 import { Button, Card, MessagePlugin } from 'tdesign-vue-next'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -11,9 +12,7 @@ async function checkStatus() {
   loading.value = true
   const pendingMessage = MessagePlugin.loading(t('status.checking'), 0)
   try {
-    const response = await fetch('/api/health', { cache: 'no-store' })
-    if (!response.ok) throw new Error('Health request failed')
-    const result = await response.json()
+    const { data: result } = await api.get('/health')
     MessagePlugin.close(pendingMessage)
     if (result.status === 'ok') MessagePlugin.success(t('status.online'))
     else MessagePlugin.warning(t('status.unexpected'))
