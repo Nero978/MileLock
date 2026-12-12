@@ -13,3 +13,5 @@ contracts/out/
 .wrangler/
 contracts/broadcast/
 frontend/public/deployment.json
+
+vsc/*
