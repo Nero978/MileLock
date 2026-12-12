@@ -1,0 +1,25 @@
+name-template: 'v$RESOLVED_VERSION'
+tag-template: 'v$RESOLVED_VERSION'
+tag-prefix: v
+categories:
+  - title: Breaking changes
+    labels: [breaking]
+  - title: Features
+    labels: [enhancement]
+  - title: Fixes
+    labels: [bug]
+  - title: Documentation
+    labels: [documentation]
+version-resolver:
+  major:
+    labels: [breaking]
+  minor:
+    labels: [enhancement]
+  patch:
+    labels: [bug, documentation]
+  default: patch
+change-template: '- $TITLE (#$NUMBER) by @$AUTHOR'
+template: |
+  ## Changes
+
+  $CHANGES

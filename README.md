@@ -60,4 +60,8 @@ npm run dev
 4. 在另一个里程碑可演示变更单或争议。变更单在首次提交交付前提出，提议方自动同意，另一方调用 `setApproval(proposalId, true)`，客户用 `applyChange(proposalId)` 激活。已托管时随交易补足差额。服务方提交交付时传入更新后的版本号。
 5. 交付后，客户或服务方可调用 `openDispute(milestoneId, evidenceHash)`。仲裁员调用 `rule(milestoneId, freelancerShare)`，客户和服务方分别提取自己的份额。
 
-当前初始化版面向本地链和测试网。浏览器界面提供钱包连接和 API 状态，合约业务流程通过 Remix 或 Foundry 验证。业务页面、MySQL 数据模型、链上事件同步和公有云部署属于后续项目开发。合约中的截止日是可查询的条款，超时后没有自动结算。
+当前版本面向本地链和测试网。浏览器界面提供钱包连接和 API 状态，合约业务流程通过 Remix 或 Foundry 验证。业务页面、MySQL 数据模型和链上事件同步属于后续项目开发。合约中的截止日是可查询的条款，超时后没有自动结算。
+
+## 发版与部署
+
+使用 [发布与部署说明](DEPLOYMENT.md) 配置 GitHub Actions、Cloudflare Workers 和 Render。合约仍按上述步骤通过 Remix 手动部署。
