@@ -31,3 +31,8 @@ export async function listTerms(params) {
   const { data } = await api.get('/content/terms', { params, milelockAuth: true })
   return data
 }
+
+export async function listActivity(params) {
+  const { data } = await api.get('/content/activity', { params, milelockAuth: true })
+  return data
+}

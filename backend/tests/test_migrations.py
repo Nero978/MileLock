@@ -17,6 +17,7 @@ LATER_REVISIONS = (
     "0005_content_versions",
     "0006_profile_email",
     "0007_term_bindings",
+    "0008_activity_bindings",
 )
 
 
@@ -48,7 +49,13 @@ class LegacySessionMigrationTest(unittest.TestCase):
         self.assertEqual(
             self.tables(),
             AUTH_TABLES
-            | {"project_profiles", "content_versions", "email_verifications", "term_bindings"},
+            | {
+                "project_profiles",
+                "content_versions",
+                "email_verifications",
+                "term_bindings",
+                "activity_bindings",
+            },
         )
         self.assertEqual(compare_metadata(self.context, metadata), [])
 

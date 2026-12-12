@@ -17,6 +17,9 @@ from eth_utils import keccak
 
 CONTENT_KINDS: dict[str, tuple[str, ...]] = {
     "milestone_terms": ("name", "scope", "acceptance", "links"),
+    "rework": ("summary", "deliveryHash"),
+    "approval": ("deliveryHash",),
+    "ruling": ("summary", "share"),
     "delivery": ("summary", "links", "notes"),
     "change_order": ("reason", "scope", "acceptance", "links"),
     "evidence": ("summary", "links", "notes"),

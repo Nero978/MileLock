@@ -40,7 +40,15 @@ class ContentHashTest(unittest.TestCase):
     def test_every_kind_has_field_order(self):
         self.assertEqual(
             set(CONTENT_KINDS),
-            {"milestone_terms", "delivery", "change_order", "evidence"},
+            {
+                "milestone_terms",
+                "delivery",
+                "change_order",
+                "evidence",
+                "rework",
+                "approval",
+                "ruling",
+            },
         )
         delivery = content_hash(
             "delivery",

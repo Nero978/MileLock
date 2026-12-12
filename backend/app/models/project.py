@@ -82,3 +82,35 @@ term_bindings = Table(
         "chain_id", "registry", "project_id", "milestone_id", "proposal_id", name="uq_term_binding"
     ),
 )
+
+activity_bindings = Table(
+    "activity_bindings",
+    metadata,
+    Column(
+        "content_id",
+        user_id_type,
+        ForeignKey("content_versions.id"),
+        primary_key=True,
+        autoincrement=False,
+    ),
+    Column("chain_id", BigInteger(), nullable=False),
+    Column("registry", String(42), nullable=False),
+    Column("project_id", String(78), nullable=False),
+    Column("milestone_id", String(78), nullable=False),
+    Column("tx", String(66), nullable=False),
+    Column("block_no", BigInteger(), nullable=False),
+    Column("tx_index", Integer(), nullable=False),
+    Column("chain_digest", String(66)),
+    Column("client_share", String(78)),
+    Column("freelancer_share", String(78)),
+    UniqueConstraint("chain_id", "tx", name="uq_activity_tx"),
+    UniqueConstraint(
+        "chain_id",
+        "registry",
+        "project_id",
+        "milestone_id",
+        "block_no",
+        "tx_index",
+        name="uq_activity_position",
+    ),
+)

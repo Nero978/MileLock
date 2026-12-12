@@ -1,4 +1,17 @@
 export default {
+  activity: {
+    history: '交付与争议记录',
+    delivery: '交付说明',
+    evidence: '证据说明',
+    rework: '返工意见',
+    approval: '验收放款',
+    ruling: '裁决说明',
+    bound: '已关联交易',
+    mismatch: '记录核对失败',
+    review: '正在验收交付 v{version}，确认后将放款。',
+    unavailable: '记录加载失败，请刷新重试。',
+    legacy: '当前交付缺少已核验的原文，验收前请核对链上摘要。',
+  },
   terms: {
     name: '里程碑名称',
     scope: '工作范围',

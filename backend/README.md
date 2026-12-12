@@ -59,7 +59,7 @@ uv run --locked python -m unittest discover -s tests
 ## 数据库表
 
 当前应用使用 `users`、`wallet_challenges`、`auth_sessions`、`project_profiles`、
-`content_versions`、`email_verifications`、`term_bindings` 七张表，另有 Alembic 管理的 `alembic_version`。
+`content_versions`、`email_verifications`、`term_bindings`、`activity_bindings` 八张表，另有 Alembic 管理的 `alembic_version`。
 
 `0003_remove_wallet_sessions` 迁移删除旧版 Cookie 认证遗留的 `wallet_sessions`。
 `0004_project_profiles` 保存链下项目名称、简介和需求；
@@ -74,3 +74,11 @@ uv run --locked python -m unittest discover -s tests
 2. 钱包交易确认后，调用 `POST /api/content/versions/{id}/confirm`，在原有参数外传入 `terms` 对象，包含 `registry` 和 `project_id`。服务端从交易输入和事件读取金额、期限、摘要及业务 ID，校验发送者和链上角色。重复确认相同绑定不会新增版本。
 3. 项目参与方可通过 `GET /api/content/terms` 查询原文，参数为 `chain_id`、`registry`、`project_id`、`milestone_id`。通用版本列表只返回当前作者的记录。ID、金额、时间戳和基础版本在绑定记录中均为十进制字符串。
 4. `proposal_id=0` 代表初始条款。其余记录对应提案，只有链上 applied 为真才计入历史，生效版本为 baseVersion + 1。当前版本、金额和截止时间以 getTerms 为准。历史摘要没有对应原文时，页面保留可用的链上信息。
+
+## 交付、返工与争议
+
+部署前执行 `uv run --locked alembic upgrade head`，新增 `0008_activity_bindings`。沿用已部署合约，无需重新部署。
+
+- 先创建内容草稿，再发送钱包交易。确认版本时传入 `activity: {registry, project_id, milestone_id}` 和交易哈希。后端核对链、合约、发送者、角色、方法、参数和事件。同一绑定可重试，重试无需二次交易。
+- `delivery` 和 `evidence` 的说明、链接、备注按 ABI 编码计算摘要，与 Delivered 或 EvidenceSubmitted 核对。`rework` 和 `approval` 绑定交易指定的原交付摘要。`ruling` 绑定 RulingIssued 及同笔交易的 Settled 事件，双方金额按 wei 字符串返回。返工意见和裁决说明仅保存在链下，合约没有记录这两种说明的摘要。
+- `GET /api/content/activity` 与条款查询使用相同的四个参数。服务端实时检查参与方权限，只返回已确认的绑定，按区块和交易位置排序。交付版本号按已归档交付排序生成。没有同步原文的历史交易不会自动补录。

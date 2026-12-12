@@ -1,4 +1,18 @@
 export default {
+  activity: {
+    history: 'Delivery and dispute history',
+    delivery: 'Delivery description',
+    evidence: 'Evidence description',
+    rework: 'Rework feedback',
+    approval: 'Delivery approved',
+    ruling: 'Ruling explanation',
+    bound: 'Linked to transaction',
+    mismatch: 'Record mismatch',
+    review: 'Reviewing delivery v{version}. Approval releases payment.',
+    unavailable: 'History unavailable. Refresh to retry.',
+    legacy:
+      'No verified original for the current delivery. Check its on-chain hash before approval.',
+  },
   terms: {
     name: 'Milestone name',
     scope: 'Scope',

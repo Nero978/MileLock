@@ -28,7 +28,12 @@ class TermContext(BaseModel):
     project_id: int = Field(gt=0, lt=2**256)
 
 
+class ActivityContext(TermContext):
+    milestone_id: int = Field(gt=0, lt=2**256)
+
+
 class ContentConfirmRequest(BaseModel):
+    activity: ActivityContext | None = None
     terms: TermContext | None = None
     chain_id: int
     contract_address: str = Field(min_length=42, max_length=42)
@@ -90,3 +95,10 @@ class BoundTerms(BaseModel):
     amount: str
     due_at: str
     content: ContentVersion
+
+
+class BoundActivity(BaseModel):
+    content: ContentVersion
+    chain_digest: str | None
+    client_share: str | None
+    freelancer_share: str | None
