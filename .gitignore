@@ -14,4 +14,4 @@ contracts/out/
 contracts/broadcast/
 frontend/public/deployment.json
 
-vsc/*
+.vscode/*
