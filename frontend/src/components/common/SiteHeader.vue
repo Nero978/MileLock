@@ -1,22 +1,34 @@
 <script setup>
+import UserAvatar from './UserAvatar.vue'
 import { storeToRefs } from 'pinia'
-import { Button, Dropdown, HeadMenu, Header, MenuItem } from 'tdesign-vue-next'
-import { DesktopIcon, MoonIcon, SunnyIcon, TranslateIcon } from 'tdesign-icons-vue-next'
+import {
+  CopyIcon,
+  DesktopIcon,
+  JumpIcon,
+  LogoutIcon,
+  MoonIcon,
+  SunnyIcon,
+  UserIcon,
+} from 'tdesign-icons-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { localeOptions } from '../../i18n/index.js'
-import { useDapp } from '../../composables/useDapp.js'
-import { useThemeStore } from '../../stores/theme.js'
-import { computed } from 'vue'
+import { localeOptions } from '@/i18n/index.js'
+import { useDapp } from '@/composables/useDapp.js'
+import { useThemeStore } from '@/stores/theme.js'
+import { shortAddress, copyAddress } from '@/utils/address.js'
+import { explorer } from '@/contracts/milelock.js'
+import { sessionUser } from '@/api/session.js'
+import { computed, h, ref } from 'vue'
 const { locale, t } = useI18n({ useScope: 'global' })
-const { authenticated, signOut } = useDapp()
+const mobileNav = ref(false)
+const { authenticated, onSepolia, walletMatchesSession, signOut } = useDapp()
 const themeStore = useThemeStore()
 const { setting } = storeToRefs(themeStore)
 const { setTheme } = themeStore
 const route = useRoute()
 const router = useRouter()
 const activeMenu = computed(() => {
-  if (route.path === '/projects' || route.path.startsWith('/projects/')) return 'projects'
+  if (route.meta.requiresAuth) return 'workspace'
   return route.name === 'status' ? 'status' : ''
 })
 const themes = computed(() =>
@@ -36,46 +48,75 @@ const languages = computed(() =>
     active: locale.value === value,
   })),
 )
+const address = computed(() => sessionUser.value?.wallet_address)
+const walletMenu = computed(() => [
+  { value: 'profile', content: t('profile.title'), prefixIcon: () => h(UserIcon) },
+  { value: 'copy', content: t('ui.copy'), prefixIcon: () => h(CopyIcon) },
+  { value: 'explore', content: t('ui.explore'), prefixIcon: () => h(JumpIcon), divider: true },
+  {
+    value: 'logout',
+    content: t('work.auth.signOut'),
+    prefixIcon: () => h(LogoutIcon),
+    theme: 'error',
+  },
+])
+function walletAction({ value }) {
+  if (value === 'profile') return router.push('/profile')
+  if (value === 'copy') return copyAddress(address.value, t)
+  if (value === 'explore')
+    return window.open(explorer + '/address/' + address.value, '_blank', 'noopener,noreferrer')
+  if (value === 'logout') return logout()
+}
 async function logout() {
   await signOut()
   if (!authenticated.value) await router.replace({ name: 'login' })
 }
 </script>
 <template>
-  <Header class="site-header" role="banner">
+  <t-header class="site-header" role="banner">
     <nav :aria-label="t('nav.main')">
-      <HeadMenu class="site-menu" expand-type="normal" :value="activeMenu">
+      <t-head-menu class="site-menu" expand-type="normal" :value="activeMenu">
         <template #logo>
+          <slot name="navigation">
+            <t-button
+              class="mobile-nav"
+              variant="text"
+              shape="square"
+              :aria-label="t('nav.main')"
+              @click="mobileNav = true"
+              ><template #icon><MenuUnfoldIcon /></template
+            ></t-button>
+          </slot>
           <RouterLink class="brand" to="/" aria-label="MileLock">
             <img src="/brand/milelock-logo.svg" alt="MileLock" width="153" height="36" />
           </RouterLink>
         </template>
 
-        <MenuItem
-          value="projects"
-          to="/projects"
+        <t-menu-item
+          value="workspace"
+          to="/dashboard"
           router-link
-          :aria-current="activeMenu === 'projects' ? 'page' : undefined"
+          :aria-current="activeMenu === 'workspace' ? 'page' : undefined"
         >
           {{ t('work.title') }}
-        </MenuItem>
-        <MenuItem
+        </t-menu-item>
+        <t-menu-item
           value="status"
           to="/status"
           router-link
           :aria-current="activeMenu === 'status' ? 'page' : undefined"
         >
           {{ t('nav.systemStatus') }}
-        </MenuItem>
+        </t-menu-item>
 
         <template #operations>
-          <Dropdown
+          <t-dropdown
             :options="themes"
             trigger="click"
             placement="bottom-right"
             @click="({ value }) => setTheme(value)"
           >
-            <Button
+            <t-button
               class="preference-button"
               variant="text"
               theme="default"
@@ -83,16 +124,16 @@ async function logout() {
               :aria-label="t('ui.theme') + ': ' + t('ui.' + setting)"
               :title="t('ui.theme') + ': ' + t('ui.' + setting)"
             >
-              <template #icon><component :is="themeIcon" :size="20" /></template>
-            </Button>
-          </Dropdown>
-          <Dropdown
+              <template #icon><component :is="themeIcon" size="20" /></template>
+            </t-button>
+          </t-dropdown>
+          <t-dropdown
             :options="languages"
             trigger="click"
             placement="bottom-right"
             @click="({ value }) => (locale = value)"
           >
-            <Button
+            <t-button
               class="preference-button"
               variant="text"
               theme="default"
@@ -100,20 +141,63 @@ async function logout() {
               :aria-label="t('nav.language')"
               :title="t('nav.language')"
             >
-              <template #icon><TranslateIcon :size="20" /></template>
-            </Button>
-          </Dropdown>
-          <Button v-if="authenticated" variant="outline" @click="logout">{{
-            t('work.auth.signOut')
-          }}</Button>
-          <Button v-else @click="router.push('/login')">{{ t('home.login') }}</Button>
+              <template #icon><TranslateIcon size="20" /></template>
+            </t-button>
+          </t-dropdown>
+          <template v-if="authenticated && address">
+            <t-tag
+              v-if="walletMatchesSession && onSepolia"
+              class="network"
+              theme="success"
+              variant="light"
+              >Sepolia</t-tag
+            >
+            <t-dropdown
+              :options="walletMenu"
+              :min-column-width="216"
+              :max-column-width="260"
+              trigger="click"
+              placement="bottom-right"
+              @click="walletAction"
+            >
+              <UserAvatar
+                :address="address"
+                size="32px"
+                class="wallet-avatar"
+                role="button"
+                tabindex="0"
+                aria-haspopup="menu"
+                :title="shortAddress(address)"
+                :aria-label="t('profile.title') + ' ' + address"
+                @keydown.enter.prevent="$event.currentTarget.click()"
+                @keydown.space.prevent="$event.currentTarget.click()"
+              />
+            </t-dropdown>
+          </template>
+          <t-button v-else @click="router.push('/login')">{{ t('home.login') }}</t-button>
         </template>
-      </HeadMenu>
+      </t-head-menu>
     </nav>
-  </Header>
+  </t-header>
+  <t-drawer
+    v-if="!$slots.navigation"
+    v-model:visible="mobileNav"
+    placement="left"
+    :header="t('nav.main')"
+    :footer="false"
+    size="min(280px,85vw)"
+  >
+    <t-menu :value="activeMenu" width="100%" @change="mobileNav = false">
+      <t-menu-item value="workspace" router-link to="/dashboard">{{ t('work.title') }}</t-menu-item>
+      <t-menu-item value="status" router-link to="/status">{{ t('nav.systemStatus') }}</t-menu-item>
+    </t-menu></t-drawer
+  >
 </template>
 
 <style scoped>
+.wallet-avatar {
+  cursor: pointer;
+}
 .site-header {
   height: auto;
   border-bottom: 1px solid var(--td-component-border);
@@ -163,32 +247,42 @@ html[theme-mode='dark'] .brand img {
   flex-shrink: 0;
   color: var(--td-text-color-secondary);
 }
-@media (max-width: 40rem) {
+.mobile-nav {
+  display: none;
+}
+@media (max-width: 960px) {
+  .network {
+    display: none;
+  }
+}
+@media (max-width: 768px) {
+  .mobile-nav {
+    display: inline-flex;
+  }
   .site-menu :deep(.t-head-menu__inner) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    height: auto;
-    padding-block: 0.5rem;
-    gap: 0.25rem 0.5rem;
+    padding-inline: 8px;
+    gap: 4px;
   }
   .site-header .site-menu :deep(.t-menu__logo:not(:empty)) {
     margin: 0;
+    min-width: 0;
+    flex: 1;
+  }
+  .site-menu :deep(.t-head-menu__inner > .t-menu) {
+    display: none;
   }
   .site-menu .brand {
-    width: min(100%, 8rem);
     min-width: 0;
+    flex-shrink: 1;
   }
   .site-menu .brand img {
-    width: 100%;
+    max-width: 100%;
+    width: 112px;
     height: auto;
   }
   .site-header .site-menu :deep(.t-menu__operations:not(:empty)) {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .site-menu :deep(.t-head-menu__inner > .t-menu) {
-    grid-column: 1 / -1;
-    flex-wrap: wrap;
+    flex-shrink: 0;
+    gap: 0;
   }
 }
 </style>

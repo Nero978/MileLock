@@ -14,8 +14,30 @@ body {
   margin-inline: auto;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .shell {
     width: calc(100% - 2rem);
   }
+}
+
+@font-face {
+  font-family: 'TCloudNumber';
+  src: url('@/assets/fonts/TCloudNumberVF.ttf') format('truetype');
+  font-weight: 300 700;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
+
+.numeric,
+.numeric input,
+.numeric-title .t-card__title,
+.t-statistic .t-statistic-content-value,
+input[inputmode='decimal'],
+input[inputmode='numeric'] {
+  font-family: 'TCloudNumber', var(--td-font-family), sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.eth-amount {
+  overflow-wrap: anywhere;
 }

@@ -1,20 +1,13 @@
 <script setup>
-import { BrowserProvider, formatEther, isError } from 'ethers'
-import {
-  Button,
-  Card,
-  Form,
-  FormItem,
-  Input,
-  MessagePlugin,
-  Paragraph,
-  Select,
-  Tag,
-  Title,
-} from 'tdesign-vue-next'
+import UserSelectInput from '@/components/common/UserSelectInput.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
+import WalletAddress from '@/components/common/WalletAddress.vue'
+import { formatEther, BrowserProvider, isError, isAddress, ZeroAddress } from 'ethers'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { getProjectProfile, saveProjectProfile } from '@/api/projects.js'
+import { sessionUser } from '@/api/session.js'
 import {
   chainId,
   createdProjectId,
@@ -22,21 +15,23 @@ import {
   getContracts,
   projectIdOf,
   readProject,
-  readRecentProjects,
   roleOf,
-} from '../../contracts/milelock.js'
-import { milestoneTerms, projectParticipants, WorkspaceInputError } from './inputs.js'
+  states,
+} from '@/contracts/milelock.js'
+import { milestoneTerms, projectParticipants, WorkspaceInputError } from '@/utils/inputs.js'
 import MilestoneActions from './MilestoneActions.vue'
+import { formatUnixSeconds } from '@/utils/dateTime.js'
 import TermsFields from './TermsFields.vue'
-import { useDapp } from '../../composables/useDapp.js'
-import WalletRecoveryDialog from '../../components/common/WalletRecoveryDialog.vue'
+import { useDapp } from '@/composables/useDapp.js'
+import WalletRecoveryDialog from '@/components/common/WalletRecoveryDialog.vue'
 
-const { t } = useI18n({ useScope: 'global' })
+const { t, locale } = useI18n({ useScope: 'global' })
 const {
   account,
   wallet,
   onSepolia,
   deployment,
+  walletReady,
   loadingDeployment,
   walletMatchesSession,
   walletIssue,
@@ -48,22 +43,34 @@ const router = useRouter()
 const canRead = computed(() => Boolean(account.value && onSepolia.value && deployment.value))
 const projectId = computed(() => projectIdOf(route.params.id ?? route.query.project))
 const project = shallowRef(null)
-const recent = shallowRef([])
-const credits = ref(0n)
 const role = computed(() => (project.value ? roleOf(project.value, account.value) : 'viewer'))
+const canViewProfile = computed(() => walletMatchesSession.value && role.value !== 'viewer')
+const canEditProfile = computed(
+  () => role.value === 'client' && walletMatchesSession.value && Boolean(sessionUser.value),
+)
+const tab = ref('overview')
 const activeMilestoneId = ref('')
+watch(
+  [projectId, () => route.query.milestone, () => route.query.tab],
+  ([, id, section]) => {
+    tab.value = section === 'disputes' ? 'disputes' : id ? 'milestones' : 'overview'
+    activeMilestoneId.value = typeof id === 'string' ? id : ''
+  },
+  { immediate: true },
+)
 const activeMilestone = computed(() => {
   const milestones = project.value?.milestones ?? []
   return milestones.find(({ id }) => String(id) === activeMilestoneId.value) ?? milestones[0]
 })
-const searchForm = reactive({ id: '' })
 const newProject = reactive({ freelancer: '', arbitrator: '' })
 const terms = ref({ amount: '', dueAt: '', scope: '' })
+const profile = reactive({ name: '', brief: '', requirements: '' })
+const profileStatus = ref('')
+const profileSaving = ref(false)
 const readStatus = ref('')
 const loading = ref(false)
 const busy = ref(false)
 const transaction = ref({ key: '', hash: '' })
-const requiredRule = computed(() => [{ required: true, message: t('form.required') }])
 const transactionTheme = computed(() => {
   if (transaction.value.key === 'work.tx.confirmed') return 'success'
   if (
@@ -76,22 +83,43 @@ const transactionTheme = computed(() => {
   if (transaction.value.key.startsWith('work.errors.')) return 'error'
   return 'info'
 })
-const projectSearchRules = computed(() => ({
-  id: [
-    { required: true, message: t('work.errors.projectId') },
-    { pattern: /^[1-9][0-9]*$/, message: t('work.errors.projectId') },
-  ],
-}))
-const milestoneOptions = computed(() =>
-  (project.value?.milestones ?? []).map(({ id }) => ({
-    label: t('work.milestoneNumber', { id: String(id) }),
-    value: String(id),
-  })),
-)
+const milestoneColumns = computed(() => [
+  { colKey: 'id', title: t('work.milestones'), minWidth: 115 },
+  { colKey: 'state', title: t('dashboard.status'), minWidth: 124 },
+  { colKey: 'amount', title: t('work.amount'), minWidth: 155 },
+  { colKey: 'dueAt', title: t('work.deadline'), minWidth: 175 },
+])
+const editing = ref(false)
+const savedProfile = ref({})
+function cancelEdit() {
+  profileStatus.value = ''
+  Object.assign(profile, savedProfile.value)
+  editing.value = false
+}
+const review = ref(null)
+watch([account, walletMatchesSession, canRead, () => route.name], () => {
+  review.value = null
+})
+const participantRules = computed(() => [
+  { required: true, trigger: 'submit', message: t('form.required') },
+  {
+    trigger: 'submit',
+    validator: (value) => isAddress(value.trim()) && value.trim() !== ZeroAddress,
+    message: t('work.errors.address'),
+  },
+  {
+    trigger: 'submit',
+    validator: (value) =>
+      account.value.toLowerCase() !== value.trim().toLowerCase() &&
+      newProject.freelancer.trim().toLowerCase() !== newProject.arbitrator.trim().toLowerCase(),
+    message: t('work.errors.participants'),
+  },
+])
 let readVersion = 0
 
 let transactionMessage
-let projectLoadingMessage
+const profileLoading = ref(false)
+let profileVersion = 0
 
 watch(
   transaction,
@@ -108,19 +136,6 @@ watch(readStatus, (key) => {
   if (key) MessagePlugin.error(t(key))
 })
 
-watch(loading, (isLoading) => {
-  if (isLoading) {
-    projectLoadingMessage = MessagePlugin.loading(t('work.loading'), 0)
-  } else if (projectLoadingMessage) {
-    MessagePlugin.close(projectLoadingMessage)
-    projectLoadingMessage = undefined
-  }
-})
-
-watch([loadingDeployment, deployment], ([isLoading, manifest]) => {
-  if (!isLoading && !manifest) MessagePlugin.warning(t('work.noDeployment'))
-})
-
 watch(
   walletIssue,
   (issue, previous) => {
@@ -133,10 +148,8 @@ async function refresh() {
   const version = ++readVersion
   readStatus.value = ''
   loading.value = false
-  if (!canRead.value) {
+  if (!canRead.value || projectId.value === null) {
     project.value = null
-    recent.value = []
-    credits.value = 0n
     return
   }
 
@@ -147,13 +160,9 @@ async function refresh() {
     const provider = new BrowserProvider(wallet, Number(chainId), { cacheTimeout: -1 })
     const contracts = getContracts(deployment.value.contracts, provider)
     const blockTag = await provider.getBlockNumber()
-    const results = await Promise.all([
-      readRecentProjects(contracts.registry, blockTag),
-      contracts.escrow.withdrawable(account.value, { blockTag }),
-      selected === null ? null : readProject(contracts, selected, blockTag),
-    ])
+    const details = await readProject(contracts, selected, blockTag)
     if (version !== readVersion) return
-    ;[recent.value, credits.value, project.value] = results
+    project.value = details
     if (projectId.value !== null && !project.value) readStatus.value = 'work.errors.projectMissing'
   } catch {
     if (version === readVersion) readStatus.value = 'work.errors.read'
@@ -164,6 +173,90 @@ async function refresh() {
 
 watch([canRead, account, projectId], refresh, { immediate: true })
 
+function resetProfile() {
+  profile.name = ''
+  profile.brief = ''
+  profile.requirements = ''
+  profileStatus.value = ''
+}
+
+async function loadProfile() {
+  editing.value = false
+  const version = ++profileVersion
+  profileLoading.value = false
+  profileStatus.value = ''
+  if (!project.value || !deployment.value || !sessionUser.value || !canViewProfile.value) {
+    resetProfile()
+    return
+  }
+  try {
+    profileLoading.value = true
+    const data = await getProjectProfile(
+      Number(chainId),
+      deployment.value.contracts.ProjectRegistry,
+      String(project.value.id),
+    )
+    if (version !== profileVersion) return
+    profile.name = data.name ?? ''
+    profile.brief = data.brief ?? ''
+    profile.requirements = data.requirements ?? ''
+    savedProfile.value = { ...profile }
+    editing.value = false
+  } catch (error) {
+    if (version !== profileVersion) return
+    resetProfile()
+    profileStatus.value =
+      error.response?.status === 401
+        ? 'work.auth.required'
+        : error.response?.status === 403
+          ? 'work.errors.unauthorized'
+          : 'work.profile.loadFailed'
+  } finally {
+    if (version === profileVersion) profileLoading.value = false
+  }
+}
+
+watch([project, deployment, sessionUser, canViewProfile], loadProfile, { immediate: true })
+
+async function saveProfile({ validateResult }) {
+  if (validateResult !== true || !canEditProfile.value || !project.value || !deployment.value) {
+    return
+  }
+  const version = profileVersion
+  profileSaving.value = true
+  profileStatus.value = ''
+  try {
+    const data = await saveProjectProfile(
+      Number(chainId),
+      deployment.value.contracts.ProjectRegistry,
+      String(project.value.id),
+      {
+        name: profile.name,
+        brief: profile.brief,
+        requirements: profile.requirements,
+      },
+    )
+    if (version !== profileVersion) return
+    profile.name = data.name ?? ''
+    profile.brief = data.brief ?? ''
+    profile.requirements = data.requirements ?? ''
+    savedProfile.value = { ...profile }
+    editing.value = false
+    MessagePlugin.success(t('work.profile.saved'))
+  } catch (error) {
+    if (version !== profileVersion) return
+    const key =
+      error.response?.status === 403
+        ? 'work.errors.unauthorized'
+        : error.response?.status === 401
+          ? 'work.auth.required'
+          : 'work.profile.saveFailed'
+    MessagePlugin.error(t(key))
+  } finally {
+    profileSaving.value = false
+  }
+}
+
 async function openProject(id) {
   const value = projectIdOf(String(id).trim())
   if (value === null) {
@@ -171,11 +264,6 @@ async function openProject(id) {
     return
   }
   await router.push({ name: 'project-detail', params: { id: String(value) } })
-}
-
-function submitProjectSearch({ validateResult }) {
-  if (validateResult !== true) return
-  return openProject(searchForm.id)
 }
 
 async function execute(operation, options = {}) {
@@ -237,13 +325,18 @@ async function execute(operation, options = {}) {
 
 function createProject({ validateResult }) {
   if (validateResult !== true) return
-  return execute(
-    ({ registry }) =>
-      registry.createProject(
-        ...projectParticipants(account.value, newProject.freelancer, newProject.arbitrator),
-      ),
-    { created: true },
-  )
+  try {
+    review.value = projectParticipants(account.value, newProject.freelancer, newProject.arbitrator)
+  } catch (error) {
+    if (error instanceof WorkspaceInputError) MessagePlugin.warning(t(error.message))
+    else throw error
+  }
+}
+function confirmCreate() {
+  const participants = review.value
+  review.value = null
+  if (participants)
+    return execute(({ registry }) => registry.createProject(...participants), { created: true })
 }
 
 function addMilestone({ validateResult }) {
@@ -255,53 +348,15 @@ function addMilestone({ validateResult }) {
 </script>
 
 <template>
-  <section class="intro workspace-intro">
-    <Title level="h1">{{
-      t(route.name === 'project-new' ? 'work.createProject' : 'work.title')
-    }}</Title>
-    <Paragraph>{{ t('work.description') }}</Paragraph>
-  </section>
+  <PageHeader :title="t(route.name === 'project-new' ? 'work.createProject' : 'work.title')" />
   <WalletRecoveryDialog v-model="recoveryVisible" />
-  <div class="workspace-layout" :class="{ 'workspace-layout--single': !canRead }">
-    <aside v-if="canRead" class="workspace-sidebar">
-      <Card :title="t('work.balances')">
-        <p>{{ t('work.withdrawable', { amount: formatEther(credits) }) }}</p>
-        <Button
-          :disabled="busy || credits === 0n || !walletMatchesSession"
-          @click="execute(({ escrow }) => escrow.withdraw())"
-        >
-          {{ t('work.withdraw') }}
-        </Button>
-      </Card>
-      <Card :title="t('work.projects')">
-        <Form
-          class="workspace-form"
-          :data="searchForm"
-          :rules="projectSearchRules"
-          @submit="submitProjectSearch"
-        >
-          <FormItem :label="t('work.projectId')" name="id">
-            <Input v-model="searchForm.id" maxlength="78" :input-props="{ inputmode: 'numeric' }" />
-          </FormItem>
-          <Button type="submit" variant="outline">{{ t('work.open') }}</Button>
-        </Form>
-        <ul v-if="recent.length" class="project-list">
-          <li v-for="item in recent" :key="String(item.id)">
-            <RouterLink :to="{ name: 'project-detail', params: { id: String(item.id) } }">
-              {{ t('work.projectNumber', { id: String(item.id) }) }}
-              <span>{{ t('work.roles.' + roleOf(item, account)) }}</span>
-            </RouterLink>
-          </li>
-        </ul>
-      </Card>
-    </aside>
-
+  <div class="workspace-layout">
     <div class="workspace-detail">
       <div v-if="walletIssue" class="wallet-recovery" role="status">
         <span>{{ t('wallet.recovery.' + walletIssue) }}</span>
-        <Button size="small" variant="outline" @click="recoveryVisible = true">
+        <t-button size="small" variant="outline" @click="recoveryVisible = true">
           {{ t('wallet.recovery.open') }}
-        </Button>
+        </t-button>
       </div>
       <p v-else-if="!loadingDeployment && !deployment">{{ t('work.noDeployment') }}</p>
       <a
@@ -314,77 +369,247 @@ function addMilestone({ validateResult }) {
         {{ t('work.tx.explorer') }}
       </a>
 
-      <template v-if="canRead">
-        <Card
+      <t-skeleton
+        v-if="loadingDeployment || !walletReady || (loading && !project)"
+        theme="article"
+        animation="gradient"
+        role="status"
+        :aria-label="t('ui.loading')"
+      />
+      <template v-else-if="canRead">
+        <t-card
           v-if="walletMatchesSession && route.name === 'project-new'"
-          :title="t('work.createProject')"
+          class="create-project-card"
         >
-          <Form class="workspace-form" :data="newProject" @submit="createProject">
-            <div class="form-columns">
-              <FormItem :label="t('work.roles.freelancer')" name="freelancer" :rules="requiredRule">
-                <Input v-model="newProject.freelancer" autocomplete="off" placeholder="0x…" />
-              </FormItem>
-              <FormItem :label="t('work.roles.arbitrator')" name="arbitrator" :rules="requiredRule">
-                <Input v-model="newProject.arbitrator" autocomplete="off" placeholder="0x…" />
-              </FormItem>
-            </div>
-            <Button type="submit" :disabled="busy">{{ t('work.createProject') }}</Button>
-          </Form>
-        </Card>
-        <Card v-if="project" :title="t('work.projectNumber', { id: String(project.id) })">
-          <template #actions>
-            <Button size="small" variant="outline" :loading="loading" @click="refresh">
-              {{ t('status.retry') }}
-            </Button>
-          </template>
-          <p>
-            <Tag theme="primary" variant="light">{{ t('work.roles.' + role) }}</Tag>
-            {{ t(project.accepted ? 'work.accepted' : 'work.awaitingAcceptance') }}
+          <t-alert theme="info" :message="t('ui.notice')" />
+          <p class="workspace-actions">
+            {{ t('work.roles.client') }} <WalletAddress :address="account" />
           </p>
-          <dl class="project-roles">
-            <template v-for="key in ['client', 'freelancer', 'arbitrator']" :key="key">
-              <dt>{{ t('work.roles.' + key) }}</dt>
-              <dd class="wallet-address">{{ project[key] }}</dd>
-            </template>
-          </dl>
-          <Form
-            v-if="walletMatchesSession && role === 'client' && !project.accepted"
-            class="workspace-form"
-            :data="terms"
-            @submit="addMilestone"
+          <t-dialog
+            :visible="!!review"
+            :header="t('ui.confirm')"
+            :confirm-btn="t('work.createProject')"
+            @close="review = null"
+            @confirm="confirmCreate"
           >
-            <h3>{{ t('work.addMilestone') }}</h3>
-            <TermsFields v-model="terms" />
-            <p class="input-hint">{{ t('work.hashNote') }}</p>
-            <Button type="submit" :disabled="busy">{{ t('work.addMilestone') }}</Button>
-          </Form>
-          <Button
-            v-if="walletMatchesSession && role === 'freelancer' && !project.accepted"
-            :disabled="busy || !project.milestoneCount"
-            @click="
-              execute(({ registry }) => registry.acceptProject(project.id, project.milestoneCount))
-            "
+            <template v-if="review"
+              ><p v-for="(field, index) in ['client', 'freelancer', 'arbitrator']" :key="field">
+                {{ t('work.roles.' + field) }}<br /><code class="wallet-address">{{
+                  [account, ...review][index]
+                }}</code>
+              </p></template
+            >
+          </t-dialog>
+          <t-form
+            :label-width="locale === 'en' ? 112 : 80"
+            :data="newProject"
+            reset-type="empty"
+            @submit="createProject"
           >
-            {{ t('work.acceptProject') }}
-          </Button>
-          <div v-if="project.milestones.length" class="milestone-picker">
-            <span>{{ t('work.milestones') }}</span>
-            <Select
-              :value="String(activeMilestone.id)"
-              :options="milestoneOptions"
-              :aria-label="t('work.milestones')"
-              @change="activeMilestoneId = $event"
+            <t-row :gutter="24">
+              <t-col v-for="field in ['freelancer', 'arbitrator']" :key="field" :span="12" :md="6">
+                <t-form-item
+                  :label="t('work.roles.' + field)"
+                  :name="field"
+                  :rules="participantRules"
+                >
+                  <UserSelectInput
+                    v-model="newProject[field]"
+                    :label="t('work.roles.' + field)"
+                    :disabled="busy"
+                    :excluded="[
+                      account,
+                      newProject[field === 'freelancer' ? 'arbitrator' : 'freelancer'],
+                    ]"
+                  />
+                </t-form-item>
+              </t-col>
+            </t-row>
+            <t-form-item>
+              <t-space break-line>
+                <t-button type="submit" :disabled="busy">{{ t('work.createProject') }}</t-button>
+                <t-button type="reset" variant="outline" :disabled="busy">
+                  {{ t('form.reset') }}
+                </t-button>
+              </t-space>
+            </t-form-item>
+          </t-form>
+        </t-card>
+        <t-card
+          v-if="project"
+          class="numeric-title"
+          :title="t('work.projectNumber', { id: String(project.id) })"
+        >
+          <template #actions>
+            <t-button
+              size="small"
+              variant="outline"
+              :disabled="editing"
+              :loading="loading"
+              @click="refresh"
+            >
+              {{ t('status.retry') }}
+            </t-button>
+          </template>
+          <p class="workspace-actions">
+            <t-tag theme="primary" variant="light">{{ t('work.roles.' + role) }}</t-tag>
+            <t-tag :theme="project.accepted ? 'success' : 'warning'" variant="light">{{
+              t(project.accepted ? 'work.accepted' : 'work.awaitingAcceptance')
+            }}</t-tag>
+          </p>
+          <t-descriptions :column="1" table-layout="auto">
+            <t-descriptions-item
+              v-for="key in ['client', 'freelancer', 'arbitrator']"
+              :key="key"
+              :label="t('work.roles.' + key)"
+              ><WalletAddress :address="project[key]"
+            /></t-descriptions-item>
+          </t-descriptions>
+          <t-tabs v-model="tab" class="project-tabs">
+            <t-tab-panel value="overview" :label="t('ui.overview')" />
+            <t-tab-panel value="milestones" :label="t('work.milestones')" />
+            <t-tab-panel value="changes" :label="t('work.changeOrders')" />
+            <t-tab-panel value="disputes" :label="t('ui.disputes')" />
+          </t-tabs>
+          <div v-show="tab === 'overview'">
+            <t-paragraph v-if="!canViewProfile"
+              >{{ t('work.milestones') }} ·
+              <span class="numeric">{{ String(project.milestoneCount) }}</span></t-paragraph
+            >
+            <t-skeleton
+              v-if="profileLoading"
+              theme="paragraph"
+              animation="gradient"
+              role="status"
+              :aria-label="t('ui.loading')"
             />
+
+            <t-alert
+              v-else-if="profileStatus && !editing"
+              theme="warning"
+              :message="t(profileStatus)"
+            />
+            <div v-else-if="canViewProfile && sessionUser && !editing">
+              <t-button v-if="canEditProfile" variant="outline" @click="editing = true"
+                >{{ t('ui.edit') }} · {{ t('work.profile.title') }}</t-button
+              >
+              <dl v-for="key in ['name', 'brief', 'requirements']" :key="key">
+                <dt>{{ t('work.profile.' + key) }}</dt>
+                <dd class="profile-text">{{ profile[key] || '—' }}</dd>
+              </dl>
+            </div>
+            <t-form
+              v-else-if="canEditProfile && editing"
+              class="workspace-form"
+              label-align="top"
+              :data="profile"
+              @submit="saveProfile"
+            >
+              <h3>{{ t('work.profile.title') }}</h3>
+              <p class="input-hint">{{ t('work.profile.hint') }}</p>
+              <t-form-item :label="t('work.profile.name')" name="name">
+                <t-input v-model="profile.name" :readonly="!canEditProfile" maxlength="120" />
+              </t-form-item>
+              <t-form-item :label="t('work.profile.brief')" name="brief">
+                <t-textarea
+                  v-model="profile.brief"
+                  :readonly="!canEditProfile"
+                  :autosize="{ minRows: 2, maxRows: 6 }"
+                  maxlength="8000"
+                />
+              </t-form-item>
+              <t-form-item :label="t('work.profile.requirements')" name="requirements">
+                <t-textarea
+                  v-model="profile.requirements"
+                  :readonly="!canEditProfile"
+                  :autosize="{ minRows: 3, maxRows: 8 }"
+                  maxlength="16000"
+                />
+              </t-form-item>
+              <t-button v-if="canEditProfile" type="submit" :loading="profileSaving">
+                {{ t('work.profile.save') }}
+              </t-button>
+              <t-button variant="text" :disabled="profileSaving" @click="cancelEdit">{{
+                t('dashboard.cancel')
+              }}</t-button>
+            </t-form>
+            <t-button
+              v-if="walletMatchesSession && role === 'freelancer' && !project.accepted"
+              :disabled="busy || !project.milestoneCount"
+              @click="
+                execute(({ registry }) =>
+                  registry.acceptProject(project.id, project.milestoneCount),
+                )
+              "
+            >
+              {{ t('work.acceptProject') }}
+            </t-button>
           </div>
-          <p v-else>{{ t('work.noMilestones') }}</p>
-        </Card>
+          <template v-if="tab !== 'overview'">
+            <t-table
+              v-if="project.milestones.length"
+              :columns="milestoneColumns"
+              :data="project.milestones"
+              row-key="id"
+              hover
+            >
+              <template #id="{ row }"
+                ><t-button
+                  size="small"
+                  :variant="activeMilestone.id === row.id ? 'base' : 'text'"
+                  :aria-pressed="activeMilestone.id === row.id"
+                  @click="activeMilestoneId = String(row.id)"
+                  >#{{ String(row.id) }}</t-button
+                ></template
+              >
+              <template #state="{ row }"
+                ><t-tag
+                  :theme="
+                    Number(row.state) === states.disputed
+                      ? 'danger'
+                      : Number(row.state) === states.settled
+                        ? 'success'
+                        : 'primary'
+                  "
+                  variant="light"
+                  >{{ t('work.states.' + Number(row.state)) }}</t-tag
+                ></template
+              >
+              <template #amount="{ row }"
+                ><span class="numeric eth-amount">{{ formatEther(row.amount) }} ETH</span></template
+              >
+              <template #dueAt="{ row }"
+                ><span class="numeric">{{ formatUnixSeconds(row.dueAt, locale) }}</span></template
+              >
+            </t-table>
+            <t-empty v-else size="small" :title="t('work.noMilestones')" />
+            <t-form
+              v-if="
+                tab === 'milestones' &&
+                walletMatchesSession &&
+                role === 'client' &&
+                !project.accepted
+              "
+              class="workspace-form"
+              label-align="top"
+              :data="terms"
+              @submit="addMilestone"
+            >
+              <h3>{{ t('work.addMilestone') }}</h3>
+              <TermsFields v-model="terms" />
+              <p class="input-hint">{{ t('work.hashNote') }}</p>
+              <t-button type="submit" :disabled="busy">{{ t('work.addMilestone') }}</t-button>
+            </t-form>
+          </template>
+        </t-card>
         <p v-else-if="route.name !== 'project-new' && !loading && !readStatus">
           {{ t('work.selectProject') }}
         </p>
 
         <MilestoneActions
-          v-if="project && activeMilestone"
-          :key="String(activeMilestone.id)"
+          v-if="project && activeMilestone && tab !== 'overview'"
+          :key="String(project.id) + ':' + String(activeMilestone.id)"
+          :tab="tab"
           :milestone="activeMilestone"
           :role="role"
           :accepted="project.accepted"
@@ -398,15 +623,13 @@ function addMilestone({ validateResult }) {
 </template>
 
 <style scoped>
-.workspace-layout {
-  display: grid;
-  grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
-  align-items: start;
-  gap: 1rem;
-  padding-bottom: 2rem;
+.create-project-card {
+  width: 100%;
+  max-width: 72rem;
+  box-sizing: border-box;
 }
-.workspace-layout.workspace-layout--single {
-  grid-template-columns: minmax(0, 1fr);
+.workspace-layout {
+  padding-bottom: 2rem;
 }
 .wallet-recovery {
   display: flex;
@@ -418,41 +641,26 @@ function addMilestone({ validateResult }) {
   background: var(--td-warning-color-light);
   border-radius: var(--td-radius-default);
 }
-.workspace-sidebar,
-.workspace-detail,
-.workspace-layout :deep(.workspace-form) {
+.workspace-detail {
   display: grid;
-  gap: 1rem;
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
 .workspace-layout :deep(.workspace-form) {
-  margin-block: 0.75rem;
+  margin-top: 20px;
 }
-.workspace-layout :deep(.workspace-form .t-form__item),
-.milestone-picker {
-  display: grid;
-  gap: 0.35rem;
-  min-width: 0;
+.project-tabs {
+  margin-block: 16px;
 }
-.workspace-layout :deep(.workspace-form .t-input),
-.workspace-layout :deep(.workspace-form .t-textarea),
-.workspace-layout :deep(.workspace-form .t-date-picker),
-.workspace-layout :deep(.workspace-form .t-select),
-.workspace-layout :deep(.milestone-picker .t-select) {
-  width: 100%;
-  min-width: 0;
-}
-.workspace-layout :deep(.workspace-form .t-button) {
-  justify-self: start;
+.profile-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 4px 0;
+  color: var(--td-text-color-secondary);
 }
 .workspace-layout :deep(.workspace-form h3),
 .workspace-layout :deep(.input-hint) {
-  margin: 0;
-}
-.workspace-layout :deep(.form-columns) {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+  margin: 0 0 12px;
 }
 .workspace-layout :deep(.workspace-actions) {
   display: flex;
@@ -468,43 +676,6 @@ function addMilestone({ validateResult }) {
   display: inline-block;
   margin-bottom: 0.75rem;
 }
-.project-list {
-  list-style: none;
-  padding: 0;
-  margin-bottom: 0;
-}
-.project-list a {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.5rem 0;
-}
-.project-roles dd {
-  margin: 0 0 0.5rem;
-}
-.project-roles dt {
-  font-weight: 650;
-}
-.milestone-picker {
-  margin-top: 1rem;
-}
-
-@media (max-width: 1100px) {
-  .workspace-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 44rem) {
-  .workspace-layout :deep(.form-columns) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.workspace-intro {
-  margin-block: 2.5rem 2rem;
-}
-
 .wallet-address {
   overflow-wrap: anywhere;
   font-family: monospace;

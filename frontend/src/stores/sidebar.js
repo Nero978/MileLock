@@ -25,7 +25,7 @@ export const useSidebarStore = defineStore('sidebar', () => {
     } catch {
       // Navigation remains available when storage is blocked.
     }
-    media = window.matchMedia('(max-width: 760px)')
+    media = window.matchMedia('(max-width: 768px)')
     updateViewport()
     media.addEventListener('change', updateViewport)
   }

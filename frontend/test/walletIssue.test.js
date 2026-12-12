@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getWalletIssue } from '../src/composables/walletIssue.js'
+import { getWalletIssue } from '@/composables/walletIssue.js'
 
 test('prompts only after wallet detection and resolves prerequisites in order', () => {
   const disconnected = { ready: true, account: '', onSepolia: false, matchesSession: false }

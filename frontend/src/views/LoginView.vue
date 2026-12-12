@@ -1,10 +1,9 @@
 <script setup>
-import { Link, MessagePlugin, Text } from 'tdesign-vue-next'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import WalletCard from '../components/common/WalletCard.vue'
-import { useDapp } from '../composables/useDapp.js'
+import WalletCard from '@/components/common/WalletCard.vue'
+import { useDapp } from '@/composables/useDapp.js'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
@@ -14,7 +13,7 @@ const redirectTo = computed(() => {
   const redirect = route.query.redirect
   return typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
     ? redirect
-    : '/projects'
+    : '/dashboard'
 })
 
 watch(
@@ -38,12 +37,8 @@ watch(
   <section class="auth-page">
     <div class="auth-story">
       <img src="/brand/milelock-icon.svg" alt="" width="72" height="72" />
-      <p class="eyebrow"><Text strong theme="secondary">MILELOCK · SEPOLIA</Text></p>
       <h2>{{ t('home.summaryTitle') }}</h2>
       <p>{{ t('home.summaryDescription') }}</p>
-      <RouterLink v-slot="{ href, navigate }" to="/" custom>
-        <Link theme="primary" :href="href" @click="navigate">{{ t('ui.backHome') }}</Link>
-      </RouterLink>
     </div>
     <div class="login-page">
       <div class="login-intro">
@@ -65,16 +60,17 @@ watch(
   padding: 5rem max(2rem, calc((100vw - 1100px) / 2));
   background:
     linear-gradient(rgb(255 255 255 / 72%), rgb(255 255 255 / 88%)),
-    url('../assets/images/login.png') center / cover;
+    url('@/assets/images/login.png') center / cover;
   min-height: 70svh;
   box-sizing: border-box;
 }
 html[theme-mode='dark'] .auth-page {
   background-image:
-    linear-gradient(rgb(12 17 27 / 86%), rgb(12 17 27 / 94%)), url('../assets/images/login.png');
+    linear-gradient(rgb(12 17 27 / 86%), rgb(12 17 27 / 94%)), url('@/assets/images/login.png');
 }
 .auth-story h2 {
-  font-size: clamp(2rem, 4vw, 3.5rem);
+  text-wrap: balance;
+  font-size: clamp(2rem, 3.5vw, 3rem);
   line-height: 1.15;
   letter-spacing: -0.04em;
   margin-block: 1.25rem;
@@ -113,7 +109,7 @@ html[theme-mode='dark'] .auth-page {
   font-size: 0.875rem;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .auth-page {
     grid-template-columns: minmax(0, 1fr);
     padding: 2.5rem 1rem;

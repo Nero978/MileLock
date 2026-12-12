@@ -30,6 +30,7 @@ class WalletAuthTest(unittest.TestCase):
             self.addCleanup(self.engine.dispose)
         self.secret = secrets.token_hex(32)
         settings = Settings(auth_origin="https://demo.milelock.test", auth_jwt_secret=self.secret)
+        self.enterContext(patch("app.routes.profile.get_settings", return_value=settings))
         self.enterContext(patch("app.routes.auth.service.get_engine", return_value=self.engine))
         self.enterContext(patch("app.routes.auth.service.get_settings", return_value=settings))
         self.enterContext(patch("app.routes.auth.dependencies.get_settings", return_value=settings))
@@ -62,6 +63,39 @@ class WalletAuthTest(unittest.TestCase):
         return self.client.get(
             "/api/auth/session", headers={"Authorization": f"Bearer {access}"}
         ).json()
+
+    def test_participant_search(self):
+        path = "/api/users/search"
+        self.assertEqual(self.client.post(path, json={"query": "Alex"}).status_code, 401)
+        session = self.login()
+        headers = {"Authorization": "Bearer " + session["access_token"]}
+        address = Account.create().address
+        nickname = "Alex" + secrets.token_hex(6)
+        email = secrets.token_hex(8) + "@example.test"
+        with self.engine.begin() as connection:
+            connection.execute(
+                users.insert().values(
+                    nickname=nickname,
+                    wallet_address=address,
+                    email=email,
+                    email_normalized=email,
+                    email_verified_at=1,
+                    created_at=1,
+                    updated_at=1,
+                )
+            )
+
+        def search(query):
+            result = self.client.post(path, headers=headers, json={"query": query})
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.headers["cache-control"], "no-store")
+            return result.json()
+
+        expected = [{"nickname": nickname, "wallet_address": address}]
+        for query in [nickname[1:].upper(), address[:16].lower(), " " + email.upper() + " "]:
+            self.assertEqual(search(query), expected)
+        for query in [" ", "%%", "__", email[:-2], self.wallet.address]:
+            self.assertEqual(search(query), [])
 
     def test_registers_once_and_returns_profile(self):
         challenge = self.start_challenge()
@@ -144,3 +178,95 @@ class WalletAuthTest(unittest.TestCase):
             headers={"Origin": "https://other.example"},
         )
         self.assertEqual(result.status_code, 403)
+
+    def test_profile_and_verified_email(self):
+        session = self.login()
+        headers = {"Authorization": "Bearer " + session["access_token"]}
+        base = "/api/users/me"
+        self.assertEqual(self.client.patch(base, json={"nickname": "abc"}).status_code, 401)
+        self.assertEqual(
+            self.client.patch(base, json={"nickname": " x "}, headers=headers).status_code, 422
+        )
+        result = self.client.patch(base, json={"nickname": " Alice "}, headers=headers)
+        self.assertEqual(result.json()["nickname"], "Alice")
+        email = secrets.token_hex(8) + "@example.test"
+        send = self.enterContext(patch("app.routes.profile.send_code"))
+
+        def post(action, **body):
+            return self.client.post(base + "/email/" + action, headers=headers, json=body)
+
+        self.assertEqual(post("code", email="bad").status_code, 422)
+        self.assertIsNone(post("code", email=email.upper()).json()["message"])
+        code = send.call_args.args[1]
+        self.assertEqual(post("code", email=email).status_code, 429)
+        self.assertEqual(post("verify", email="other@example.test", code=code).status_code, 400)
+        result = post("verify", email=email, code=code)
+        self.assertEqual(result.json()["email"], email)
+        self.assertTrue(self.session(session["access_token"])["user"]["email_verified_at"])
+        self.assertEqual(post("verify", email=email, code=code).status_code, 400)
+        with patch("app.routes.profile.time.time", return_value=time.time() + 65):
+            new = "new" + email
+            message = post("code", email=new).json()["message"]
+            self.assertIn(new, message)
+            code = send.call_args.args[1]
+            self.assertEqual(post("verify", email=new, code=code).status_code, 403)
+            signature = self.wallet.sign_message(encode_defunct(text=message)).signature
+            result = post("verify", email=new, code=code, signature="0x" + bytes(signature).hex())
+            self.assertEqual(result.json()["email"], new)
+
+    def test_email_attempts_and_expiry(self):
+        session = self.login()
+        headers = {"Authorization": "Bearer " + session["access_token"]}
+        email = secrets.token_hex(8) + "@example.test"
+        send = self.enterContext(patch("app.routes.profile.send_code"))
+
+        def post(action, **body):
+            return self.client.post(
+                "/api/users/me/email/" + action, headers=headers, json={"email": email, **body}
+            )
+
+        post("code")
+        code = send.call_args.args[1]
+        for _ in range(5):
+            self.assertEqual(
+                post("verify", code="000000" if code != "000000" else "111111").status_code, 400
+            )
+        self.assertEqual(post("verify", code=code).status_code, 400)
+        now = time.time()
+        with patch("app.routes.profile.time.time", return_value=now + 65):
+            post("code")
+        with patch("app.routes.profile.time.time", return_value=now + 370):
+            self.assertEqual(post("verify", code=send.call_args.args[1]).status_code, 400)
+
+    def test_unverified_email_is_private_and_verified_email_is_unique(self):
+        session = self.login()
+        headers = {"Authorization": "Bearer " + session["access_token"]}
+        email = secrets.token_hex(8) + "@example.test"
+        address = Account.create().address
+        with self.engine.begin() as connection:
+            connection.execute(
+                users.insert().values(
+                    nickname="Legacy",
+                    wallet_address=address,
+                    email=email,
+                    created_at=1,
+                    updated_at=1,
+                )
+            )
+        result = self.client.post("/api/users/search", json={"query": email}, headers=headers)
+        self.assertEqual(result.json(), [])
+        with self.engine.begin() as connection:
+            connection.execute(
+                users.update()
+                .where(users.c.wallet_address == address)
+                .values(email_normalized=email, email_verified_at=1)
+            )
+        with patch("app.routes.profile.send_code") as send:
+            self.client.post("/api/users/me/email/code", headers=headers, json={"email": email})
+            result = self.client.post(
+                "/api/users/me/email/verify",
+                headers=headers,
+                json={"email": email.upper(), "code": send.call_args.args[1]},
+            )
+            self.assertEqual(result.status_code, 409)
+        self.assertIsNone(self.session(session["access_token"])["user"]["email"])

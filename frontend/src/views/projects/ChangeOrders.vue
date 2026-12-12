@@ -1,11 +1,10 @@
 <script setup>
 import { formatEther } from 'ethers'
-import { Button, Card, Form } from 'tdesign-vue-next'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { dateFromUnixSeconds, formatUnixSeconds } from '../../utils/dateTime.js'
-import { states } from '../../contracts/milelock.js'
-import { milestoneTerms } from './inputs.js'
+import { dateFromUnixSeconds, formatUnixSeconds } from '@/utils/dateTime.js'
+import { states } from '@/contracts/milelock.js'
+import { milestoneTerms } from '@/utils/inputs.js'
 import TermsFields from './TermsFields.vue'
 
 const props = defineProps({
@@ -64,22 +63,29 @@ function topUp(proposal) {
 </script>
 
 <template>
-  <Card :title="t('work.changeOrders')">
+  <t-card :title="t('work.changeOrders')">
+    <p class="input-hint">{{ t('ui.changesScope') }}</p>
     <template v-if="enabled">
-      <Button variant="outline" :aria-expanded="showForm" @click="proposalForm">
+      <t-button variant="outline" :aria-expanded="showForm" @click="proposalForm">
         {{ t(showForm ? 'work.close' : 'work.propose') }}
-      </Button>
-      <Form v-if="showForm" class="workspace-form" :data="terms" @submit="propose">
+      </t-button>
+      <t-form
+        v-if="showForm"
+        class="workspace-form"
+        label-align="top"
+        :data="terms"
+        @submit="propose"
+      >
         <TermsFields v-model="terms" />
         <p class="input-hint">{{ t('work.hashNote') }}</p>
-        <Button type="submit" :disabled="busy">{{ t('work.propose') }}</Button>
-      </Form>
+        <t-button type="submit" :disabled="busy">{{ t('work.propose') }}</t-button>
+      </t-form>
     </template>
     <p v-if="!milestone.proposals.length">{{ t('work.noChanges') }}</p>
     <ul v-else class="proposal-list">
       <li v-for="proposal in milestone.proposals" :key="String(proposal.id)">
-        <strong>{{ t('work.proposalNumber', { id: String(proposal.id) }) }}</strong>
-        <p>
+        <strong class="numeric">{{ t('work.proposalNumber', { id: String(proposal.id) }) }}</strong>
+        <p class="numeric">
           {{ t(changeStatus(proposal)) }} · {{ formatEther(proposal.amount) }} ETH ·
           {{ formatUnixSeconds(proposal.dueAt, locale) }}
         </p>
@@ -92,7 +98,7 @@ function topUp(proposal) {
           {{ t(proposal.freelancerApproved ? 'work.approved' : 'work.waiting') }}
         </p>
         <div v-if="enabled && current(proposal)" class="workspace-actions">
-          <Button
+          <t-button
             variant="outline"
             :disabled="busy"
             @click="
@@ -102,8 +108,8 @@ function topUp(proposal) {
             "
           >
             {{ t(ownApproval(proposal) ? 'work.revoke' : 'work.confirmChange') }}
-          </Button>
-          <Button
+          </t-button>
+          <t-button
             v-if="role === 'client' && proposal.clientApproved && proposal.freelancerApproved"
             :disabled="busy"
             @click="
@@ -117,11 +123,11 @@ function topUp(proposal) {
                 ? t('work.applyWithTopUp', { amount: formatEther(topUp(proposal)) })
                 : t('work.applyChange')
             }}
-          </Button>
+          </t-button>
         </div>
       </li>
     </ul>
-  </Card>
+  </t-card>
 </template>
 
 <style scoped>

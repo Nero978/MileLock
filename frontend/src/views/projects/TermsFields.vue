@@ -1,5 +1,4 @@
 <script setup>
-import { DatePicker, FormItem, Input, Textarea } from 'tdesign-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -9,25 +8,27 @@ const requiredRule = computed(() => [{ required: true, message: t('form.required
 </script>
 
 <template>
-  <div class="form-columns">
-    <FormItem :label="t('work.amount')" name="amount" :rules="requiredRule">
-      <Input
-        v-model="terms.amount"
-        maxlength="80"
-        :input-props="{ inputmode: 'decimal' }"
-        placeholder="0.01"
-      />
-    </FormItem>
-    <FormItem :label="t('work.deadline')" name="dueAt" :rules="requiredRule">
-      <DatePicker
-        v-model="terms.dueAt"
-        enable-time-picker
-        format="YYYY-MM-DD HH:mm"
-        value-type="Date"
-      />
-    </FormItem>
-  </div>
-  <FormItem :label="t('work.scope')" name="scope" :rules="requiredRule">
-    <Textarea v-model="terms.scope" :autosize="{ minRows: 2, maxRows: 4 }" maxlength="1000" />
-  </FormItem>
+  <t-row :gutter="16"
+    ><t-col :span="12" :md="6">
+      <t-form-item :label="t('work.amount')" name="amount" :rules="requiredRule">
+        <t-input
+          v-model="terms.amount"
+          maxlength="80"
+          :input-props="{ inputmode: 'decimal' }"
+          placeholder="0.01"
+        />
+      </t-form-item> </t-col
+    ><t-col :span="12" :md="6"
+      ><t-form-item :label="t('work.deadline')" name="dueAt" :rules="requiredRule">
+        <t-date-picker
+          v-model="terms.dueAt"
+          enable-time-picker
+          format="YYYY-MM-DD HH:mm"
+          value-type="Date"
+        />
+      </t-form-item> </t-col
+  ></t-row>
+  <t-form-item :label="t('work.scope')" name="scope" :rules="requiredRule">
+    <t-textarea v-model="terms.scope" :autosize="{ minRows: 2, maxRows: 4 }" maxlength="1000" />
+  </t-form-item>
 </template>

@@ -1,0 +1,320 @@
+import json
+import time
+from contextlib import contextmanager
+
+from eth_utils import to_checksum_address
+from fastapi import HTTPException
+from sqlalchemy import func, insert, select, update
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.core.config import get_settings
+from app.db.session import get_engine
+from app.models import content_versions, users
+from app.schemas.content import (
+    ContentConfirmRequest,
+    ContentDraftRequest,
+    ContentHashOnlyRequest,
+    ContentHashResponse,
+    ContentPayload,
+    ContentVersion,
+)
+from app.utils.chain import assert_successful_receipt, fetch_receipt
+from app.utils.content_hash import content_hash, require_nonempty_hash_input
+from app.utils.jwt_session import SessionClaims
+
+
+@contextmanager
+def db_connection():
+    try:
+        engine = get_engine()
+        with engine.begin() as connection:
+            yield connection
+    except (ValueError, SQLAlchemyError):
+        raise HTTPException(status_code=503, detail="Content database unavailable") from None
+
+
+def wallet_for(claims: SessionClaims) -> str:
+    with db_connection() as connection:
+        address = connection.scalar(
+            select(users.c.wallet_address).where(users.c.id == claims.user_id)
+        )
+    if not address:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return to_checksum_address(address)
+
+
+def serialize_payload(kind: str, fields: dict) -> dict[str, str]:
+    from app.utils.content_hash import CONTENT_KINDS, normalize_field
+
+    return {name: normalize_field(fields.get(name, "")) for name in CONTENT_KINDS[kind]}
+
+
+def row_version(row) -> ContentVersion:
+    payload = json.loads(row["payload_json"]) if row["payload_json"] else None
+    return ContentVersion(
+        id=int(row["id"]),
+        kind=row["kind"],
+        chain_id=int(row["chain_id"]),
+        contract_address=row["contract_address"],
+        subject_key=row["subject_key"],
+        version_no=int(row["version_no"]),
+        status=row["status"],
+        payload=payload,
+        content_hash=row["content_hash"],
+        tx_hash=row["tx_hash"],
+        created_by=row["created_by"],
+        created_at=int(row["created_at"]),
+        confirmed_at=int(row["confirmed_at"]) if row["confirmed_at"] is not None else None,
+    )
+
+
+def next_version_no(connection, kind: str, chain_id: int, contract: str, subject_key: str) -> int:
+    current = connection.scalar(
+        select(func.max(content_versions.c.version_no)).where(
+            content_versions.c.kind == kind,
+            content_versions.c.chain_id == chain_id,
+            content_versions.c.contract_address == contract,
+            content_versions.c.subject_key == subject_key,
+        )
+    )
+    return int(current or 0) + 1
+
+
+def hash_payload(payload: ContentPayload) -> ContentHashResponse:
+    values = require_nonempty_hash_input(payload.kind, payload.fields)
+    return ContentHashResponse(
+        kind=payload.kind,
+        content_hash=content_hash(payload.kind, payload.fields),
+        values=values,
+    )
+
+
+def create_draft(claims: SessionClaims, payload: ContentDraftRequest) -> ContentVersion:
+    settings = get_settings()
+    if payload.chain_id != settings.chain_id:
+        raise HTTPException(status_code=400, detail="Unexpected chain id")
+    wallet = wallet_for(claims)
+    contract = to_checksum_address(payload.contract_address)
+    fields = serialize_payload(payload.kind, payload.fields)
+    digest = content_hash(payload.kind, fields)
+    require_nonempty_hash_input(payload.kind, fields)
+    now = int(time.time())
+    with db_connection() as connection:
+        version_no = next_version_no(
+            connection, payload.kind, payload.chain_id, contract, payload.subject_key
+        )
+        result = connection.execute(
+            insert(content_versions).values(
+                kind=payload.kind,
+                chain_id=payload.chain_id,
+                contract_address=contract,
+                subject_key=payload.subject_key,
+                version_no=version_no,
+                status="draft",
+                payload_json=json.dumps(fields, ensure_ascii=False, separators=(",", ":")),
+                content_hash=digest,
+                tx_hash=None,
+                created_by=wallet,
+                created_at=now,
+                confirmed_at=None,
+            )
+        )
+        row = (
+            connection.execute(
+                select(content_versions).where(
+                    content_versions.c.id == result.inserted_primary_key[0]
+                )
+            )
+            .mappings()
+            .one()
+        )
+    return row_version(row)
+
+
+def confirm_version(
+    claims: SessionClaims, version_id: int, payload: ContentConfirmRequest
+) -> ContentVersion:
+    settings = get_settings()
+    wallet = wallet_for(claims)
+    contract = to_checksum_address(payload.contract_address)
+    if payload.chain_id != settings.chain_id:
+        raise HTTPException(status_code=400, detail="Unexpected chain id")
+
+    with db_connection() as connection:
+        row = (
+            connection.execute(
+                select(content_versions)
+                .where(content_versions.c.id == version_id)
+                .with_for_update()
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if row is None:
+            raise HTTPException(status_code=404, detail="Content version not found")
+        if row["status"] == "confirmed":
+            raise HTTPException(status_code=409, detail="Content version already confirmed")
+        if row["status"] != "draft":
+            raise HTTPException(status_code=400, detail="Only draft versions can be confirmed")
+        if to_checksum_address(row["created_by"]) != wallet:
+            raise HTTPException(status_code=403, detail="Only the draft author may confirm it")
+        if int(row["chain_id"]) != payload.chain_id:
+            raise HTTPException(status_code=400, detail="Chain id does not match the draft")
+        if to_checksum_address(row["contract_address"]) != contract:
+            raise HTTPException(status_code=400, detail="Contract address does not match the draft")
+
+        stored = json.loads(row["payload_json"] or "{}")
+        expected = content_hash(row["kind"], stored)
+        if expected.lower() != row["content_hash"].lower():
+            raise HTTPException(status_code=409, detail="Stored payload no longer matches its hash")
+
+        receipt = fetch_receipt(payload.tx_hash, settings)
+        assert_successful_receipt(
+            receipt,
+            chain_id=payload.chain_id,
+            contract_address=contract,
+            content_hash=row["content_hash"],
+            settings=settings,
+        )
+
+        duplicate = connection.scalar(
+            select(content_versions.c.id).where(
+                content_versions.c.tx_hash == payload.tx_hash.lower(),
+                content_versions.c.id != version_id,
+            )
+        )
+        if duplicate is not None:
+            raise HTTPException(
+                status_code=409, detail="Transaction already confirms another version"
+            )
+
+        now = int(time.time())
+        updated = connection.execute(
+            update(content_versions)
+            .where(
+                content_versions.c.id == version_id,
+                content_versions.c.status == "draft",
+            )
+            .values(
+                status="confirmed",
+                tx_hash=payload.tx_hash.lower(),
+                confirmed_at=now,
+            )
+        )
+        if updated.rowcount != 1:
+            raise HTTPException(status_code=409, detail="Content version already confirmed")
+        row = (
+            connection.execute(select(content_versions).where(content_versions.c.id == version_id))
+            .mappings()
+            .one()
+        )
+    return row_version(row)
+
+
+def register_hash_only(claims: SessionClaims, payload: ContentHashOnlyRequest) -> ContentVersion:
+    """Record an on-chain hash with no off-chain payload so existing milestones still display."""
+    settings = get_settings()
+    if payload.chain_id != settings.chain_id:
+        raise HTTPException(status_code=400, detail="Unexpected chain id")
+    wallet = wallet_for(claims)
+    contract = to_checksum_address(payload.contract_address)
+    now = int(time.time())
+    with db_connection() as connection:
+        version_no = next_version_no(
+            connection, payload.kind, payload.chain_id, contract, payload.subject_key
+        )
+        result = connection.execute(
+            insert(content_versions).values(
+                kind=payload.kind,
+                chain_id=payload.chain_id,
+                contract_address=contract,
+                subject_key=payload.subject_key,
+                version_no=version_no,
+                status="confirmed",
+                payload_json=None,
+                content_hash=payload.content_hash.lower(),
+                tx_hash=payload.tx_hash.lower() if payload.tx_hash else None,
+                created_by=wallet,
+                created_at=now,
+                confirmed_at=now,
+            )
+        )
+        row = (
+            connection.execute(
+                select(content_versions).where(
+                    content_versions.c.id == result.inserted_primary_key[0]
+                )
+            )
+            .mappings()
+            .one()
+        )
+    return row_version(row)
+
+
+def list_versions(
+    claims: SessionClaims,
+    *,
+    kind: str,
+    chain_id: int,
+    contract_address: str,
+    subject_key: str,
+) -> list[ContentVersion]:
+    wallet_for(claims)
+    contract = to_checksum_address(contract_address)
+    with db_connection() as connection:
+        rows = (
+            connection.execute(
+                select(content_versions)
+                .where(
+                    content_versions.c.kind == kind,
+                    content_versions.c.chain_id == chain_id,
+                    content_versions.c.contract_address == contract,
+                    content_versions.c.subject_key == subject_key,
+                )
+                .order_by(content_versions.c.version_no.asc())
+            )
+            .mappings()
+            .all()
+        )
+    return [row_version(row) for row in rows]
+
+
+def update_draft(claims: SessionClaims, version_id: int, payload: ContentPayload) -> ContentVersion:
+    wallet = wallet_for(claims)
+    fields = serialize_payload(payload.kind, payload.fields)
+    digest = content_hash(payload.kind, fields)
+    require_nonempty_hash_input(payload.kind, fields)
+    with db_connection() as connection:
+        row = (
+            connection.execute(
+                select(content_versions)
+                .where(content_versions.c.id == version_id)
+                .with_for_update()
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if row is None:
+            raise HTTPException(status_code=404, detail="Content version not found")
+        if row["status"] != "draft":
+            raise HTTPException(
+                status_code=409, detail="Confirmed content can only be corrected by a new version"
+            )
+        if to_checksum_address(row["created_by"]) != wallet:
+            raise HTTPException(status_code=403, detail="Only the draft author may edit it")
+        if row["kind"] != payload.kind:
+            raise HTTPException(status_code=400, detail="Content kind cannot change")
+        connection.execute(
+            update(content_versions)
+            .where(content_versions.c.id == version_id)
+            .values(
+                payload_json=json.dumps(fields, ensure_ascii=False, separators=(",", ":")),
+                content_hash=digest,
+            )
+        )
+        row = (
+            connection.execute(select(content_versions).where(content_versions.c.id == version_id))
+            .mappings()
+            .one()
+        )
+    return row_version(row)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createAppI18n, localeOptions, resolveLocale } from '../src/i18n/index.js'
+import { createAppI18n, localeOptions, resolveLocale } from '@/i18n/index.js'
 
 test('uses the saved language before browser preferences', () => {
   assert.equal(resolveLocale('zh-TW', ['en-US']), 'zh-TW')

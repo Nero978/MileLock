@@ -1,6 +1,4 @@
 <script setup>
-import { Button } from 'tdesign-vue-next'
-import { LockOnIcon } from 'tdesign-icons-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 const { t } = useI18n({ useScope: 'global' })
@@ -14,12 +12,9 @@ const router = useRouter()
         <h1>{{ t('home.title') }}</h1>
         <p>{{ t('home.description') }}</p>
         <div class="landing-actions">
-          <Button theme="primary" @click="router.push('/login')">
+          <t-button theme="primary" @click="router.push('/login')">
             {{ t('home.getStarted') }}
-          </Button>
-          <Button variant="outline" @click="router.push('/status')">
-            {{ t('nav.systemStatus') }}
-          </Button>
+          </t-button>
         </div>
       </div>
       <div class="landing-summary">
@@ -45,7 +40,7 @@ const router = useRouter()
   --ml-hero-muted: #c1cfe4;
   background:
     linear-gradient(90deg, rgb(3 13 26 / 82%), rgb(3 13 26 / 46%)),
-    url('../../assets/images/hero.png') center / cover;
+    url('@/assets/images/hero.png') center / cover;
   color: var(--ml-hero-text);
 }
 
@@ -144,7 +139,7 @@ const router = useRouter()
   background: rgb(9 23 42 / 50%);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .landing-hero {
     grid-template-columns: minmax(0, 1fr);
     min-height: auto;

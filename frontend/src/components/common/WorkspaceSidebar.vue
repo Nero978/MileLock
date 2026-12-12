@@ -1,7 +1,13 @@
 <script setup>
 import { computed } from 'vue'
-import { Menu, MenuItem } from 'tdesign-vue-next'
-import { AddCircleIcon, RootListIcon, WalletIcon } from 'tdesign-icons-vue-next'
+import { useSidebarStore } from '@/stores/sidebar.js'
+import {
+  InfoCircleIcon,
+  AddCircleIcon,
+  DashboardIcon,
+  RootListIcon,
+  UserIcon,
+} from 'tdesign-icons-vue-next'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
@@ -9,17 +15,22 @@ const emit = defineEmits(['navigate'])
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
 const activeMenu = computed(() => (route.name === 'project-detail' ? 'projects' : route.name))
+const sidebar = useSidebarStore()
 const items = computed(() => [
+  { name: 'dashboard', label: t('dashboard.title'), icon: DashboardIcon },
   { name: 'projects', label: t('ui.projects'), icon: RootListIcon },
   { name: 'project-new', label: t('work.createProject'), icon: AddCircleIcon },
-  { name: 'wallet', label: t('wallet.title'), icon: WalletIcon },
+  { name: 'profile', label: t('profile.title'), icon: UserIcon },
+  ...(sidebar.isMobile
+    ? [{ name: 'status', label: t('nav.systemStatus'), icon: InfoCircleIcon }]
+    : []),
 ])
 </script>
 
 <template>
   <nav class="workspace-navigation" :aria-label="t('ui.workspaceNav')">
-    <Menu class="workspace-menu" width="100%" :value="activeMenu">
-      <MenuItem
+    <t-menu class="workspace-menu" width="100%" :value="activeMenu">
+      <t-menu-item
         v-for="item in items"
         :key="item.name"
         :value="item.name"
@@ -30,8 +41,8 @@ const items = computed(() => [
       >
         <template #icon><component :is="item.icon" /></template>
         {{ item.label }}
-      </MenuItem>
-    </Menu>
+      </t-menu-item>
+    </t-menu>
   </nav>
 </template>
 

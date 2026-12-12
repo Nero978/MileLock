@@ -1,8 +1,7 @@
 <script setup>
-import { Button, Text } from 'tdesign-vue-next'
-import HomeHero from '../components/home/HomeHero.vue'
-import HomeFeatures from '../components/home/HomeFeatures.vue'
-import HomeProcess from '../components/home/HomeProcess.vue'
+import HomeHero from '@/components/home/HomeHero.vue'
+import HomeFeatures from '@/components/home/HomeFeatures.vue'
+import HomeProcess from '@/components/home/HomeProcess.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n({ useScope: 'global' })
 </script>
@@ -12,18 +11,18 @@ const { t } = useI18n({ useScope: 'global' })
     <HomeFeatures />
     <HomeProcess />
     <section class="home-cta shell">
-      <p class="eyebrow"><Text strong theme="secondary">MILELOCK</Text></p>
+      <p class="eyebrow"><t-text strong theme="secondary">MILELOCK</t-text></p>
       <h2>{{ t('home.summaryTitle') }}</h2>
       <p>{{ t('home.summaryDescription') }}</p>
-      <RouterLink v-slot="{ href, navigate }" to="/projects" custom>
-        <Button
+      <RouterLink v-slot="{ href, navigate }" to="/dashboard" custom>
+        <t-button
           tag="a"
           theme="primary"
           :href="href"
           class="workspace-cta"
           size="large"
           @click="navigate"
-          >{{ t('work.openWorkspace') }}</Button
+          >{{ t('work.openWorkspace') }}</t-button
         >
       </RouterLink>
     </section>

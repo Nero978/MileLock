@@ -2,11 +2,11 @@ import { createPinia } from 'pinia'
 import { createApp, watch } from 'vue'
 import 'tdesign-vue-next/es/style/index.css'
 import App from './App.vue'
-import { createAppI18n, localeStorageKey, resolveLocale } from './i18n/index.js'
-import { router } from './router/index.js'
-import { useThemeStore } from './stores/theme.js'
-import './styles/theme.css'
-import './styles/common.css'
+import { createAppI18n, localeStorageKey, resolveLocale } from '@/i18n/index.js'
+import { router } from '@/router/index.js'
+import { useThemeStore } from '@/stores/theme.js'
+import '@/styles/theme.css'
+import '@/styles/common.css'
 
 const pinia = createPinia()
 useThemeStore(pinia).initialize()

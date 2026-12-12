@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createPinia, disposePinia } from 'pinia'
-import { useSidebarStore } from '../src/stores/sidebar.js'
+import { useSidebarStore } from '@/stores/sidebar.js'
 
 function setup(t, { mobile = false, saved = null, blocked = false } = {}) {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'window')

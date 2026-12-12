@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dateFromUnixSeconds, formatUnixSeconds } from '../src/utils/dateTime.js'
+import { dateFromUnixSeconds, formatUnixSeconds } from '@/utils/dateTime.js'
 
 test('converts contract timestamps in seconds and formats them in the requested locale', () => {
   const timestamp = 1767225600n

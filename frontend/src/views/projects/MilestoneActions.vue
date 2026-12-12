@@ -1,14 +1,14 @@
 <script setup>
 import { ZeroHash, formatEther } from 'ethers'
-import { Button, Card, Form, FormItem, Input, Tag, Textarea } from 'tdesign-vue-next'
 import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { formatUnixSeconds } from '../../utils/dateTime.js'
+import { formatUnixSeconds } from '@/utils/dateTime.js'
 import ChangeOrders from './ChangeOrders.vue'
-import { states } from '../../contracts/milelock.js'
-import { toAmount, toHash } from './inputs.js'
+import { states } from '@/contracts/milelock.js'
+import { toAmount, toHash } from '@/utils/inputs.js'
 
 const props = defineProps({
+  tab: { type: String, required: true },
   milestone: { type: Object, required: true },
   role: { type: String, required: true },
   accepted: Boolean,
@@ -65,106 +65,134 @@ function decide({ validateResult }) {
 </script>
 
 <template>
-  <Card :title="t('work.milestoneNumber', { id: String(milestone.id) })">
+  <t-card class="numeric-title" :title="t('work.milestoneNumber', { id: String(milestone.id) })">
     <div class="milestone-summary">
-      <Tag :theme="state === states.disputed ? 'danger' : 'primary'" variant="light">
-        {{ t('work.states.' + state) }}
-      </Tag>
-      <span>{{ t('work.version', { version: String(milestone.version) }) }}</span>
+      <t-tag
+        :theme="
+          state === states.disputed ? 'danger' : state === states.settled ? 'success' : 'primary'
+        "
+        variant="light"
+        >{{ t('work.states.' + state) }}</t-tag
+      >
+      <span class="numeric">{{ t('work.version', { version: String(milestone.version) }) }}</span>
     </div>
-    <dl class="detail-grid">
-      <dt>{{ t('work.amount') }}</dt>
-      <dd>{{ formatEther(milestone.amount) }} ETH</dd>
-      <dt>{{ t('work.held') }}</dt>
-      <dd>{{ formatEther(milestone.balance) }} ETH</dd>
-      <dt>{{ t('work.deadline') }}</dt>
-      <dd>{{ due }}</dd>
-      <dt>{{ t('work.scopeHash') }}</dt>
-      <dd class="wallet-address">{{ milestone.scopeHash }}</dd>
-      <template v-if="alreadyDelivered">
-        <dt>{{ t('work.deliveryHash') }}</dt>
-        <dd class="wallet-address">{{ milestone.deliveryHash }}</dd>
-      </template>
-    </dl>
+    <template v-if="tab === 'milestones'">
+      <t-steps
+        v-if="state !== states.disputed"
+        :current="[0, 1, 2, 4].indexOf(state)"
+        readonly
+        layout="horizontal"
+        size="small"
+        class="progress"
+      >
+        <t-step-item v-for="step in [0, 1, 2, 4]" :key="step" :title="t('work.states.' + step)" />
+      </t-steps>
+      <dl class="detail-grid">
+        <dt>{{ t('work.amount') }}</dt>
+        <dd class="numeric eth-amount">{{ formatEther(milestone.amount) }} ETH</dd>
+        <dt>{{ t('work.held') }}</dt>
+        <dd class="numeric eth-amount">{{ formatEther(milestone.balance) }} ETH</dd>
+        <dt>{{ t('work.deadline') }}</dt>
+        <dd class="numeric">{{ due }}</dd>
+        <dt>{{ t('work.scopeHash') }}</dt>
+        <dd class="wallet-address">{{ milestone.scopeHash }}</dd>
+        <template v-if="alreadyDelivered">
+          <dt>{{ t('work.deliveryHash') }}</dt>
+          <dd class="wallet-address">{{ milestone.deliveryHash }}</dd>
+        </template>
+      </dl></template
+    >
 
-    <template v-if="enabled && accepted">
+    <template v-if="tab === 'milestones' && enabled && accepted">
       <div v-if="role === 'client' && state === states.open" class="workspace-actions">
-        <Button
+        <t-button
           :disabled="busy"
           @click="escrowAction('fund', milestone.version, { value: milestone.amount })"
         >
           {{ t('work.fund', { amount: formatEther(milestone.amount) }) }}
-        </Button>
+        </t-button>
       </div>
-      <Form
+      <t-form
         v-if="role === 'freelancer' && state === states.funded"
         class="workspace-form"
+        label-align="top"
         :data="delivery"
         @submit="submitDelivery"
       >
-        <FormItem :label="t('work.deliveryRef')" name="reference" :rules="requiredRule">
-          <Textarea
+        <t-form-item :label="t('work.deliveryRef')" name="reference" :rules="requiredRule">
+          <t-textarea
             v-model="delivery.reference"
             :autosize="{ minRows: 2, maxRows: 4 }"
             maxlength="1000"
           />
-        </FormItem>
+        </t-form-item>
         <p class="input-hint">{{ t('work.hashNote') }}</p>
-        <Button type="submit" :disabled="busy">{{ t('work.submit') }}</Button>
-      </Form>
+        <t-button type="submit" :disabled="busy">{{ t('work.submit') }}</t-button>
+      </t-form>
       <div v-if="role === 'client' && state === states.submitted" class="workspace-actions">
-        <Button :disabled="busy" @click="escrowAction('approve', milestone.deliveryHash)">{{
+        <t-button :disabled="busy" @click="escrowAction('approve', milestone.deliveryHash)">{{
           t('work.approve')
-        }}</Button>
-        <Button
+        }}</t-button>
+        <t-button
           :disabled="busy"
           variant="outline"
           @click="escrowAction('requestRework', milestone.deliveryHash)"
-          >{{ t('work.rework') }}</Button
+          >{{ t('work.rework') }}</t-button
         >
       </div>
-      <Form
-        v-if="canDispute || (participant && state === states.disputed)"
+    </template>
+    <template v-if="tab === 'disputes'">
+      <t-empty
+        v-if="
+          !enabled ||
+          !accepted ||
+          !(
+            canDispute ||
+            (participant && state === states.disputed) ||
+            (role === 'arbitrator' && state === states.disputed)
+          )
+        "
+        size="small"
+        :title="t('ui.noDispute')"
+      />
+      <t-form
+        v-else-if="canDispute || (participant && state === states.disputed)"
         class="workspace-form"
+        label-align="top"
         :data="evidence"
         @submit="submitEvidence(canDispute ? 'openDispute' : 'submitEvidence', $event)"
       >
-        <FormItem :label="t('work.evidenceRef')" name="reference" :rules="requiredRule">
-          <Textarea
+        <t-form-item :label="t('work.evidenceRef')" name="reference" :rules="requiredRule">
+          <t-textarea
             v-model="evidence.reference"
             :autosize="{ minRows: 2, maxRows: 4 }"
             maxlength="1000"
           />
-        </FormItem>
+        </t-form-item>
         <p class="input-hint">{{ t('work.hashNote') }}</p>
-        <Button type="submit" variant="outline" :disabled="busy">
+        <t-button type="submit" variant="outline" :disabled="busy">
           {{ t(canDispute ? 'work.openDispute' : 'work.submitEvidence') }}
-        </Button>
-      </Form>
-      <Form
-        v-if="role === 'arbitrator' && state === states.disputed"
-        class="workspace-form"
-        :data="award"
-        @submit="decide"
-      >
-        <FormItem
+        </t-button>
+      </t-form>
+      <t-form v-else class="workspace-form" label-align="top" :data="award" @submit="decide">
+        <t-form-item
           :label="t('work.freelancerShare', { amount: formatEther(milestone.balance) })"
           name="amount"
           :rules="requiredRule"
         >
-          <Input
+          <t-input
             v-model="award.amount"
             maxlength="80"
             :input-props="{ inputmode: 'decimal' }"
             placeholder="0.01"
           />
-        </FormItem>
-        <Button type="submit" :disabled="busy">{{ t('work.rule') }}</Button>
-      </Form>
+        </t-form-item>
+        <t-button type="submit" :disabled="busy">{{ t('work.rule') }}</t-button>
+      </t-form>
     </template>
-  </Card>
+  </t-card>
   <ChangeOrders
-    v-if="milestone.proposals.length || (enabled && accepted && canChange)"
+    v-if="tab === 'changes'"
     :milestone="milestone"
     :role="role"
     :enabled="enabled && accepted && canChange"
@@ -174,6 +202,10 @@ function decide({ validateResult }) {
 </template>
 
 <style scoped>
+.progress {
+  margin-top: 16px;
+  overflow: auto;
+}
 .milestone-summary {
   display: flex;
   align-items: center;
