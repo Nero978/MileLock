@@ -55,6 +55,7 @@ class EventIndexTest(unittest.TestCase):
         self.entries = []
         self.scans = []
         self.fail = False
+        self.enterContext(patch("app.index_events.RPC_INTERVAL", 0))
         self.enterContext(patch("app.index_events.rpc_call", side_effect=self.rpc))
         self.enterContext(patch("app.index_events.read", side_effect=self.read))
         self.enterContext(patch("app.routes.content.service.get_engine", return_value=self.engine))
@@ -219,6 +220,91 @@ class EventIndexTest(unittest.TestCase):
             self.api.get(self.url)
         self.assertEqual(self.scans[-1], (3010, 3011))
         self.assertEqual(self.indexer().cursor(10)["sync_state"], "idle")
+
+    def test_split_log_ranges_checkpoint_and_resume(self):
+        from app.utils.chain import LogRangeLimit, TransientRPCError
+
+        self.finalized = 233
+        self.emit("Withdrawal", 209, 0, [self.actor], [100])
+        self.emit("Withdrawal", 210, 0, [self.actor], [200])
+        self.emit("ProjectAccepted", 233, 0, [self.project])
+        indexer = self.indexer()
+        calls = []
+        interrupted = True
+
+        def rpc(method, params, settings):
+            if method == "eth_getLogs":
+                start, end = (int(params[0][key], 16) for key in ("fromBlock", "toBlock"))
+                calls.append((start, end))
+                if end - start + 1 > 10:
+                    raise LogRangeLimit(10)
+                if interrupted and start == 220:
+                    raise TransientRPCError()
+            return self.rpc(method, params, settings)
+
+        with (
+            patch("app.index_events.rpc_call", side_effect=rpc),
+            patch("app.index_events.time.sleep") as sleep,
+        ):
+            with self.assertRaises(TransientRPCError):
+                indexer.sync_batch(10, 1000)
+            self.assertEqual(calls[0], (10, 233))
+            self.assertEqual(calls[1:21], [(n, n + 9) for n in range(10, 210, 10)])
+            self.assertEqual(calls[-4:], [(220, 229)] * 4)
+            self.assertEqual([c.args[0] for c in sleep.call_args_list if c.args[0] >= 1], [1, 2, 4])
+            self.assertEqual(indexer.cursor(10)["funds_next_block"], 210)
+            self.assertEqual(self.funds("summary")["withdrawn"], "100")
+            interrupted = False
+            calls.clear()
+            self.assertTrue(indexer.sync_batch(10, 1000))
+            self.assertEqual(calls, [(210, 219), (220, 229), (230, 233)])
+            self.assertFalse(indexer.sync_batch(10, 1000))
+            self.assertEqual(self.funds("summary")["withdrawn"], "300")
+            self.assertEqual(self.fetch_rows()[0]["block_number"], 233)
+
+    def test_contract_lookup_retries_and_background_checkpoint_renews_lease(self):
+        from app.utils.chain import TransientRPCError
+
+        indexer = self.indexer()
+        cursor = indexer.cursor(10)
+        attempts = 0
+
+        def lookup(*args):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise TransientRPCError()
+            return self.read(*args)
+
+        with (
+            patch("app.index_events.read", side_effect=lookup),
+            patch("app.index_events.time.sleep") as sleep,
+            patch("app.index_events.time.time", return_value=1000),
+        ):
+            self.assertTrue(indexer.sync_batch(10, 1, generation=cursor["generation"]))
+            self.assertEqual(indexer.cursor(10)["lease_until"], 1120)
+            sleep.assert_called_once_with(1)
+            self.assertTrue(indexer.sync_batch(10, 1))
+            self.assertEqual(indexer.cursor(10)["lease_until"], 1120)
+
+    def test_transient_log_error_retries_same_page(self):
+        from app.utils.chain import TransientRPCError
+
+        indexer = self.indexer()
+        with (
+            patch("app.index_events.rpc_call", side_effect=[TransientRPCError(), [], []]) as rpc,
+            patch("app.index_events.RPC_INTERVAL", 0.1),
+            patch("app.index_events.time.monotonic", return_value=0),
+            patch("app.index_events.time.sleep") as sleep,
+        ):
+            indexer.log_limit = 10
+            self.assertEqual(list(indexer.logs({}, 1, 11)), [])
+            self.assertEqual(rpc.call_args_list[0], rpc.call_args_list[1])
+            self.assertEqual(
+                rpc.call_args_list[2].args[1], [{"fromBlock": "0xb", "toBlock": "0xb"}]
+            )
+            self.assertEqual(sleep.call_args_list[0].args, (1,))
+            self.assertTrue(any(0 < c.args[0] <= 0.1 for c in sleep.call_args_list))
 
     def test_missing_rpc_data_preserves_cache_and_retries_same_block(self):
         self.emit("ProjectAccepted", 10, 0, [self.project])
