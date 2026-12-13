@@ -1,9 +1,10 @@
 <script setup>
 import { WalletIcon } from 'tdesign-icons-vue-next'
+import BalanceAmount from '@/components/common/BalanceAmount.vue'
 import WithdrawButton from '@/components/common/WithdrawButton.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ProjectTable from '@/components/common/ProjectTable.vue'
-import { formatEther, BrowserProvider } from 'ethers'
+import { BrowserProvider } from 'ethers'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WalletRecoveryDialog from '@/components/common/WalletRecoveryDialog.vue'
@@ -102,17 +103,7 @@ onUnmounted(() => {
 
   <div v-if="ready" class="dashboard-grid">
     <t-card :title="t('dashboard.balance')">
-      <div class="dashboard-balance numeric">
-        <t-skeleton
-          v-if="loading && credits === null"
-          :row-col="[[{ width: '9rem', height: '1.5rem' }]]"
-          animation="gradient"
-          role="status"
-          :aria-label="t('ui.loading')"
-        />
-        <span v-else-if="credits !== null">{{ formatEther(credits) }} ETH</span>
-        <span v-else>—</span>
-      </div>
+      <BalanceAmount class="dashboard-balance" :amount="credits" :loading="loading" />
       <t-space break-line align="center">
         <WithdrawButton :credits="credits" @confirmed="refresh" />
         <RouterLink v-slot="{ href, navigate }" :to="{ name: 'funds' }" custom>
@@ -245,11 +236,6 @@ onUnmounted(() => {
   color: var(--td-text-color-secondary);
 }
 .dashboard-balance {
-  display: flex;
-  align-items: center;
-  min-height: 1.3em;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
   margin-bottom: 12px;
   font-size: 1.625rem;
   font-weight: 650;

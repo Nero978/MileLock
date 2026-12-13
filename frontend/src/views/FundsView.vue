@@ -6,6 +6,7 @@ import { RefreshIcon, JumpIcon, ArrowUpIcon, ArrowDownIcon } from 'tdesign-icons
 import { api } from '@/api/client.js'
 import PageHeader from '@/components/common/PageHeader.vue'
 import WalletAddress from '@/components/common/WalletAddress.vue'
+import BalanceAmount from '@/components/common/BalanceAmount.vue'
 import WithdrawButton from '@/components/common/WithdrawButton.vue'
 import WalletRecoveryDialog from '@/components/common/WalletRecoveryDialog.vue'
 import { useDapp } from '@/composables/useDapp.js'
@@ -119,16 +120,21 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
     <section class="overview">
       <div class="available">
         <span>{{ t('dashboard.balance') }}</span>
-        <strong class="numeric">{{ eth(balances?.credits) }}</strong>
+        <BalanceAmount class="total" :amount="balances?.credits" :loading="!readFailed" />
         <WithdrawButton :credits="balances?.credits" @confirmed="refresh" />
       </div>
       <div class="stats">
         <div v-for="key in ['incoming', 'withdrawn']" :key="key">
           <span>{{ t('funds.' + key) }}</span>
-          <strong class="numeric">{{ eth(through == null ? null : summary?.[key]) }}</strong>
+          <BalanceAmount
+            class="total"
+            :amount="through == null ? null : summary?.[key]"
+            :loading="!failed && (loading || state === 'running')"
+          />
         </div>
         <div class="wallet">
-          {{ t('ui.walletBalance') }} <b class="numeric">{{ eth(balances?.balance) }}</b>
+          {{ t('ui.walletBalance') }}
+          <BalanceAmount class="wallet-amount" :amount="balances?.balance" :loading="!readFailed" />
         </div>
       </div>
     </section>
@@ -264,8 +270,12 @@ li {
   border-top: 1px solid var(--td-component-border);
   padding-top: 16px;
 }
-strong {
-  display: block;
+.wallet-amount {
+  flex: 1 1 7rem;
+  font-weight: bold;
+}
+.total {
+  font-weight: bold;
   margin: 8px 0;
   font-size: clamp(18px, 2vw, 25px);
   line-height: 1.4;
@@ -273,7 +283,7 @@ strong {
 .numeric {
   overflow-wrap: anywhere;
 }
-.available strong {
+.available .total {
   font-size: clamp(24px, 3vw, 34px);
   margin: 8px 0 18px;
 }
