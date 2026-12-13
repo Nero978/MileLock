@@ -60,6 +60,7 @@ class ContentVersionTest(unittest.TestCase):
         ):
             self.enterContext(patch(target, return_value=self.settings))
         self.receipt = {
+            "transactionHash": self.tx_hash,
             "status": "0x1",
             "to": CONTRACT,
             "logs": [],
@@ -237,6 +238,87 @@ class ContentVersionTest(unittest.TestCase):
         self.assertIsNone(body["payload"])
         self.assertEqual(body["content_hash"], digest)
 
+    def test_ambiguous_recovery_leaves_both_drafts_pending(self):
+        auth = self.auth(self.login())
+        for suffix in ["a", "b"]:
+            draft = self.api.post(
+                "/api/content/versions",
+                headers=auth,
+                json={**self.draft_body(), "subject_key": self.subject_key + suffix},
+            ).json()
+        result = self.api.post(
+            "/api/content/terms/recover",
+            headers=auth,
+            params={"content_hash": draft["content_hash"]},
+            json={
+                "chain_id": CHAIN_ID,
+                "contract_address": CONTRACT,
+                "tx_hash": self.tx_hash,
+                "terms": {"project_id": 1, "registry": CONTRACT},
+            },
+        )
+        self.assertEqual(result.json()["detail"], "No unique matching draft")
+
+    def test_recover_forwarded_milestone_at_receipt_block(self):
+        from eth_abi import encode
+        from eth_utils import keccak
+
+        auth = self.auth(self.login())
+        pid = secrets.randbits(64) + 1
+        draft = self.api.post("/api/content/versions", headers=auth, json=self.draft_body()).json()
+        self.receipt.update(
+            to=self.wallet.address,
+            blockNumber="0x123",
+            logs=[
+                {
+                    "address": CONTRACT,
+                    "topics": ["0x" + keccak(text="TermsRecorded(uint256,uint64)").hex(), hex(3)],
+                    "data": hex(1),
+                }
+            ],
+        )
+        tx = {
+            "from": self.wallet.address,
+            "to": self.wallet.address,
+            "hash": self.tx_hash,
+            "chainId": hex(CHAIN_ID),
+            "type": "0x4",
+            "input": "0xabcd",
+        }
+        self.enterContext(
+            patch("app.routes.content.terms.require_participant", return_value=("client", {}))
+        )
+
+        def rpc(method, params, settings):
+            if method == "eth_getTransactionByHash":
+                return tx
+            self.assertEqual(params[1], "0x123")
+            return (
+                "0x"
+                + encode(
+                    ["uint256", "uint256", "uint64", "uint64", "bytes32"],
+                    [pid, 200, 999, 1, _digest],
+                ).hex()
+            )
+
+        self.enterContext(patch("app.routes.content.terms.rpc_call", side_effect=rpc))
+        valid = bytes.fromhex(draft["content_hash"][2:])
+        for _digest, status in [(bytes(32), 409), (valid, 200), (valid, 200)]:
+            result = self.api.post(
+                "/api/content/terms/recover",
+                headers=auth,
+                params={"content_hash": draft["content_hash"]},
+                json={
+                    "chain_id": CHAIN_ID,
+                    "contract_address": CONTRACT,
+                    "tx_hash": self.tx_hash,
+                    "terms": {"project_id": pid, "registry": CONTRACT},
+                },
+            )
+            self.assertEqual(result.status_code, status, result.text)
+            if status == 200:
+                self.assertEqual(result.json()["id"], draft["id"])
+
     def test_terms_check_calldata_and_limit_shared_reads_to_participants(self):
         from eth_abi import encode
         from eth_utils import keccak
@@ -307,6 +389,12 @@ class ContentVersionTest(unittest.TestCase):
         self.assertEqual(result.json(), [])
 
     def test_change_binding_uses_chain_base_and_checks_project(self):
+        self.check_change(False)
+
+    def test_forwarded_change_requires_author_approval(self):
+        self.check_change(True)
+
+    def check_change(self, wrapped):
         from eth_abi import encode
         from eth_utils import keccak
 
@@ -383,6 +471,20 @@ class ContentVersionTest(unittest.TestCase):
             self.fail("Unexpected call")
 
         self.enterContext(patch("app.routes.content.terms.rpc_call", side_effect=rpc))
+        if wrapped:
+            tx.update(to=self.wallet.address, type="0x4", input="0x1234")
+            self.receipt["to"] = self.wallet.address
+            self.receipt["logs"].append(
+                {
+                    "address": manager,
+                    "data": hex(1),
+                    "topics": [
+                        "0x" + keccak(text="ApprovalSet(uint256,address,bool)").hex(),
+                        f"0x{42:064x}",
+                        f"0x{int(self.wallet.address, 16):064x}",
+                    ],
+                }
+            )
         for pid, expected in [(project_id + 1, 409), (project_id, 200)]:
             result = self.api.post(
                 f"/api/content/versions/{draft['id']}/confirm",

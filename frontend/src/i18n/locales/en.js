@@ -103,7 +103,8 @@ export default {
     before: 'Original terms',
     after: 'Proposed terms',
     topUp: 'Required top-up',
-    retry: 'Transaction confirmed. Retry saving the original without sending another transaction.',
+    storage: 'Storage unavailable. Keep this page open until sync completes.',
+    retry: 'Waiting for transaction confirmation or content sync. Retry without sending again.',
     draft: 'Could not save the draft. No transaction was sent.',
   },
   profile: {

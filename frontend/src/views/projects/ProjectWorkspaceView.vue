@@ -1,4 +1,11 @@
 <script setup>
+import {
+  broadcast,
+  belongsTo,
+  loadPending,
+  pendingKey,
+  resolveReceipt,
+} from '@/utils/pendingContent.js'
 import ProjectStatusTag from '@/components/common/ProjectStatusTag.vue'
 import { projectStatus } from '@/utils/projectStatus.js'
 import { useSidebarStore } from '@/stores/sidebar.js'
@@ -163,41 +170,81 @@ function closeMilestone() {
 watch([projectId, account, canAddMilestone], closeMilestone)
 const retrying = ref(false)
 const pending = shallowRef([])
-const storageKey = 'milelock.pendingTerms'
-try {
-  const stored = JSON.parse(sessionStorage.getItem(storageKey))
-  if (Array.isArray(stored))
-    pending.value = stored.filter(
-      (item) => Number.isSafeInteger(item?.id) && (item?.request?.terms || item?.request?.activity),
-    )
-} catch {
-  /* Storage may be unavailable. */
-}
-const pendingHere = computed(() =>
-  pending.value.filter(
-    (item) =>
-      walletMatchesSession.value &&
-      item.author?.toLowerCase() === account.value.toLowerCase() &&
-      (item.request.terms ?? item.request.activity).registry?.toLowerCase() ===
-        deployment.value?.contracts.ProjectRegistry.toLowerCase() &&
-      (item.request.terms ?? item.request.activity).project_id === String(projectId.value),
-  ),
-)
-function keepPending(items) {
-  pending.value = items
+function savePending(item, remove = false) {
+  const key = pendingKey(item)
+  const rest = pending.value.filter((entry) => pendingKey(entry) !== key)
+  pending.value = remove ? rest : [...rest, item]
   try {
-    sessionStorage.setItem(storageKey, JSON.stringify(items))
+    if (remove) localStorage.removeItem(key)
+    else localStorage.setItem(key, JSON.stringify(item))
+    return true
   } catch {
-    /* Retry in memory. */
+    return false
   }
 }
-async function syncContent(item) {
+try {
+  pending.value = loadPending(localStorage)
+  const legacy = JSON.parse(sessionStorage.getItem('milelock.pendingTerms'))
+  if (Array.isArray(legacy)) {
+    let migrated = true
+    for (const item of legacy) {
+      if (
+        item?.request?.tx_hash &&
+        item.author &&
+        !pending.value.some((entry) => pendingKey(entry) === pendingKey(item))
+      ) {
+        if (!savePending(item)) migrated = false
+      }
+    }
+    if (migrated) sessionStorage.removeItem('milelock.pendingTerms')
+  }
+} catch {
+  /* Memory-only fallback when storage is disabled. */
+}
+
+const pendingHere = computed(() =>
+  canRead.value && walletMatchesSession.value
+    ? pending.value.filter((item) =>
+        belongsTo(
+          item,
+          chainId,
+          account.value,
+          deployment.value.contracts.ProjectRegistry,
+          projectId.value,
+        ),
+      )
+    : [],
+)
+async function syncContent(item, knownReceipt, silent = false) {
+  if (retrying.value || !pendingHere.value.includes(item)) return
   retrying.value = true
   try {
+    const receipt =
+      knownReceipt ??
+      (await resolveReceipt(
+        new BrowserProvider(wallet, Number(chainId), { cacheTimeout: -1 }),
+        item,
+      ))
+    if (!receipt || !pendingHere.value.includes(item)) return
+    if (receipt.cancelled || receipt.status === 0) {
+      savePending(item, true)
+      transaction.value = {
+        key: receipt.cancelled ? 'work.tx.cancelled' : 'work.errors.transaction',
+        hash: receipt.hash ?? item.request.tx_hash,
+      }
+      return
+    }
+    if (receipt.status !== 1) return
+    if (receipt.hash !== item.request.tx_hash) {
+      item.request.tx_hash = receipt.hash
+      savePending(item)
+    }
+    transaction.value = { key: 'work.tx.confirmed', hash: receipt.hash }
     await confirmContentVersion(item.id, item.request)
-    keepPending(pending.value.filter((entry) => entry.id !== item.id))
+    savePending(item, true)
+    return true
   } catch {
-    MessagePlugin.warning(t('terms.retry'))
+    if (!silent) MessagePlugin.warning(t('terms.retry'))
   } finally {
     retrying.value = false
   }
@@ -442,7 +489,20 @@ async function openProject(id) {
 }
 
 async function execute(operation, options = {}) {
-  if (busy.value) return
+  if (busy.value || retrying.value) return
+  if (
+    (options.terms || options.activity) &&
+    pendingHere.value.some(
+      (item) =>
+        !item.kind ||
+        (item.kind ===
+          (options.activity?.kind ?? (options.milestone ? 'change_order' : 'milestone_terms')) &&
+          item.mid === String(options.milestone?.id ?? '')),
+    )
+  ) {
+    MessagePlugin.warning(t('terms.retry'))
+    return
+  }
   if (walletIssue.value) {
     recoveryVisible.value = true
     return
@@ -488,6 +548,8 @@ async function execute(operation, options = {}) {
         throw new WorkspaceInputError('terms.mismatch')
       sync = {
         id: draft.id,
+        kind,
+        mid: String(options.milestone?.id ?? ''),
         author: account.value,
         request: {
           ...context,
@@ -505,21 +567,33 @@ async function execute(operation, options = {}) {
             ? contract.propose(options.milestone.id, ...args)
             : contract.addMilestone(options.projectId, ...args)
     }
+    const start = sync ? await provider.getBlockNumber() : null
     const sent = await operation(contracts)
+    if (sync) {
+      sync = broadcast(sync, sent, start)
+      if (!savePending(sync)) MessagePlugin.warning(t('terms.storage'))
+    }
     transaction.value = { key: 'work.tx.pending', hash: sent.hash }
     let receipt
     try {
-      receipt = await sent.wait(1)
+      receipt = await sent.wait(1, sync ? 120000 : 0)
     } catch (error) {
+      if (
+        sync &&
+        (error.receipt?.status === 0 || (isError(error, 'TRANSACTION_REPLACED') && error.cancelled))
+      )
+        savePending(sync, true)
+      if (sync && isError(error, 'TIMEOUT')) {
+        if (options.promptMilestone) closeMilestone()
+        return
+      }
       if (!isError(error, 'TRANSACTION_REPLACED') || error.cancelled) throw error
       receipt = error.receipt
     }
 
     transaction.value = { key: 'work.tx.confirmed', hash: receipt.hash }
     if (sync) {
-      sync.request.tx_hash = receipt.hash
-      keepPending([...pending.value, sync])
-      await syncContent(sync)
+      await syncContent(sync, receipt)
       if (!options.milestone && projectId.value === options.projectId) closeMilestone()
     }
     if (options.created) {
@@ -553,6 +627,27 @@ async function execute(operation, options = {}) {
     busy.value = false
   }
 }
+
+watch(
+  [account, walletMatchesSession, canRead, projectId, deployment],
+  (_, __, cleanup) => {
+    if (!canRead.value || !walletMatchesSession.value) return
+    let stopped = false
+    async function retry() {
+      for (const item of pendingHere.value) {
+        if (stopped || busy.value || retrying.value) return
+        if ((await syncContent(item, null, true)) && !stopped) await refresh()
+      }
+    }
+    const timer = setInterval(retry, 15000)
+    cleanup(() => {
+      stopped = true
+      clearInterval(timer)
+    })
+    void retry()
+  },
+  { immediate: true },
+)
 
 function createProject({ validateResult }) {
   if (validateResult !== true) return
@@ -636,8 +731,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
       <t-alert
         v-for="item in pendingHere"
         :key="item.id"
-        theme="success"
-        :close-btn="true"
+        theme="warning"
         :message="t('terms.retry')"
       >
         <template #operation>
