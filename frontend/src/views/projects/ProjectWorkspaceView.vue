@@ -1,4 +1,5 @@
 <script setup>
+import { projectStatus } from '@/utils/projectStatus.js'
 import { useSidebarStore } from '@/stores/sidebar.js'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import UserSelectInput from '@/components/common/UserSelectInput.vue'
@@ -765,7 +766,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
           <p class="workspace-actions">
             <t-tag theme="primary" variant="light">{{ t('work.roles.' + role) }}</t-tag>
             <t-tag :theme="project.accepted ? 'success' : 'warning'" variant="light">{{
-              t(project.accepted ? 'work.accepted' : 'work.awaitingAcceptance')
+              t(projectStatus(project))
             }}</t-tag>
           </p>
           <div class="participants">
@@ -847,17 +848,25 @@ function saveTerms(form, milestone, promptMilestone = false) {
                 t('dashboard.cancel')
               }}</t-button>
             </t-form>
-            <t-button
+            <div
               v-if="walletMatchesSession && role === 'freelancer' && !project.accepted"
-              :disabled="busy || !project.milestoneCount"
-              @click="
-                execute(({ registry }) =>
-                  registry.acceptProject(project.id, project.milestoneCount),
-                )
-              "
+              class="workspace-actions"
             >
-              {{ t('work.acceptProject') }}
-            </t-button>
+              <t-button
+                :disabled="busy || !project.milestoneCount"
+                :aria-describedby="!project.milestoneCount ? 'accept-hint' : undefined"
+                @click="
+                  execute(({ registry }) =>
+                    registry.acceptProject(project.id, project.milestoneCount),
+                  )
+                "
+              >
+                {{ t('work.acceptProject') }}
+              </t-button>
+              <t-text v-if="!project.milestoneCount" id="accept-hint" theme="secondary">
+                {{ t('work.acceptMilestoneHint') }}
+              </t-text>
+            </div>
           </div>
           <template v-if="tab === 'milestones'">
             <div v-if="canAddMilestone" class="tab-actions">

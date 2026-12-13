@@ -43,7 +43,7 @@ const roleOptions = computed(() => [
 const statusOptions = computed(() => [
   { value: 'all', label: t('dashboard.allStatuses') },
   { value: 'accepted', label: t('work.accepted') },
-  { value: 'pending', label: t('work.awaitingAcceptance') },
+  { value: 'pending', label: t('work.notAccepted') },
 ])
 let requestId = 0
 

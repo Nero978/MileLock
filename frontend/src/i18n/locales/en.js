@@ -311,6 +311,10 @@ export default {
     milestones: 'Milestones',
     noMilestones: 'There are no milestones yet.',
     accepted: 'Project accepted',
+    notAccepted: 'Not yet accepted',
+    awaitingMilestones: 'Awaiting milestones from the client',
+    acceptMilestoneHint:
+      'The client must add at least one milestone before you can accept this project.',
     awaitingAcceptance: 'Awaiting freelancer acceptance',
     acceptProject: 'Accept project',
     addMilestone: 'Add milestone',
