@@ -48,18 +48,18 @@ function target(task) {
 </script>
 
 <template>
-  <t-card>
+  <t-card :body-style="{ paddingTop: 0 }">
     <template #title>
-      <t-space align="center" size="small">
+      <div class="task-heading">
         <TaskIcon aria-hidden="true" class="heading-icon" />
-        {{ t('dashboard.tasks') }}
+        <span>{{ t('dashboard.tasks') }}</span>
         <t-badge
           v-if="!loading && !failed"
           :count="tasks.length"
           show-zero
           color="var(--td-brand-color)"
         />
-      </t-space>
+      </div>
     </template>
     <t-skeleton
       v-if="loading"
@@ -108,6 +108,7 @@ function target(task) {
     </t-empty>
     <t-button
       v-if="tasks.length > limit"
+      class="expand-tasks"
       block
       variant="text"
       theme="primary"
@@ -120,10 +121,25 @@ function target(task) {
 </template>
 
 <style scoped>
+.task-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* This count belongs in the title flow, not over the corner of an icon. */
+.task-heading :deep(.t-badge) {
+  display: flex;
+}
+.task-heading :deep(.t-badge--circle) {
+  position: static;
+  transform: none;
+}
 .heading-icon {
   color: var(--td-brand-color);
   font-size: 20px;
-  vertical-align: middle;
+}
+.expand-tasks {
+  margin-top: 12px;
 }
 .complete {
   color: var(--td-success-color);
@@ -145,6 +161,23 @@ function target(task) {
   color: var(--td-error-color);
   background: var(--td-error-color-light);
 }
+.tasks {
+  --task-icon-size: 40px;
+}
+.tasks :deep(.t-list-item__meta-avatar) {
+  width: var(--task-icon-size);
+  height: var(--task-icon-size);
+}
+.tasks :deep(.t-list-item:first-child) {
+  padding-top: 0;
+}
+.tasks :deep(.t-list-item:last-child) {
+  padding-bottom: 0;
+}
+.tasks :deep(.t-list-item__meta-title) {
+  margin-bottom: 4px;
+  font: var(--td-font-title-small);
+}
 .tasks :deep(.t-list-item) {
   padding-inline: 0;
 }
@@ -163,7 +196,7 @@ function target(task) {
     gap: 8px;
   }
   .tasks :deep(.t-list-item__action) {
-    margin-left: calc(var(--td-comp-size-xxxl) + var(--td-comp-margin-l));
+    margin-left: calc(var(--task-icon-size) + var(--td-comp-margin-l));
   }
   .tasks :deep(.t-list-item__meta-description) {
     margin-right: 0;
