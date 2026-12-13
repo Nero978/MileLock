@@ -52,6 +52,11 @@ class ProjectProfileTest(unittest.TestCase):
             "milestone_count": 1,
         }
         self.projects_by_id = {}
+        self.milestones = {i: (i, 0) for i in range(1, 7)}
+        self.enterContext(patch("app.routes.projects.service.rpc_call", return_value="0x42"))
+        self.read = self.enterContext(
+            patch("app.routes.projects.status.read", side_effect=self._read)
+        )
         for target in (
             "app.routes.auth.service.get_engine",
             "app.routes.projects.service.get_engine",
@@ -89,7 +94,18 @@ class ProjectProfileTest(unittest.TestCase):
             raise HTTPException(status_code=403, detail="Only the project client may edit details")
         return project
 
-    def _project_by_id(self, registry, project_id, settings=None):
+    def _read(self, address, signature, args, outputs, settings, *, block):
+        self.assertEqual(block, "0x42")
+        if signature == "milestoneCount()":
+            return (len(self.milestones),)
+        if signature == "getTerms(uint256)":
+            return (self.milestones[args[0]][0],)
+        if signature == "escrows(uint256)":
+            return (self.milestones[args[0]][1],)
+        self.assertIn(signature, ("changeOrders()", "escrow()"))
+        return (self.registry,)
+
+    def _project_by_id(self, registry, project_id, settings=None, *, block="latest"):
         return self.projects_by_id.get(project_id, self.project)
 
     def add_profile(self, project_id, name):
@@ -238,6 +254,58 @@ class ProjectProfileTest(unittest.TestCase):
         self.assertEqual(second.status_code, 200, second.text)
         self.assertEqual(second.json()["projects"][0]["project_id"], "5")
         self.assertIsNone(second.json()["next"])
+
+    def test_status_uses_every_milestone_before_pagination(self):
+        self.projects_by_id = {
+            6: {**self.project, "milestone_count": 2},
+            5: {**self.project, "milestone_count": 2},
+            3: {**self.project, "accepted": False, "milestone_count": 0},
+            1: {**self.project, "accepted": False},
+        }
+        self.milestones = {
+            1: (6, 3),
+            2: (5, 4),
+            3: (1, 0),
+            4: (2, 4),
+            5: (4, 2),
+            6: (5, 4),
+            7: (6, 1),
+        }
+        headers = {"Authorization": f"Bearer {self.login(self.client_wallet)}"}
+
+        def page(**params):
+            response = self.api.get(
+                f"/api/projects/{CHAIN_ID}/{self.registry}", headers=headers, params=params
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+
+        expected = ["disputed", "completed", "in_progress", "pending", "completed", "pending"]
+        self.assertEqual([p["status"] for p in page()["projects"]], expected)
+        self.assertEqual(sum(c.args[1] == "getTerms(uint256)" for c in self.read.call_args_list), 7)
+        for status in set(expected):
+            self.assertEqual(
+                [p["project_id"] for p in page(status=status)["projects"]],
+                [str(6 - i) for i, s in enumerate(expected) if s == status],
+            )
+        first = page(status="completed", limit=1)
+        self.assertEqual(first["next"], "4")
+        second = page(status="completed", limit=1, before=first["next"])
+        self.assertEqual(second["projects"][0]["project_id"], "2")
+        self.assertIsNone(second["next"])
+        self.milestones[1] = (6, 4)
+        self.assertEqual(page()["projects"][0]["status"], "in_progress")
+        self.milestones[7] = (6, 4)
+        self.assertEqual(page()["projects"][0]["status"], "completed")
+
+    def test_incomplete_milestones_do_not_report_completion(self):
+        self.projects_by_id[6] = {**self.project, "milestone_count": 2}
+        self.milestones = {1: (6, 4)}
+        result = self.api.get(
+            f"/api/projects/{CHAIN_ID}/{self.registry}",
+            headers={"Authorization": f"Bearer {self.login(self.client_wallet)}"},
+        )
+        self.assertEqual(result.status_code, 502)
 
     def test_project_list_hides_titles_from_viewers_and_requires_auth(self):
         self.projects_by_id = {

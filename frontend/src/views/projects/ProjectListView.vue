@@ -1,4 +1,5 @@
 <script setup>
+import { statusThemes } from '@/utils/projectStatus.js'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ProjectTable from '@/components/common/ProjectTable.vue'
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
@@ -42,8 +43,7 @@ const roleOptions = computed(() => [
 ])
 const statusOptions = computed(() => [
   { value: 'all', label: t('dashboard.allStatuses') },
-  { value: 'accepted', label: t('work.accepted') },
-  { value: 'pending', label: t('work.notAccepted') },
+  ...Object.keys(statusThemes).map((value) => ({ value, label: t('projectStatus.' + value) })),
 ])
 let requestId = 0
 
@@ -69,6 +69,7 @@ async function loadPage(cursor = pages.value.at(-1)) {
       client: project.client,
       freelancer: project.freelancer,
       arbitrator: project.arbitrator,
+      status: project.status,
       accepted: project.accepted,
       milestoneCount: BigInt(project.milestone_count),
       name: project.name,

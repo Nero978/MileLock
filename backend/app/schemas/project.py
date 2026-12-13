@@ -9,6 +9,7 @@ class ProjectProfileBody(BaseModel):
     requirements: str = Field(default="", max_length=16_000)
 
 
+ProjectStatus = Literal["pending", "in_progress", "disputed", "completed"]
 ProjectRole = Literal["client", "freelancer", "arbitrator", "viewer"]
 
 
@@ -32,6 +33,7 @@ class ProjectListItem(BaseModel):
     freelancer: str
     arbitrator: str
     accepted: bool
+    status: ProjectStatus
     milestone_count: str
     role: ProjectRole
     name: str

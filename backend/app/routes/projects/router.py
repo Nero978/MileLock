@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query, Response
 
@@ -10,6 +10,7 @@ from app.schemas.project import (
     ProjectProfileBody,
     ProjectProfilesBatchRequest,
     ProjectProfilesBatchResponse,
+    ProjectStatus,
     TimelinePage,
 )
 from app.utils.jwt_session import SessionClaims
@@ -29,7 +30,7 @@ def read_projects(
     before: Annotated[int | None, Query(gt=0, lt=2**256)] = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 12,
     role: Annotated[str, Query(pattern="^(all|client|freelancer|arbitrator|viewer)$")] = "all",
-    status: Annotated[str, Query(pattern="^(all|accepted|pending)$")] = "all",
+    status: ProjectStatus | Literal["all", "accepted"] = "all",
     title: Annotated[str | None, Query(max_length=120)] = None,
 ):
     response.headers["Cache-Control"] = "no-store"

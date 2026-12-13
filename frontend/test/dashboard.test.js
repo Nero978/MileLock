@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readProjectPage, readRecentTasks, states } from '@/contracts/milelock.js'
+import { readProjectPage, readDashboardActivity, states } from '@/contracts/milelock.js'
 
 test('paginates projects without repeating project IDs', async () => {
   const registry = {
@@ -33,7 +33,7 @@ test('returns only actionable tasks for the wallet and its role', async () => {
   const projects = [
     project(1n, 'freelancer', false),
     project(2n, 'freelancer', false, 0n),
-    project(3n, 'client', true),
+    project(3n, 'client', true, 2n),
     project(4n, 'arbitrator', true),
     project(5n, 'viewer', true),
   ]
@@ -49,11 +49,39 @@ test('returns only actionable tasks for the wallet and its role', async () => {
     }),
   }
   assert.deepEqual(
-    await readRecentTasks({ registry, escrow }, projects, wallet.toLowerCase(), 10),
+    (await readDashboardActivity({ registry, escrow }, projects, wallet.toLowerCase(), 10)).tasks,
     [
       { projectId: 1n, action: 'accept' },
       { projectId: 4n, milestoneId: 3n, action: 'rule' },
       { projectId: 3n, milestoneId: 2n, action: 'fund' },
     ],
   )
+})
+
+test('an old dispute affects project status without extending the task window', async () => {
+  const { projectStatus } = await import('@/utils/projectStatus.js')
+  const project = {
+    id: 1n,
+    client: '0xb',
+    freelancer: '0xc',
+    arbitrator: '0xa',
+    accepted: true,
+    milestoneCount: 2n,
+  }
+  const registry = {
+    milestoneCount: async () => 25n,
+    getTerms: async (id, { blockTag }) => {
+      assert.equal(blockTag, 42)
+      return { toObject: () => ({ projectId: id === 1n || id === 25n ? 1n : 2n }) }
+    },
+  }
+  const escrow = {
+    escrows: async (id, { blockTag }) => {
+      assert.equal(blockTag, 42)
+      return { state: id === 1n ? 3n : 4n }
+    },
+  }
+  const { tasks, recent } = await readDashboardActivity({ registry, escrow }, [project], '0xa', 42)
+  assert.deepEqual(tasks, [])
+  assert.equal(projectStatus(recent[0]), 'disputed')
 })

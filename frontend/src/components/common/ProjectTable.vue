@@ -1,4 +1,5 @@
 <script setup>
+import ProjectStatusTag from './ProjectStatusTag.vue'
 import { projectStatus } from '@/utils/projectStatus.js'
 import ProjectTitle from './ProjectTitle.vue'
 import { computed, shallowRef, watch } from 'vue'
@@ -27,7 +28,7 @@ const columns = computed(() =>
     : [
         { colKey: 'id', title: t('ui.project'), minWidth: props.compact ? 110 : 140 },
         { colKey: 'role', title: t('dashboard.role'), minWidth: props.compact ? 88 : 110 },
-        { colKey: 'accepted', title: t('dashboard.status'), minWidth: 160 },
+        { colKey: 'status', title: t('dashboard.status'), minWidth: 160 },
         {
           colKey: 'milestoneCount',
           title: t('work.milestones'),
@@ -40,8 +41,7 @@ const columns = computed(() =>
 const rows = computed(() =>
   props.projects.map((item) => ({
     id: String(item.id),
-    accepted: item.accepted,
-    statusKey: projectStatus(item),
+    status: item.status ?? projectStatus(item),
     count: String(item.milestoneCount),
     role: roleOf(item, account.value),
     name: item.name,
@@ -51,7 +51,7 @@ const visibleRows = computed(() =>
   rows.value.filter(
     (row) =>
       (props.role === 'all' || props.role === row.role) &&
-      (props.status === 'all' || row.accepted === (props.status === 'accepted')),
+      (props.status === 'all' || row.status === props.status),
   ),
 )
 watch(
@@ -98,20 +98,14 @@ function detail(id) {
         <ProjectTitle :id="row.id" class="project-link" :name="row.name ?? names[row.id]" />
       </RouterLink>
       <div v-if="sidebar.isMobile" class="summary">
-        <t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
-          t(row.statusKey)
-        }}</t-tag><span
+        <ProjectStatusTag :status="row.status" /><span
           >{{ t('work.roles.' + row.role) }} · {{ t('work.milestones') }}
           <span class="numeric">{{ row.count }}</span></span
         >
       </div>
     </template>
     <template #role="{ row }">{{ t('work.roles.' + row.role) }}</template>
-    <template #accepted="{ row }"
-      ><t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
-        t(row.statusKey)
-      }}</t-tag></template
-    >
+    <template #status="{ row }"><ProjectStatusTag :status="row.status" /></template>
     <template #milestoneCount="{ row }"
       ><span class="numeric">{{ row.count }}</span></template
     >

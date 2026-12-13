@@ -1,4 +1,10 @@
 export default {
+  projectStatus: {
+    pending: '待接受',
+    in_progress: '進行中',
+    disputed: '爭議中',
+    completed: '已完成',
+  },
   funds: {
     title: '資金中心',
     all: '提領全部款項',
@@ -314,11 +320,7 @@ export default {
     milestoneNumber: '里程碑 #{id}',
     milestones: '里程碑',
     noMilestones: '目前還沒有里程碑。',
-    accepted: '已接受專案',
-    notAccepted: '尚未接受',
-    awaitingMilestones: '等待客戶新增里程碑',
     acceptMilestoneHint: '請等待客戶新增至少一個里程碑後再接受專案。',
-    awaitingAcceptance: '等待服務方接受',
     acceptProject: '接受專案',
     addMilestone: '新增里程碑',
     selectProject: '依 ID 開啟專案，或從最近的專案中選擇。',

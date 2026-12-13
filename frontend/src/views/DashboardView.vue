@@ -22,8 +22,7 @@ import {
   chainId,
   getContracts,
   readProjectPage,
-  readRecentTasks,
-  roleOf,
+  readDashboardActivity,
 } from '@/contracts/milelock.js'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -69,9 +68,10 @@ async function refresh() {
     ])
     if (current !== requestId) return
     credits.value = balance
-    recent.value = projects.filter((project) => roleOf(project, address) !== 'viewer')
-    const pending = await readRecentTasks(contracts, projects, address, blockTag)
-    if (current === requestId) tasks.value = pending
+    const activity = await readDashboardActivity(contracts, projects, address, blockTag)
+    if (current !== requestId) return
+    recent.value = activity.recent
+    tasks.value = activity.tasks
   } catch {
     if (current === requestId) failed.value = true
   } finally {
@@ -130,11 +130,7 @@ onUnmounted(() => {
 
     <t-card class="summary">
       <div class="metric"><FolderOpenIcon aria-hidden="true" />{{ t('ui.joined') }}</div>
-      <t-statistic
-        v-if="loading || credits !== null"
-        :loading="loading && credits === null"
-        :value="recent.length"
-      />
+      <t-statistic v-if="!failed" :loading="loading" :value="recent.length" />
       <span v-else>—</span>
     </t-card>
     <t-card class="summary pending">
@@ -165,7 +161,7 @@ onUnmounted(() => {
           </RouterLink>
         </template>
         <t-skeleton
-          v-if="loading && credits === null"
+          v-if="loading"
           theme="paragraph"
           animation="gradient"
           role="status"
@@ -173,7 +169,7 @@ onUnmounted(() => {
         />
 
         <ProjectTable
-          v-else-if="credits !== null"
+          v-else-if="!failed && credits !== null"
           compact
           :projects="recent"
           :empty="t('dashboard.noRecent')"

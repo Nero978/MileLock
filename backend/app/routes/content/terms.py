@@ -17,9 +17,9 @@ def check(condition):
         raise HTTPException(409, "Transaction does not match the milestone terms")
 
 
-def read(contract, signature, args, outputs, settings):
+def read(contract, signature, args, outputs, settings, *, block="latest"):
     data = selector(signature) + encode(["uint256"] * len(args), args).hex()
-    raw = rpc_call("eth_call", [{"to": contract, "data": data}, "latest"], settings)
+    raw = rpc_call("eth_call", [{"to": contract, "data": data}, block], settings)
     try:
         return decode(outputs, bytes.fromhex(raw[2:]))
     except (DecodingError, TypeError, ValueError) as exc:

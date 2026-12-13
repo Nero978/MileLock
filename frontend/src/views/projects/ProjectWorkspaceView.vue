@@ -1,4 +1,5 @@
 <script setup>
+import ProjectStatusTag from '@/components/common/ProjectStatusTag.vue'
 import { projectStatus } from '@/utils/projectStatus.js'
 import { useSidebarStore } from '@/stores/sidebar.js'
 import UserAvatar from '@/components/common/UserAvatar.vue'
@@ -765,9 +766,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
           </template>
           <p class="workspace-actions">
             <t-tag theme="primary" variant="light">{{ t('work.roles.' + role) }}</t-tag>
-            <t-tag :theme="project.accepted ? 'success' : 'warning'" variant="light">{{
-              t(projectStatus(project))
-            }}</t-tag>
+            <ProjectStatusTag :status="projectStatus(project)" />
           </p>
           <div class="participants">
             <UserIdentity
