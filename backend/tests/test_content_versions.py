@@ -451,7 +451,9 @@ class ContentVersionTest(unittest.TestCase):
             headers=self.auth(token),
         )
 
-    def publish_activity(self, role, kind, fields, index, method, types, args, logs, expected=200):
+    def publish_activity(
+        self, role, kind, fields, index, method, types, args, logs, expected=200, *, envelope=None
+    ):
         from eth_abi import encode
         from eth_utils import keccak
 
@@ -486,6 +488,9 @@ class ContentVersionTest(unittest.TestCase):
             if event.startswith("EvidenceSubmitted"):
                 topics.append(f"0x{int(self.roles[role], 16):064x}")
             self.receipt["logs"].append({"address": owner, "topics": topics, "data": data})
+        if envelope:
+            self.rpc.return_value.update(envelope)
+            self.receipt["to"] = envelope["to"]
         url = f"/api/content/versions/{draft['id']}/confirm"
         body = {**base, "activity": self.context, "tx_hash": self.tx_hash}
         result = self.api.post(url, json=body, headers=headers)
@@ -596,6 +601,42 @@ class ContentVersionTest(unittest.TestCase):
         )
         self.assertEqual(rows[-1]["content"]["tx_hash"], self.tx_hash)
         self.assertEqual((rows[-1]["client_share"], rows[-1]["freelancer_share"]), ("25", "75"))
+
+    def test_executor_ruling_requires_matching_trusted_events(self):
+        self.setup_activity()
+        wrapper = {"type": "0x4", "to": "0x" + "55" * 20, "input": "0xcef6d209deadbeef"}
+        settled = (self.escrow, "Settled(uint256,uint256,uint256)", f"0x{60:064x}{40:064x}")
+        ruling = (self.disputes, "RulingIssued(uint256,uint256)", f"0x{40:064x}")
+        logs = [settled, ruling]
+
+        def publish(events, status=409, envelope=wrapper):
+            self.publish_activity(
+                "arbitrator",
+                "ruling",
+                {"summary": "Partial work", "share": "40"},
+                3,
+                "rule",
+                ["uint256"],
+                [40],
+                events,
+                status,
+                envelope=envelope,
+            )
+
+        publish([settled], 400)
+        publish([ruling])
+        publish([settled, ruling, ruling])
+        publish([settled, (wrapper["to"], *ruling[1:])], 400)
+        publish([settled, (*ruling[:2], f"0x{41:064x}")])
+        publish(logs, envelope={**wrapper, "type": "0x2"})
+        publish(logs, envelope={**wrapper, "from": self.roles["client"]})
+        publish(logs, envelope={**wrapper, "to": self.disputes})
+        publish(logs, 200)
+        for token in self.tokens.values():
+            (row,) = self.history(token).json()
+            self.assertEqual(row["content"]["payload"]["summary"], "Partial work")
+            self.assertEqual(row["content"]["tx_hash"], self.tx_hash)
+            self.assertEqual((row["client_share"], row["freelancer_share"]), ("60", "40"))
 
     def test_mismatched_evidence_and_unrelated_settlement_are_rejected(self):
         self.setup_activity()

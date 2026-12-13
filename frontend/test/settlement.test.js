@@ -61,3 +61,22 @@ test('rejects unsuccessful, unrelated or inconsistent settlement receipts', asyn
   }
   assert.equal(await read(settled), null)
 })
+
+test('type 4 executor rulings require unique matching events from both contracts', async () => {
+  const wrapped = { ...receipt(60n, 40n), type: 4, to: address('5') }
+  assert.deepEqual(await read(wrapped), { tx, client: 60n, freelancer: 40n })
+  assert.equal(await read({ ...wrapped, type: 2 }), null)
+  const [settled, ruling] = wrapped.logs
+  for (const logs of [
+    [settled],
+    [ruling],
+    [settled, ruling, ruling],
+    [settled, { ...ruling, address: wrapped.to }],
+    [{ ...settled, removed: true }, ruling],
+    [settled, event(disputes, 'RulingIssued', [milestone.id, 41n])],
+  ]) {
+    assert.equal(await read({ ...wrapped, logs }), null)
+  }
+  const approval = { ...receipt(0n, 100n, 'approval'), type: 4, to: wrapped.to }
+  assert.equal(await read(approval, 'approval'), null)
+})
