@@ -1086,6 +1086,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
         <t-drawer
           v-if="project"
           :visible="Boolean(activeMilestone)"
+          :footer="Boolean(detail?.actions.length)"
           :close-btn="!busy"
           :close-on-esc-keydown="!busy && !detail?.dialogOpen"
           placement="right"
@@ -1126,16 +1127,13 @@ function saveTerms(form, milestone, promptMilestone = false) {
           </div>
           <template #footer>
             <div class="detail-actions">
-              <t-button variant="outline" :disabled="busy" @click="closeDetails">{{
-                t('detail.close')
-              }}</t-button>
               <t-button
                 v-for="action in detail?.actions"
                 :key="action.id"
                 :variant="action.secondary ? 'outline' : 'base'"
                 :disabled="busy"
                 @click="detail.open(action.id)"
-                >{{ action.label }}</t-button
+                ><span class="numeric eth-amount">{{ action.label }}</span></t-button
               >
             </div>
           </template>

@@ -163,17 +163,18 @@ const payment = computed(() =>
       ? proposal.value?.amount
       : null,
 )
-const grouped = computed(() =>
+const activitySteps = computed(() =>
   [
-    { title: t('activity.history'), tab: 'delivery', kinds: ['delivery', 'rework', 'approval'] },
+    { tab: 'delivery', kinds: ['delivery', 'rework', 'approval'] },
     { title: t('detail.evidence'), tab: 'disputes', kinds: ['evidence'] },
     { title: t('detail.ruling'), tab: 'disputes', kinds: ['ruling'] },
   ]
     .filter((group) => group.tab === tab.value)
-    .map((group) => ({
-      ...group,
-      entries: history.value.entries.filter((entry) => group.kinds.includes(entry.kind)),
-    })),
+    .flatMap((group) =>
+      history.value.entries
+        .filter((entry) => group.kinds.includes(entry.kind))
+        .map((entry) => ({ ...entry, heading: group.title })),
+    ),
 )
 
 function open(id) {
@@ -231,8 +232,8 @@ defineExpose({ actions, open, dialogOpen })
 
 <template>
   <section class="milestone-detail">
-    <h3 v-if="records.name">{{ records.name }}</h3>
     <div class="milestone-summary">
+      <h3 v-if="records.name">{{ records.name }}</h3>
       <t-tag
         :theme="
           state === states.disputed ? 'danger' : state === states.settled ? 'success' : 'primary'
@@ -245,15 +246,15 @@ defineExpose({ actions, open, dialogOpen })
     <dl class="metrics">
       <div>
         <dt>{{ t('work.amount') }}</dt>
-        <dd>{{ formatEther(milestone.amount) }} ETH</dd>
+        <dd class="numeric amount">{{ formatEther(milestone.amount) }} <small>ETH</small></dd>
       </div>
       <div>
         <dt>{{ t('work.held') }}</dt>
-        <dd>{{ formatEther(milestone.balance) }} ETH</dd>
+        <dd class="numeric amount">{{ formatEther(milestone.balance) }} <small>ETH</small></dd>
       </div>
       <div>
         <dt>{{ t('work.deadline') }}</dt>
-        <dd>{{ formatUnixSeconds(milestone.dueAt, locale) }}</dd>
+        <dd class="numeric">{{ formatUnixSeconds(milestone.dueAt, locale) }}</dd>
       </div>
     </dl>
     <section v-if="state === states.settled && !activityLoading && enabled && role !== 'viewer'">
@@ -261,11 +262,13 @@ defineExpose({ actions, open, dialogOpen })
       <dl v-if="settlement" class="metrics">
         <div>
           <dt>{{ t('work.roles.client') }}</dt>
-          <dd>{{ formatEther(settlement.client) }} ETH</dd>
+          <dd class="numeric amount">{{ formatEther(settlement.client) }} <small>ETH</small></dd>
         </div>
         <div>
           <dt>{{ t('work.roles.freelancer') }}</dt>
-          <dd>{{ formatEther(settlement.freelancer) }} ETH</dd>
+          <dd class="numeric amount">
+            {{ formatEther(settlement.freelancer) }} <small>ETH</small>
+          </dd>
         </div>
       </dl>
       <t-alert v-else theme="warning" :message="t('activity.settlementUnavailable')" />
@@ -327,33 +330,28 @@ defineExpose({ actions, open, dialogOpen })
       theme="warning"
       :message="t('terms.unavailable')"
     />
-    <template v-if="tab === 'disputes' && !loading">
-      <h3>{{ t('terms.current') }}</h3>
-      <TermDetails compact :record="records.current" />
-    </template>
+    <details v-if="tab === 'disputes' && !loading" class="reference">
+      <summary>{{ t('terms.current') }}</summary>
+      <TermDetails class="reference-card" compact :record="records.current" />
+    </details>
     <template v-if="tab === 'terms' && !loading">
-      <h3>{{ t('terms.current') }}</h3>
-      <TermDetails compact :record="records.current" />
+      <TermDetails compact :title="t('terms.current')" :record="records.current" />
       <t-collapse v-if="milestone.version > 1n">
         <t-collapse-panel :header="t('terms.history')" value="history">
           <t-paragraph v-if="BigInt(records.history.length) < milestone.version - 1n">{{
             t('terms.partial')
           }}</t-paragraph>
           <div v-for="record in records.history" :key="String(record.version)">
-            <h4>{{ t('work.version', { version: String(record.version) }) }}</h4>
-            <TermDetails :record="record" :name="records.name" /></div></t-collapse-panel
+            <TermDetails
+              :record="record"
+              :title="t('work.version', { version: String(record.version) })"
+            /></div></t-collapse-panel
       ></t-collapse>
     </template>
-    <template v-if="!loading && (tab === 'delivery' || tab === 'disputes')">
+    <div v-if="!loading && (tab === 'delivery' || tab === 'disputes')" class="history">
       <t-alert v-if="activityFailed" theme="warning" :message="t('activity.unavailable')" />
       <template v-else>
-        <ActivityHistory
-          v-for="group in grouped"
-          :key="group.title"
-          :title="group.title"
-          :entries="group.entries"
-          :settlement="settlement"
-        />
+        <ActivityHistory :entries="activitySteps" :settlement="settlement" />
         <t-alert
           v-if="
             tab === 'delivery' &&
@@ -365,10 +363,7 @@ defineExpose({ actions, open, dialogOpen })
           :message="t('detail.missingDelivery')"
         />
         <t-empty
-          v-if="
-            !(tab === 'delivery' && alreadyDelivered) &&
-            !grouped.some((group) => group.entries.length)
-          "
+          v-if="!(tab === 'delivery' && alreadyDelivered) && !activitySteps.length"
           size="small"
           :title="t(tab === 'delivery' ? 'ui.noDelivery' : 'ui.noDispute')"
         />
@@ -382,7 +377,7 @@ defineExpose({ actions, open, dialogOpen })
             : t('activity.legacy')
         "
       />
-    </template>
+    </div>
     <ChangeOrders
       v-if="tab === 'changes' && !loading"
       :records="records"
@@ -399,7 +394,6 @@ defineExpose({ actions, open, dialogOpen })
       v-bind="dialogLock(busy)"
       :visible="dialogOpen"
       :cancel-btn="busy ? null : t('dashboard.cancel')"
-      :header="labels[selected] || ''"
       width="min(520px,94vw)"
       :confirm-btn="{
         content: t(selected === 'ruling' && share === null ? 'detail.review' : 'detail.confirm'),
@@ -408,6 +402,9 @@ defineExpose({ actions, open, dialogOpen })
       @close="close"
       @confirm="confirm"
     >
+      <template #header
+        ><span class="numeric eth-amount">{{ labels[selected] }}</span></template
+      >
       <t-alert v-if="busy && status" theme="info" :message="status" />
       <t-form
         v-if="selected === 'change_order'"
@@ -426,11 +423,11 @@ defineExpose({ actions, open, dialogOpen })
         :data="form"
         @submit="submit"
       >
-        <t-form-item
-          v-if="selected === 'ruling'"
-          :label="t('work.freelancerShare', { amount: formatEther(milestone.balance) })"
-          name="amount"
-          :rules="requiredRule"
+        <t-form-item v-if="selected === 'ruling'" name="amount" :rules="requiredRule"
+          ><template #label
+            ><span class="numeric">{{
+              t('work.freelancerShare', { amount: formatEther(milestone.balance) })
+            }}</span></template
           ><t-input v-model="form.amount" maxlength="80" :input-props="{ inputmode: 'decimal' }"
         /></t-form-item>
         <t-form-item :label="t('activity.' + selected)" name="summary" :rules="requiredRule"
@@ -450,16 +447,26 @@ defineExpose({ actions, open, dialogOpen })
         <strong class="reason">{{
           records.name || t('work.milestoneNumber', { id: String(milestone.id) })
         }}</strong>
-        <p v-if="selected === 'apply'">
+        <p v-if="selected === 'apply'" class="numeric">
           {{ t('work.proposalNumber', { id: String(proposal.id) }) }}
         </p>
-        <p v-if="payment !== null">
+        <p v-if="payment !== null" class="numeric eth-amount">
           {{ t(selected === 'apply' ? 'terms.topUp' : 'work.amount') }} ·
           {{ formatEther(payment) }} ETH
         </p>
         <template v-if="payout !== null">
-          <p>{{ t('work.roles.client') }} · {{ formatEther(milestone.balance - payout) }} ETH</p>
-          <p>{{ t('work.roles.freelancer') }} · {{ formatEther(payout) }} ETH</p>
+          <dl class="metrics">
+            <div>
+              <dt>{{ t('work.roles.client') }}</dt>
+              <dd class="numeric amount">
+                {{ formatEther(milestone.balance - payout) }} <small>ETH</small>
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('work.roles.freelancer') }}</dt>
+              <dd class="numeric amount">{{ formatEther(payout) }} <small>ETH</small></dd>
+            </div>
+          </dl>
           <HashValue v-if="selected === 'approval'" :value="milestone.deliveryHash" />
           <template v-else
             ><p class="reason">{{ award.summary }}</p>
@@ -470,6 +477,7 @@ defineExpose({ actions, open, dialogOpen })
         </template>
         <t-alert
           v-if="(payment !== null && payment > 0n) || payout !== null"
+          class="transfer-warning"
           theme="warning"
           :message="t('detail.transfer')"
         />
@@ -479,6 +487,11 @@ defineExpose({ actions, open, dialogOpen })
 </template>
 <style scoped>
 .milestone-tabs {
+  position: sticky;
+  /* Offset the scrollable drawer body’s top padding. */
+  top: calc(-1 * var(--td-comp-paddingTB-l));
+  z-index: 2;
+  background: var(--td-bg-color-container);
   margin-block: 16px;
 }
 @media (max-width: 480px) {
@@ -491,7 +504,7 @@ defineExpose({ actions, open, dialogOpen })
   color: var(--td-text-color-primary);
 }
 .progress {
-  padding-block: 16px 24px;
+  padding-block: 8px 24px;
 }
 .progress :deep(.t-steps-item__icon) {
   display: flex;
@@ -513,18 +526,19 @@ defineExpose({ actions, open, dialogOpen })
 
 .milestone-detail h3 {
   font-size: 16px;
-  margin: 8px 0 12px;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 .milestone-summary {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   flex-wrap: wrap;
 }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  margin: 12px 0;
   gap: 12px;
   padding: 14px;
   background: var(--td-bg-color-secondarycontainer);
@@ -538,19 +552,56 @@ defineExpose({ actions, open, dialogOpen })
   margin: 4px 0 0;
   font-weight: 600;
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
+  line-height: 24px;
 }
 @media (max-width: 480px) {
   .metrics > div:last-child:nth-child(3) {
     grid-column: 1/-1;
   }
 }
+
+.amount {
+  font-size: 20px;
+}
+.amount small {
+  font-size: 12px;
+  color: var(--td-text-color-secondary);
+  font-weight: 500;
+}
+.milestone-summary .numeric {
+  color: var(--td-text-color-secondary);
+  font-size: 13px;
+}
+.history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.reference {
+  margin-bottom: 20px;
+}
+.reference summary,
 .verification summary {
   cursor: pointer;
   color: var(--td-brand-color);
 }
+.reference-card {
+  margin-top: 10px;
+  padding: 16px;
+  background: var(--td-bg-color-secondarycontainer);
+  border-radius: var(--td-radius-medium);
+}
+.milestone-detail > :deep(.t-alert) {
+  margin-bottom: 16px;
+}
 .verification p {
   margin: 8px 0 2px;
+}
+.transfer-warning {
+  margin-top: 12px;
+}
+.milestone-detail :deep(.t-collapse) {
+  margin-top: 16px;
 }
 .reason {
   white-space: pre-wrap;

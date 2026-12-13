@@ -1,4 +1,5 @@
 <script setup>
+import RecordSteps from './RecordSteps.vue'
 import { formatEther } from 'ethers'
 import { useI18n } from 'vue-i18n'
 import { states } from '@/contracts/milelock.js'
@@ -24,6 +25,10 @@ function current(proposal) {
   )
 }
 
+function changeEvent(proposal) {
+  if (proposal.applied) return 'Applied'
+  return current(proposal) ? 'Proposed' : 'Expired'
+}
 function changeStatus(proposal) {
   if (proposal.applied) return 'work.applied'
   if (!current(proposal)) return 'work.expired'
@@ -45,35 +50,46 @@ function topUp(proposal) {
 <template>
   <section :aria-label="t('work.changeOrders')">
     <t-empty v-if="!milestone.proposals.length" size="small" :title="t('work.noChanges')" />
-    <ul v-if="milestone.proposals.length" class="proposal-list">
-      <li v-for="proposal in milestone.proposals" :key="String(proposal.id)">
-        <strong class="numeric">{{ t('work.proposalNumber', { id: String(proposal.id) }) }}</strong>
-
-        <t-tag :theme="proposal.applied ? 'success' : 'default'">{{
-          t(changeStatus(proposal))
-        }}</t-tag>
-        <t-row :gutter="20">
-          <t-col :span="12" :md="6"
-            ><h4>
+    <RecordSteps
+      v-else
+      v-slot="{ record: proposal, theme }"
+      :records="milestone.proposals"
+      :event-kind="changeEvent"
+      row-key="id"
+    >
+      <article>
+        <header>
+          <strong class="numeric">{{
+            t('work.proposalNumber', { id: String(proposal.id) })
+          }}</strong>
+          <t-tag variant="light" :theme="theme">{{ t(changeStatus(proposal)) }}</t-tag>
+        </header>
+        <div class="comparison">
+          <section>
+            <h4 class="numeric">
               {{ t('terms.before') }} ·
               {{ t('work.version', { version: String(proposal.baseVersion) }) }}
             </h4>
-            <TermDetails :record="records.versions.get(proposal.baseVersion)" :name="records.name"
-          /></t-col>
-          <t-col :span="12" :md="6"
-            ><h4>
+            <TermDetails :record="records.versions.get(proposal.baseVersion)" />
+          </section>
+          <section>
+            <h4 class="numeric">
               {{ t('terms.after')
               }}<template v-if="proposal.applied">
                 · {{ t('work.version', { version: String(proposal.baseVersion + 1n) }) }}</template
               >
             </h4>
-            <TermDetails :record="records.proposals.get(proposal.id)" :name="records.name"
-          /></t-col>
-        </t-row>
-        <p v-for="party in ['client', 'freelancer']" :key="party">
-          {{ t('work.roles.' + party) }} <WalletAddress :address="project[party]" /> ·
-          {{ t(proposal[party + 'Approved'] ? 'work.approved' : 'work.waiting') }}
-        </p>
+            <TermDetails :record="records.proposals.get(proposal.id)" />
+          </section>
+        </div>
+        <div class="parties">
+          <div v-for="party in ['client', 'freelancer']" :key="party" class="party">
+            <span>{{ t('work.roles.' + party) }}</span><WalletAddress :address="project[party]" />
+            <t-tag variant="light" :theme="proposal[party + 'Approved'] ? 'success' : 'default'">{{
+              t(proposal[party + 'Approved'] ? 'work.approved' : 'work.waiting')
+            }}</t-tag>
+          </div>
+        </div>
         <p v-if="current(proposal)" class="numeric">
           {{ t('terms.topUp') }} · {{ formatEther(topUp(proposal)) }} ETH
         </p>
@@ -97,26 +113,82 @@ function topUp(proposal) {
             :disabled="busy"
             @click="emit('apply', proposal, topUp(proposal))"
           >
-            {{
+            <span class="numeric eth-amount">{{
               topUp(proposal) > 0n
                 ? t('work.applyWithTopUp', { amount: formatEther(topUp(proposal)) })
                 : t('work.applyChange')
-            }}
+            }}</span>
           </t-button>
         </div>
-      </li>
-    </ul>
+      </article>
+    </RecordSteps>
   </section>
 </template>
 
 <style scoped>
-.proposal-list {
-  list-style: none;
-  padding: 0;
-  margin-bottom: 0;
+article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
-.proposal-list li {
-  border-top: 1px solid var(--td-component-border);
-  padding-block: 0.65rem;
+header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+header strong {
+  font-size: 16px;
+}
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 12px;
+}
+.comparison section {
+  min-width: 0;
+  padding: 14px;
+  border-radius: var(--td-radius-medium);
+  border: 1px solid var(--td-component-border);
+}
+h4 {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.parties {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  max-width: 360px;
+  gap: 8px 12px;
+  align-items: center;
+  justify-items: start;
+}
+.party {
+  display: contents;
+}
+@media (max-width: 400px) {
+  .parties {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 12px;
+  }
+  .party {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  .party > :last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+.party > span:first-child {
+  min-width: 4em;
+  color: var(--td-text-color-secondary);
+}
+p {
+  margin: 0;
 }
 </style>

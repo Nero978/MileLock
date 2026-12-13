@@ -1,20 +1,11 @@
 <script setup>
 import HashValue from '@/components/common/HashValue.vue'
 import ExplorerLink from '@/components/common/ExplorerLink.vue'
-import { computed, h, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { formatEther } from 'ethers'
 import { useI18n } from 'vue-i18n'
-import {
-  CheckCircleIcon,
-  EditIcon,
-  ErrorCircleIcon,
-  FileAddIcon,
-  FileExportIcon,
-  FileSearchIcon,
-  RefreshIcon,
-  RollbackIcon,
-  WalletIcon,
-} from 'tdesign-icons-vue-next'
+import { RefreshIcon } from 'tdesign-icons-vue-next'
+import { timelineEvent } from './timelineEvent.js'
 import { useSidebarStore } from '@/stores/sidebar.js'
 import { useProjectTimeline } from '@/composables/useProjectTimeline.js'
 import { getProjectTimeline } from '@/api/projects.js'
@@ -87,26 +78,10 @@ const contentFields = {
   notes: 'timeline.notes',
   links: 'terms.links',
 }
-const eventStyles = {
-  ProjectCreated: ['primary', FileAddIcon],
-  ProjectAccepted: ['success', CheckCircleIcon],
-  TermsRecorded: ['primary', FileAddIcon],
-  Funded: ['success', WalletIcon],
-  Delivered: ['primary', FileExportIcon],
-  ReworkRequested: ['warning', RollbackIcon],
-  Settled: ['success', WalletIcon],
-  Proposed: ['warning', EditIcon],
-  ApprovalSet: ['warning', EditIcon],
-  Applied: ['success', CheckCircleIcon],
-  DisputeOpened: ['danger', ErrorCircleIcon],
-  EvidenceSubmitted: ['warning', FileSearchIcon],
-  RulingIssued: ['danger', FileSearchIcon],
-}
 const events = computed(() =>
   entries.value.map((entry) => {
-    const [theme, icon] = eventStyles[entry.kind] ?? ['primary', FileAddIcon]
     const fields = Object.entries(contentFields).filter(([field]) => entry.content?.fields[field])
-    return { ...entry, theme, fields, dot: () => h(icon, { size: '18px', class: theme }) }
+    return { ...entry, fields, ...timelineEvent(entry.kind) }
   }),
 )
 function safeLink(value) {
@@ -305,18 +280,6 @@ function safeLink(value) {
 }
 .timeline :deep(.t-timeline-item__content) {
   min-width: 0;
-}
-.timeline :deep(.t-timeline-item__dot-content.primary) {
-  color: var(--td-brand-color);
-}
-.timeline :deep(.t-timeline-item__dot-content.success) {
-  color: var(--td-success-color);
-}
-.timeline :deep(.t-timeline-item__dot-content.warning) {
-  color: var(--td-warning-color);
-}
-.timeline :deep(.t-timeline-item__dot-content.danger) {
-  color: var(--td-error-color);
 }
 .milestone-link {
   max-width: 100%;
