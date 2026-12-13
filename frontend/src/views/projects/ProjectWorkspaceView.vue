@@ -206,10 +206,13 @@ let profileVersion = 0
 
 watch(
   transaction,
-  ({ key, persistent }) => {
-    if (!key) return
-    if (transactionMessage) MessagePlugin.close(transactionMessage)
-    const duration = persistent || transactionTheme.value === 'loading' ? 0 : 5000
+  ({ key, hash, persistent }) => {
+    if (transactionMessage) {
+      MessagePlugin.close(transactionMessage)
+      transactionMessage = undefined
+    }
+    if (!key || hash) return
+    const duration = persistent ? 0 : 5000
     transactionMessage = MessagePlugin[transactionTheme.value](t(key), duration)
   },
   { deep: true },
@@ -528,15 +531,31 @@ function saveTerms(form, milestone, promptMilestone = false) {
         </t-button>
       </div>
       <p v-else-if="!loadingDeployment && !deployment">{{ t('work.noDeployment') }}</p>
-      <a
+      <t-alert
         v-if="transaction.hash"
-        class="transaction-link"
-        :href="explorer + '/tx/' + transaction.hash"
-        target="_blank"
-        rel="noopener noreferrer"
+        :key="transaction.hash + transaction.key"
+        :theme="transactionTheme === 'loading' ? 'info' : transactionTheme"
+        :close-btn="true"
+        role="status"
       >
-        {{ t('work.tx.explorer') }}
-      </a>
+        <template v-if="transactionTheme === 'loading'" #icon>
+          <t-loading size="small" />
+        </template>
+        <template #message>
+          <div class="transaction-status">
+            <span>{{ t(transaction.key) }}</span>
+            <t-link
+              theme="primary"
+              :href="explorer + '/tx/' + transaction.hash"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ t('work.tx.explorer') }}
+              <template #suffixIcon><JumpIcon /></template>
+            </t-link>
+          </div>
+        </template>
+      </t-alert>
 
       <t-alert
         v-for="item in pendingHere"
@@ -978,9 +997,12 @@ function saveTerms(form, milestone, promptMilestone = false) {
   font-size: 0.875rem;
   color: var(--td-text-color-secondary);
 }
-.transaction-link {
-  display: inline-block;
-  margin-bottom: 0.75rem;
+.transaction-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
 }
 .wallet-address {
   overflow-wrap: anywhere;
