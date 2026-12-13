@@ -3,31 +3,23 @@ import assert from 'node:assert/strict'
 import { ZeroHash } from 'ethers'
 import { explorerUrl, states } from '@/contracts/milelock.js'
 import { createRouter, createMemoryHistory } from 'vue-router'
-import {
-  projectTabs,
-  projectLocation,
-  normalizeProjectLink,
-  milestoneRoute,
-  projectRoute,
-} from '@/utils/projectTabs.js'
+import { projectTabs, projectLocation, milestoneRoute, projectRoute } from '@/utils/projectTabs.js'
 import { milestoneActions } from '@/utils/milestoneActions.js'
 
 function createProjectRouter() {
   const history = createMemoryHistory()
-  const router = createRouter({
+  return createRouter({
     history,
     routes: [
       { ...projectRoute, path: '/' + projectRoute.path, component: {} },
       { ...milestoneRoute, path: '/' + milestoneRoute.path, component: {} },
     ],
   })
-  router.beforeEach(normalizeProjectLink)
-  return router
 }
 
-test('legacy drawer links normalize without losing the timeline or unrelated filters', async () => {
+test('drawer navigation preserves the timeline and unrelated filters', async () => {
   const router = createProjectRouter()
-  await router.push('/projects/7?tab=terms&milestone=13&fromTab=timeline')
+  await router.push(projectLocation(7, 'timeline', 13))
   const current = () => router.currentRoute.value
   assert.equal(current().fullPath, '/projects/7/milestones/13')
   const tabs = () => projectTabs(current(), true, router.options.history.state)
@@ -44,20 +36,16 @@ test('legacy drawer links normalize without losing the timeline or unrelated fil
   assert.equal(current().fullPath, '/projects/7/timeline?filter=mine')
   assert.equal(projectTabs(current(), false).project, 'overview')
 })
-test('shared links open above milestones and remove redundant or invalid tabs', async () => {
+
+test('query parameters do not select a tab or open the drawer', async () => {
   const router = createProjectRouter()
-  await router.push('/projects/7/milestones/13?tab=delivery')
-  assert.equal(router.currentRoute.value.fullPath, '/projects/7/milestones/13/delivery')
-  assert.deepEqual(projectTabs(router.currentRoute.value, true, router.options.history.state), {
-    project: 'milestones',
-    milestone: 'delivery',
+  const path = '/projects/7?tab=delivery&milestone=13&fromTab=timeline'
+  await router.push(path)
+  assert.equal(router.currentRoute.value.fullPath, path)
+  assert.deepEqual(projectTabs(router.currentRoute.value, true), {
+    project: 'overview',
+    milestone: 'terms',
   })
-  await router.push('/projects/7?milestone=13&tab=disputes#item')
-  assert.equal(router.currentRoute.value.fullPath, '/projects/7/milestones/13/disputes#item')
-  await router.push('/projects/7?milestone=bad&tab=terms')
-  assert.equal(router.currentRoute.value.fullPath, '/projects/7')
-  await router.push('/projects/7?tab=milestones')
-  assert.equal(router.currentRoute.value.fullPath, '/projects/7/milestones')
 })
 
 test('all seven canonical paths round-trip without navigation parameters', async () => {

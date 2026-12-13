@@ -1,4 +1,4 @@
-import { projectRoute, milestoneRoute, normalizeProjectLink } from '@/utils/projectTabs.js'
+import { projectRoute, milestoneRoute } from '@/utils/projectTabs.js'
 import { createRouter, createWebHistory } from 'vue-router'
 import { createAuthGuard } from './guards.js'
 import { getAuthSession } from '@/composables/useDapp.js'
@@ -112,4 +112,3 @@ export const router = createRouter({
   },
 })
 router.beforeEach(createAuthGuard(getAuthSession))
-router.beforeEach(normalizeProjectLink)

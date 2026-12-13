@@ -44,25 +44,3 @@ export function projectLocation(id, project = 'overview', milestone, section, qu
     state: { returnToTimeline: Boolean(milestone && project === 'timeline') },
   }
 }
-
-export function normalizeProjectLink(to) {
-  if (to.name !== projectRoute.name && to.name !== milestoneRoute.name) return true
-  const { tab, milestone, fromTab } = to.query
-  const drawer = to.params.milestone
-  if (milestone === undefined && fromTab === undefined && tab === undefined) return true
-  const legacyId =
-    typeof milestone === 'string' && /^[1-9][0-9]*$/.test(milestone) ? milestone : undefined
-  const parent =
-    (drawer || legacyId) && fromTab === 'timeline' ? 'timeline' : to.params.projectTab || tab
-  return {
-    ...projectLocation(
-      to.params.id,
-      parent,
-      drawer || legacyId,
-      to.params.section || tab,
-      to.query,
-    ),
-    hash: to.hash,
-    replace: true,
-  }
-}
