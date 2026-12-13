@@ -76,7 +76,9 @@ export async function readSettlement(provider, addresses, milestone, { kind, tx 
   if (
     receipt?.status !== 1 ||
     receipt.hash.toLowerCase() !== tx.toLowerCase() ||
-    receipt.to?.toLowerCase() !== source.target.toLowerCase()
+    !receipt.to ||
+    (receipt.to.toLowerCase() !== source.target.toLowerCase() &&
+      !(kind === 'ruling' && receipt.type === 4))
   )
     return null
 

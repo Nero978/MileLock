@@ -51,8 +51,12 @@ def verify_activity(row, request, receipt, wallet, fields, settings):
         tx and tx["hash"].lower() == receipt["transactionHash"].lower() == request.tx_hash.lower()
     )
     check(tx["from"].lower() == wallet.lower() and int(tx["chainId"], 16) == settings.chain_id)
-    check((tx.get("to") or "").lower() == contract.lower())
-    check((receipt.get("to") or "").lower() == contract.lower())
+    target = (tx.get("to") or "").lower()
+    check(target and target == (receipt.get("to") or "").lower())
+    # A type-4 wallet can route rule() through an executor. Only the registered
+    # arbitrator can trigger RulingIssued, and resolve emits the matching Settled.
+    wrapped = kind == "ruling" and target != contract.lower() and tx.get("type") == "0x4"
+    check(wrapped or target == contract.lower())
 
     def call(method, types, values):
         signature = method + "(uint256," + ",".join(types) + ")"
@@ -66,7 +70,9 @@ def verify_activity(row, request, receipt, wallet, fields, settings):
         logs = [
             log
             for log in receipt["logs"]
-            if log["address"].lower() == owner.lower() and log["topics"] == topics
+            if not log.get("removed")
+            and log["address"].lower() == owner.lower()
+            and log["topics"] == topics
         ]
         check(len(logs) == 1)
         return logs[0]["data"].lower()
@@ -104,7 +110,8 @@ def verify_activity(row, request, receipt, wallet, fields, settings):
         check(client + freelancer == terms[1])
         if kind == "ruling":
             check(fields["share"] == str(freelancer))
-            check(call("rule", ["uint256"], [freelancer]))
+            if not wrapped:
+                check(call("rule", ["uint256"], [freelancer]))
             check(event(contract, "RulingIssued(uint256,uint256)") == f"0x{freelancer:064x}")
             digest = None
         else:
