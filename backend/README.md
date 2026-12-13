@@ -91,7 +91,7 @@ uv run --locked python -m unittest discover -s tests
 
 ## 项目时间线
 
-在 `backend/` 执行 `uv run --locked alembic upgrade head`。迁移 `0010_timeline_sync` 会保留已有索引和游标。已有 CLI 游标的部署可直接续跑，首次使用的新部署需在后端环境变量（本地 `.env` 或 Render）设置 `TIMELINE_START_BLOCKS`，值为 JSON 对象。键是当前网络的 ProjectRegistry 地址，值是十进制部署区块号。下面仅为格式示例，部署时请替换两项。
+在 `backend/` 执行 `uv run --locked alembic upgrade head`。迁移 `0010_timeline_sync` 会保留已有索引和游标。已有 CLI 游标的部署可直接续跑，发布工作流会通过 Sepolia RPC 查询 ProjectRegistry 首次出现代码的区块，写入 `deployment.json` 的 `deploymentBlock`，并在部署 Render 前自动覆盖为当前 Registry 的映射。重复部署旧合约需要 RPC 支持查询对应的历史状态。首次本地运行时，在 `backend/.env` 设置 `TIMELINE_START_BLOCKS`，值为 JSON 对象。键是当前网络的 ProjectRegistry 地址，值是十进制部署区块号。下面仅为格式示例，部署时请替换两项。
 
 ```dotenv
 TIMELINE_START_BLOCKS={"0x1111111111111111111111111111111111111111":12345678}

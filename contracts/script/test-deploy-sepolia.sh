@@ -27,11 +27,17 @@ deployer=$(jq -er '.data[0].address' <<< "$wallet")
 SEPOLIA_DEPLOYER_PRIVATE_KEY=$(jq -er '.data[0].private_key' <<< "$wallet")
 export SEPOLIA_DEPLOYER_PRIVATE_KEY
 cast rpc anvil_setBalance "$deployer" 0x56BC75E2D63100000 >/dev/null
+cast rpc anvil_mine 0x20 >/dev/null
 
 bash script/deploy-sepolia.sh
 jq -e '.chainId == 11155111 and (.contracts | length == 4)' out/sepolia-deployment.json >/dev/null
+registry=$(jq -er '.contracts.ProjectRegistry' out/sepolia-deployment.json)
+block=$(jq -er '.deploymentBlock' out/sepolia-deployment.json)
+test "$(cast code "$registry" --block "$((block - 1))")" = 0x
+test "$(cast code "$registry" --block "$block")" != 0x
 cp out/sepolia-deployment.json "$test_dir/first-deployment.json"
 
+cast rpc anvil_mine 0x12 >/dev/null
 # A retry uses the same addresses and does not require the deployer key.
 unset SEPOLIA_DEPLOYER_PRIVATE_KEY
 bash script/deploy-sepolia.sh
