@@ -15,7 +15,6 @@ import { sessionUser } from '@/api/session.js'
 .profile {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  max-width: 64rem;
   gap: 16px;
 }
 </style>
