@@ -1,5 +1,11 @@
 export default {
   timeline: {
+    running: 'Syncing finalized events…',
+    finality: 'New transactions appear after finalization and the next refresh.',
+    partial: 'More blocks remain. Refresh again to continue.',
+    failed: 'Sync failed. Saved events are still available. Refresh to retry.',
+    delayed: 'Sync is taking longer than expected. Refresh to check progress.',
+    unconfigured: 'Event indexing is not configured for this deployment.',
     title: 'Project timeline',
     indexedThrough: 'Indexed through block {block}',
     refresh: 'Refresh timeline',

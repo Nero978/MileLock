@@ -6,9 +6,10 @@ from unittest.mock import patch
 
 from eth_abi import encode
 from eth_utils import to_checksum_address
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, insert, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import StaticPool
 
 from app.core.config import Settings
@@ -18,6 +19,7 @@ from app.index_events import EVENTS, EventIndexer
 from app.main import app
 from app.models import activity_bindings, content_versions, project_events
 from app.routes.auth.dependencies import require_access_claims
+from app.timeline_sync import refresh_status, run_refresh
 from app.utils.content_hash import content_hash
 
 
@@ -147,6 +149,113 @@ class EventIndexTest(unittest.TestCase):
                 .mappings()
                 .all()
             )
+
+    @property
+    def url(self):
+        return f"/api/projects/{self.chain_id}/{self.registry}/{self.project}/timeline"
+
+    def test_authorized_first_page_serves_snapshot_then_refreshes_once(self):
+        self.settings.timeline_start_blocks = {self.registry: 10}
+        self.emit("ProjectAccepted", 10, 0, [self.project])
+        self.actor = address()
+        self.assertEqual(self.api.get(self.url).status_code, 403)
+        self.actor = self.client_wallet
+        self.api.get(self.url, params={"before": "12:0"})
+        self.api.get(self.url, params={"refresh": False})
+        self.assertEqual(self.scans, [])
+        first = self.api.get(self.url).json()
+        self.assertEqual((first["items"], first["sync_state"]), ([], "running"))
+        self.assertEqual(self.scans, [(10, 12)])
+        latest = self.api.get(self.url).json()
+        self.assertEqual(latest["items"][0]["kind"], "ProjectAccepted")
+        self.assertEqual(latest["sync_state"], "idle")
+        self.assertGreater(latest["retry_in"], 0)
+        self.finalized = 15
+        self.api.get(self.url.replace("/9/", "/10/"))
+        self.assertEqual(self.scans, [(10, 12)])
+
+    def test_failed_schedule_still_returns_cached_timeline(self):
+        self.emit("ProjectAccepted", 10, 0, [self.project])
+        self.indexer().sync_batch(10, 3)
+        with (
+            patch("app.timeline_sync._claim_refresh", side_effect=SQLAlchemyError()),
+            self.assertLogs("app.timeline_sync"),
+        ):
+            response = self.api.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["sync_state"], "failed")
+        self.assertEqual(response.json()["items"][0]["kind"], "ProjectAccepted")
+
+    def test_unknown_registry_cannot_start_scan(self):
+        self.assertEqual(self.api.get(self.url).json()["sync_state"], "unconfigured")
+        self.assertEqual(self.scans, [])
+
+    def test_lease_is_exclusive_and_expired_worker_cannot_write(self):
+        indexer = self.indexer()
+        cursor = indexer.cursor(10)
+        tasks = BackgroundTasks()
+        with patch("app.timeline_sync.time.time", return_value=1000):
+            for _ in range(2):
+                refresh_status(self.engine, self.settings, self.registry, cursor, tasks)
+        self.assertEqual(len(tasks.tasks), 1)
+        old = indexer.cursor(10)
+        with patch("app.timeline_sync.time.time", return_value=1121):
+            refresh_status(self.engine, self.settings, self.registry, old, tasks)
+        self.assertEqual(len(tasks.tasks), 2)
+        run_refresh(indexer, 10, old["generation"])
+        self.assertEqual(self.scans, [])
+        self.assertEqual(indexer.cursor(10)["sync_state"], "running")
+        run_refresh(indexer, 10, indexer.cursor(10)["generation"])
+        self.assertEqual(self.scans, [(10, 12)])
+
+    def test_bounded_catchup_resumes_on_next_request(self):
+        self.indexer().cursor(10)
+        self.finalized = 3011
+        with patch("app.timeline_sync.time.time", return_value=1000):
+            self.api.get(self.url)
+            page = self.api.get(self.url, params={"refresh": False}).json()
+        self.assertEqual((page["indexed_through"], page["sync_state"]), (3009, "partial"))
+        with patch("app.timeline_sync.time.time", return_value=1031):
+            self.api.get(self.url)
+        self.assertEqual(self.scans[-1], (3010, 3011))
+        self.assertEqual(self.indexer().cursor(10)["sync_state"], "idle")
+
+    def test_missing_rpc_data_preserves_cache_and_retries_same_block(self):
+        self.emit("ProjectAccepted", 10, 0, [self.project])
+        self.emit("ProjectAccepted", 11, 0, [self.project])
+        indexer = self.indexer()
+        indexer.sync_batch(10, 1)
+        for method in (
+            "eth_getTransactionByHash",
+            "eth_getBlockByHash",
+            "eth_getBlockByNumber",
+            "eth_getLogs",
+        ):
+            with (
+                self.subTest(method=method),
+                patch(
+                    "app.index_events.rpc_call",
+                    side_effect=lambda name, params, settings, method=method: (
+                        None if name == method else self.rpc(name, params, settings)
+                    ),
+                ),
+            ):
+                with self.assertRaises(HTTPException):
+                    indexer.sync_batch(10, 5)
+                self.assertEqual(indexer.cursor(10)["next_block"], 11)
+        self.fail = True
+        with (
+            patch("app.timeline_sync.time.time", return_value=1000),
+            self.assertLogs("app.timeline_sync"),
+        ):
+            self.api.get(self.url)
+            page = self.api.get(self.url).json()
+        self.assertEqual(page["sync_state"], "failed")
+        self.assertEqual(len(page["items"]), 1)
+        self.fail = False
+        self.api.get(self.url)
+        self.assertEqual(self.scans[-1], (11, 12))
+        self.assertEqual(len(self.fetch_rows()), 2)
 
     def test_restart_duplicate_logs_and_rebuild_produce_identical_index(self):
         self.emit("ProjectCreated", 10, 0, [self.project, self.client_wallet, self.freelancer])

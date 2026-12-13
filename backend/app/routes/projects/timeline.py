@@ -15,6 +15,7 @@ from app.models import (
     term_bindings,
 )
 from app.routes.content.service import db_connection, wallet_for
+from app.timeline_sync import refresh_status
 from app.utils.chain import require_participant
 from app.utils.content_hash import content_hash
 
@@ -104,7 +105,7 @@ def original_for(row, details, bound):
     return {"kind": expected, "fields": fields}
 
 
-def get_timeline(claims, chain_id, registry, project_id, before, limit):
+def get_timeline(claims, chain_id, registry, project_id, before, limit, tasks=None):
     settings = get_settings()
     if chain_id != settings.chain_id:
         raise HTTPException(400, "Unexpected chain id")
@@ -130,7 +131,7 @@ def get_timeline(claims, chain_id, registry, project_id, before, limit):
         bound = originals(connection, scope, page)
         cursor = (
             connection.execute(
-                select(index_cursors.c.start_block, index_cursors.c.next_block).where(
+                select(index_cursors).where(
                     index_cursors.c.chain_id == chain_id, index_cursors.c.registry == registry
                 )
             )
@@ -138,6 +139,9 @@ def get_timeline(claims, chain_id, registry, project_id, before, limit):
             .first()
         )
 
+        engine = connection.engine
+
+    state, retry_in = refresh_status(engine, settings, registry, cursor, tasks)
     items = []
     for row in page:
         event = dict(row)
@@ -147,6 +151,8 @@ def get_timeline(claims, chain_id, registry, project_id, before, limit):
         items.append(event)
     return {
         "items": items,
+        "sync_state": state,
+        "retry_in": retry_in,
         "next_cursor": f"{page[-1]['block_number']}:{page[-1]['log_index']}"
         if len(rows) > limit
         else None,

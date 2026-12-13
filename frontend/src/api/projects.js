@@ -18,10 +18,16 @@ export async function saveProjectProfile(chainId, registryAddress, projectId, pa
   return data
 }
 
-export async function getProjectTimeline(chainId, registryAddress, projectId, before) {
+export async function getProjectTimeline(
+  chainId,
+  registryAddress,
+  projectId,
+  before,
+  refresh = true,
+) {
   const { data } = await api.get(path(chainId, registryAddress, projectId) + '/timeline', {
     milelockAuth: true,
-    params: { before },
+    params: { before, refresh },
   })
   return data
 }

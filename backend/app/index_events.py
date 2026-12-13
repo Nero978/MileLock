@@ -74,13 +74,17 @@ EVENTS = {
 
 class EventIndexer:
     def __init__(self, engine, settings, registry):
+        self.has_more = False
         self.engine = engine
         self.settings = settings
         self.registry = to_checksum_address(registry)
         self.scope = {"chain_id": settings.chain_id, "registry": self.registry}
 
     def rpc(self, method, params):
-        return rpc_call(method, params, self.settings)
+        result = rpc_call(method, params, self.settings)
+        if result is None:
+            raise HTTPException(503, f"Missing RPC result for {method}")
+        return result
 
     def contracts(self):
         def address(owner, getter):
@@ -189,12 +193,16 @@ class EventIndexer:
             if actor is None:
                 if tx not in senders:
                     transaction = self.rpc("eth_getTransactionByHash", [tx])
-                    senders[tx] = transaction.get("from") if transaction else None
+                    if not transaction.get("from"):
+                        raise HTTPException(503, "Missing transaction sender")
+                    senders[tx] = transaction["from"]
                 actor = senders[tx]
             block_no = int(entry["blockNumber"], 16)
             block_hash = entry["blockHash"]
             if block_hash not in points:
                 block = self.rpc("eth_getBlockByHash", [block_hash, False])
+                if not block.get("number") or not block.get("timestamp"):
+                    raise HTTPException(503, "Incomplete block")
                 if int(block["number"], 16) != block_no or not start <= block_no <= end:
                     raise ValueError("RPC returned a block outside the requested log range")
                 points[block_hash] = int(block["timestamp"], 16)
@@ -219,15 +227,19 @@ class EventIndexer:
             }
         return list(rows.values())
 
-    def sync_batch(self, start_block, batch_size):
+    def sync_batch(self, start_block, batch_size, *, generation=None):
         if int(self.rpc("eth_chainId", []), 16) != self.settings.chain_id:
             raise ValueError("RPC network does not match CHAIN_ID")
         cursor = self.cursor(start_block)
+        if generation is not None and cursor["generation"] != generation:
+            return False
         start = cursor["next_block"]
         finalized = self.rpc("eth_getBlockByNumber", ["finalized", False])
-        if finalized is None:
-            raise ValueError("RPC did not return a finalized block")
-        end = min(start + batch_size - 1, int(finalized["number"], 16))
+        if not finalized.get("number"):
+            raise HTTPException(503, "Missing finalized block number")
+        tip = int(finalized["number"], 16)
+        end = min(start + batch_size - 1, tip)
+        self.has_more = end < tip
         if end < start:
             return False
         rows = self.collect(self.contracts(), start, end)
@@ -241,7 +253,7 @@ class EventIndexer:
             # invalidates this batch before any event is written.
             if result.rowcount == 1 and rows:
                 connection.execute(insert(project_events), rows)
-        return True
+        return result.rowcount == 1
 
 
 def main():

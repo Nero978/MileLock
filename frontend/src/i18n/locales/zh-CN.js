@@ -1,5 +1,11 @@
 export default {
   timeline: {
+    running: '正在同步已最终确认的事件…',
+    finality: '新交易需等待区块最终确认，再刷新时间线即可查看。',
+    partial: '还有历史区块待同步，稍后刷新可继续。',
+    failed: '同步失败，已保留历史记录，请稍后刷新重试。',
+    delayed: '同步耗时较长，请稍后刷新查看进度。',
+    unconfigured: '当前部署尚未配置事件索引。',
     title: '项目时间线',
     indexedThrough: '已同步至区块 {block}',
     refresh: '刷新时间线',

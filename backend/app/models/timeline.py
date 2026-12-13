@@ -10,6 +10,9 @@ index_cursors = Table(
     Column("start_block", BigInteger(), nullable=False),
     Column("next_block", BigInteger(), nullable=False),
     Column("generation", String(36), nullable=False),
+    Column("lease_until", BigInteger(), nullable=False, server_default="0"),
+    Column("retry_after", BigInteger(), nullable=False, server_default="0"),
+    Column("sync_state", String(12), nullable=False, server_default="idle"),
 )
 
 project_events = Table(

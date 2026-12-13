@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -37,3 +39,5 @@ class TimelinePage(BaseModel):
     items: list[TimelineEvent]
     next_cursor: str | None
     indexed_through: int | None
+    sync_state: Literal["unconfigured", "running", "idle", "partial", "failed"]
+    retry_in: int

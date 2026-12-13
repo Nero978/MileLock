@@ -1,5 +1,11 @@
 export default {
   timeline: {
+    running: '正在同步已最終確認的事件…',
+    finality: '新交易需等待區塊最終確認，再重新整理時間線即可查看。',
+    partial: '仍有歷史區塊待同步，稍後重新整理可繼續。',
+    failed: '同步失敗，已保留歷史紀錄，請稍後重新整理重試。',
+    delayed: '同步耗時較長，請稍後重新整理查看進度。',
+    unconfigured: '目前部署尚未設定事件索引。',
     title: '專案時間線',
     indexedThrough: '已同步至區塊 {block}',
     refresh: '重新整理時間線',

@@ -1,6 +1,6 @@
 <script setup>
 import { formatEther } from 'ethers'
-import { ref, shallowRef, watch } from 'vue'
+import { useProjectTimeline } from '@/composables/useProjectTimeline.js'
 import { useI18n } from 'vue-i18n'
 import { getProjectTimeline } from '@/api/projects.js'
 import WalletAddress from '@/components/common/WalletAddress.vue'
@@ -12,11 +12,10 @@ const props = defineProps({
   projectId: { type: String, required: true },
 })
 const { t, locale } = useI18n()
-const entries = shallowRef([])
-const next = ref(null)
-const indexedThrough = ref(null)
-const loading = ref(false)
-const failed = ref(false)
+const { entries, next, indexedThrough, loading, failed, syncState, retryIn, load } =
+  useProjectTimeline(props, (registry, projectId, before, refresh) =>
+    getProjectTimeline(String(chainId), registry, projectId, before, refresh),
+  )
 const contentFields = {
   name: 'terms.name',
   scope: 'terms.scope',
@@ -26,35 +25,15 @@ const contentFields = {
   notes: 'timeline.notes',
   links: 'terms.links',
 }
-let request = 0
 
-async function load(before) {
-  const id = ++request
-  loading.value = true
-  failed.value = false
-  try {
-    const page = await getProjectTimeline(String(chainId), props.registry, props.projectId, before)
-    if (id !== request) return
-    entries.value = before ? [...entries.value, ...page.items] : page.items
-    next.value = page.next_cursor
-    indexedThrough.value = page.indexed_through
-  } catch {
-    if (id === request) failed.value = true
-  } finally {
-    if (id === request) loading.value = false
-  }
+const eventThemes = {
+  Settled: 'success',
+  Applied: 'success',
+  ProjectAccepted: 'success',
+  DisputeOpened: 'danger',
+  ReworkRequested: 'warning',
+  EvidenceSubmitted: 'warning',
 }
-
-watch(
-  [() => props.registry, () => props.projectId],
-  () => {
-    entries.value = []
-    next.value = null
-    indexedThrough.value = null
-    void load()
-  },
-  { immediate: true },
-)
 
 function safeLink(value) {
   try {
@@ -67,31 +46,59 @@ function safeLink(value) {
 
 <template>
   <t-card :title="t('timeline.title')">
-    <p v-if="indexedThrough != null">
-      {{ t('timeline.indexedThrough', { block: indexedThrough }) }}
-    </p>
-    <t-button variant="outline" :disabled="loading" @click="load()">
-      {{ t('timeline.refresh') }}
-    </t-button>
+    <t-space align="center" break-line>
+      <t-button
+        variant="outline"
+        :loading="loading && !next"
+        :disabled="loading || syncState === 'running' || retryIn > 0"
+        @click="load()"
+      >
+        {{ t('timeline.refresh') }}<span v-if="retryIn" class="numeric"> ({{ retryIn }}s)</span>
+      </t-button>
+      <span v-if="indexedThrough != null" class="numeric">{{
+        t('timeline.indexedThrough', { block: indexedThrough })
+      }}</span>
+      <t-loading
+        v-if="syncState === 'running'"
+        size="small"
+        :text="t('timeline.running')"
+        role="status"
+      />
+    </t-space>
+    <t-paragraph>{{ t('timeline.finality') }}</t-paragraph>
     <t-alert v-if="failed" theme="warning" :message="t('timeline.unavailable')" />
+    <t-alert
+      v-else-if="['failed', 'partial', 'delayed', 'unconfigured'].includes(syncState)"
+      :theme="syncState === 'failed' ? 'warning' : 'info'"
+      :message="t('timeline.' + syncState)"
+    />
     <t-empty
-      v-if="!entries.length && !loading && !failed"
+      v-else-if="!entries.length && !loading && syncState === 'idle'"
       size="small"
       :title="t(indexedThrough == null ? 'timeline.pending' : 'timeline.empty')"
     />
-    <ol v-if="entries.length" class="timeline">
-      <li v-for="entry in entries" :key="entry.tx_hash + ':' + entry.log_index">
-        <h3>{{ t('timeline.events.' + entry.kind) }}</h3>
-        <t-space align="center" break-line>
-          <time :datetime="new Date(entry.block_time * 1000).toISOString()">
-            {{ formatUnixSeconds(entry.block_time, locale) }}
-          </time>
-          <WalletAddress v-if="entry.actor" :address="entry.actor" />
-          <a :href="explorer + '/tx/' + entry.tx_hash" target="_blank" rel="noopener noreferrer">
-            {{ t('work.tx.explorer') }}
-          </a>
-        </t-space>
-        <p v-if="entry.milestone_id || entry.proposal_id">
+    <t-timeline v-if="entries.length" class="timeline">
+      <t-timeline-item v-for="entry in entries" :key="entry.tx_hash + ':' + entry.log_index">
+        <t-tag :theme="eventThemes[entry.kind] || 'primary'" variant="light">{{
+          t('timeline.events.' + entry.kind)
+        }}</t-tag>
+        <div class="metadata">
+          <t-space align="center" break-line>
+            <time class="numeric" :datetime="new Date(entry.block_time * 1000).toISOString()">
+              {{ formatUnixSeconds(entry.block_time, locale) }}
+            </time>
+            <WalletAddress v-if="entry.actor" :address="entry.actor" />
+            <t-link
+              theme="primary"
+              :href="explorer + '/tx/' + entry.tx_hash"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ t('work.tx.explorer') }}
+            </t-link>
+          </t-space>
+        </div>
+        <p v-if="entry.milestone_id || entry.proposal_id" class="numeric">
           <span v-if="entry.milestone_id">{{
             t('work.milestoneNumber', { id: entry.milestone_id })
           }}</span>
@@ -99,63 +106,70 @@ function safeLink(value) {
             · {{ t('timeline.proposal', { id: entry.proposal_id }) }}</span
           >
         </p>
-        <p v-if="entry.details.version">
+        <p v-if="entry.details.version" class="numeric">
           {{ t('work.version', { version: entry.details.version }) }}
         </p>
-        <p v-if="entry.details.amount">{{ formatEther(entry.details.amount) }} ETH</p>
-        <p v-if="entry.details.approved != null">
+        <p v-if="entry.details.amount" class="numeric eth-amount">
+          {{ formatEther(entry.details.amount) }} ETH
+        </p>
+        <p v-if="entry.details.approved != null" class="numeric">
           {{ t(entry.details.approved ? 'timeline.approved' : 'timeline.revoked') }}
         </p>
-        <p v-if="entry.details.freelancer_share != null">
+        <p v-if="entry.details.freelancer_share != null" class="numeric">
           <template v-if="entry.details.client_share != null">
             {{ t('work.roles.client') }} {{ formatEther(entry.details.client_share) }} ETH ·
           </template>
           {{ t('work.roles.freelancer') }} {{ formatEther(entry.details.freelancer_share) }} ETH
         </p>
         <code v-if="entry.details.digest">{{ entry.details.digest }}</code>
-        <dl v-if="entry.content">
+        <t-descriptions v-if="entry.content" :column="1" size="small" table-layout="auto">
           <template v-for="(label, field) in contentFields" :key="field">
-            <template v-if="entry.content.fields[field]">
-              <dt>{{ t(label) }}</dt>
-              <dd v-if="field === 'links'">
+            <t-descriptions-item v-if="entry.content.fields[field]" :label="t(label)">
+              <div v-if="field === 'links'">
                 <div v-for="(link, index) in entry.content.fields.links.split(/\s+/)" :key="index">
-                  <a v-if="safeLink(link)" :href="link" target="_blank" rel="noopener noreferrer">{{
-                    link
-                  }}</a>
+                  <t-link
+                    v-if="safeLink(link)"
+                    theme="primary"
+                    :href="link"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >{{ link }}</t-link
+                  >
                   <span v-else>{{ link }}</span>
                 </div>
-              </dd>
-              <dd v-else>{{ entry.content.fields[field] }}</dd>
-            </template>
+              </div>
+              <span v-else class="original">{{ entry.content.fields[field] }}</span>
+            </t-descriptions-item>
           </template>
-        </dl>
-      </li>
-    </ol>
-    <t-button v-if="next" variant="outline" :disabled="loading" @click="load(next)">
+        </t-descriptions>
+      </t-timeline-item>
+    </t-timeline>
+    <t-button
+      v-if="next"
+      variant="outline"
+      :disabled="loading || syncState === 'running'"
+      @click="load(next)"
+    >
       {{ t('timeline.more') }}
     </t-button>
-    <t-skeleton v-if="loading" theme="paragraph" animation="gradient" />
+    <t-skeleton v-if="loading && !entries.length" theme="paragraph" animation="gradient" />
   </t-card>
 </template>
 
 <style scoped>
 .timeline {
-  list-style: none;
-  padding: 0;
+  margin-block: 1rem;
   overflow-wrap: anywhere;
 }
-.timeline li {
-  border-top: 1px solid var(--td-component-border);
-  padding-block: 0.75rem;
+.metadata {
+  margin-top: 0.5rem;
+  color: var(--td-text-color-secondary);
 }
-.timeline h3 {
-  margin: 0 0 0.5rem;
-}
-.timeline dt {
-  font-weight: 650;
-}
-.timeline dd {
-  margin: 0 0 0.5rem;
+.original {
   white-space: pre-wrap;
+}
+.timeline :deep(.t-link) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 </style>

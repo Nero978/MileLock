@@ -85,13 +85,21 @@ uv run --locked python -m unittest discover -s tests
 
 ## 项目时间线
 
-迁移到 `0009_project_event_index` 后，为每个部署运行独立的同步任务。在 `backend/` 目录执行，`REGISTRY` 是部署清单中的 ProjectRegistry 地址，`DEPLOY_BLOCK` 是其部署交易所在区块。
+在 `backend/` 执行 `uv run --locked alembic upgrade head`。迁移 `0010_timeline_sync` 会保留已有索引和游标。已有 CLI 游标的部署可直接续跑，首次使用的新部署需在后端环境变量（本地 `.env` 或 Render）设置 `TIMELINE_START_BLOCKS`，值为 JSON 对象。键是当前网络的 ProjectRegistry 地址，值是十进制部署区块号。下面仅为格式示例，部署时请替换两项。
 
-```bash
-uv run --locked alembic upgrade head
-uv run --locked python -m app.index_events --registry "$REGISTRY" --start-block "$DEPLOY_BLOCK" --follow
+```dotenv
+TIMELINE_START_BLOCKS={"0x1111111111111111111111111111111111111111":12345678}
 ```
 
-省略 `--follow` 时，同步到当前已最终确认的区块后退出。任务将日志与下一个区块游标一起写入 MySQL，重启可使用相同参数继续。RPC 限制查询跨度时，用 `--batch-size` 缩小范围。需要从链上重建时，在相同命令追加 `--rebuild`。这会清空该网络和 Registry 的时间线索引并从起始区块重新扫描，保留链下原文和其他部署的索引。
+无需常驻 Worker 或定时任务。只有客户、服务方和指定仲裁员可以读取时间线及已绑定原文。每次请求先实时核对权限，默认首页请求返回已索引的记录，再由 FastAPI BackgroundTasks 增量同步 finalized 日志。客户端不能指定扫描起点。没有配置且没有游标的部署返回 `unconfigured`，不发起扫描。
 
-工作台的时间线按区块和日志索引由新到旧查询，显示同步到的区块。由于只索引已最终确认的日志，新交易可能延迟出现。仅项目客户、服务方和指定仲裁员可查询时间线及已绑定原文。合约状态和交易参数仍由工作台现有的链上读取流程决定。
+- 同一网络和 Registry 的所有项目共用数据库租约。每个任务最多处理 3 批、每批 1000 个区块。每次成功提交一批后续租，异常退出后租约在 120 秒内过期。任务结束后冷却 30 秒。
+- `sync_state` 为 `running` 时，前端以 `refresh=false` 有限次数回读首页，完成后自动更新。状态查询和 `before` 翻页都不会启动新任务。离开页面后停止回读。新交易需等待链上最终确认，再访问或刷新时间线。
+- `partial` 表示仍有积压，`failed` 表示本轮同步失败。保留上次成功提交的游标与数据，等待 `retry_in` 秒后再刷新即可继续。交易参数仍由实时链上状态决定。
+- 首次同步历史较多时，可用 CLI 一次性预热。RPC 限制扫描跨度时可减小 `--batch-size`。仅在调试持续同步时使用 `--follow`。
+
+```bash
+uv run --locked python -m app.index_events --registry "$REGISTRY" --start-block "$DEPLOY_BLOCK"
+```
+
+已有游标优先于环境变量。若要更改起始区块或重建，请在上面的命令追加 `--rebuild`，并同步修改配置。重建会清空该网络和 Registry 的时间线及游标，保留链下原文和其他部署的索引。

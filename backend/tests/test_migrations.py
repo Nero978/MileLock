@@ -19,6 +19,7 @@ LATER_REVISIONS = (
     "0007_term_bindings",
     "0008_activity_bindings",
     "0009_project_event_index",
+    "0010_timeline_sync",
 )
 
 
