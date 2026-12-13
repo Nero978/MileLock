@@ -18,6 +18,7 @@ LATER_REVISIONS = (
     "0006_profile_email",
     "0007_term_bindings",
     "0008_activity_bindings",
+    "0009_project_event_index",
 )
 
 
@@ -55,6 +56,8 @@ class LegacySessionMigrationTest(unittest.TestCase):
                 "email_verifications",
                 "term_bindings",
                 "activity_bindings",
+                "event_index_cursors",
+                "project_events",
             },
         )
         self.assertEqual(compare_metadata(self.context, metadata), [])

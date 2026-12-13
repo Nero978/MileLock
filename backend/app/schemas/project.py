@@ -13,3 +13,27 @@ class ProjectProfile(ProjectProfileBody):
     project_id: int
     created_at: int
     updated_at: int
+
+
+class TimelineContent(BaseModel):
+    kind: str
+    fields: dict[str, str]
+
+
+class TimelineEvent(BaseModel):
+    tx_hash: str
+    log_index: int
+    block_number: int
+    block_time: int
+    milestone_id: str | None
+    proposal_id: str | None
+    kind: str
+    actor: str | None
+    details: dict[str, str | bool]
+    content: TimelineContent | None
+
+
+class TimelinePage(BaseModel):
+    items: list[TimelineEvent]
+    next_cursor: str | None
+    indexed_through: int | None

@@ -82,3 +82,16 @@ uv run --locked python -m unittest discover -s tests
 - 先创建内容草稿，再发送钱包交易。确认版本时传入 `activity: {registry, project_id, milestone_id}` 和交易哈希。后端核对链、合约、发送者、角色、方法、参数和事件。同一绑定可重试，重试无需二次交易。
 - `delivery` 和 `evidence` 的说明、链接、备注按 ABI 编码计算摘要，与 Delivered 或 EvidenceSubmitted 核对。`rework` 和 `approval` 绑定交易指定的原交付摘要。`ruling` 绑定 RulingIssued 及同笔交易的 Settled 事件，双方金额按 wei 字符串返回。返工意见和裁决说明仅保存在链下，合约没有记录这两种说明的摘要。
 - `GET /api/content/activity` 与条款查询使用相同的四个参数。服务端实时检查参与方权限，只返回已确认的绑定，按区块和交易位置排序。交付版本号按已归档交付排序生成。没有同步原文的历史交易不会自动补录。
+
+## 项目时间线
+
+迁移到 `0009_project_event_index` 后，为每个部署运行独立的同步任务。在 `backend/` 目录执行，`REGISTRY` 是部署清单中的 ProjectRegistry 地址，`DEPLOY_BLOCK` 是其部署交易所在区块。
+
+```bash
+uv run --locked alembic upgrade head
+uv run --locked python -m app.index_events --registry "$REGISTRY" --start-block "$DEPLOY_BLOCK" --follow
+```
+
+省略 `--follow` 时，同步到当前已最终确认的区块后退出。任务将日志与下一个区块游标一起写入 MySQL，重启可使用相同参数继续。RPC 限制查询跨度时，用 `--batch-size` 缩小范围。需要从链上重建时，在相同命令追加 `--rebuild`。这会清空该网络和 Registry 的时间线索引并从起始区块重新扫描，保留链下原文和其他部署的索引。
+
+工作台的时间线按区块和日志索引由新到旧查询，显示同步到的区块。由于只索引已最终确认的日志，新交易可能延迟出现。仅项目客户、服务方和指定仲裁员可查询时间线及已绑定原文。合约状态和交易参数仍由工作台现有的链上读取流程决定。

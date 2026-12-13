@@ -23,6 +23,7 @@ import { emptyTerms, prepareTerms } from '@/utils/terms.js'
 import { createContentDraft, confirmContentVersion } from '@/api/content.js'
 import { projectParticipants, WorkspaceInputError } from '@/utils/inputs.js'
 import MilestoneActions from './MilestoneActions.vue'
+import ProjectTimeline from './ProjectTimeline.vue'
 import { formatUnixSeconds } from '@/utils/dateTime.js'
 import TermsFields from './TermsFields.vue'
 import { useDapp } from '@/composables/useDapp.js'
@@ -52,6 +53,9 @@ const canEditProfile = computed(
   () => role.value === 'client' && walletMatchesSession.value && Boolean(sessionUser.value),
 )
 const tab = ref('overview')
+watch(canViewProfile, (allowed) => {
+  if (!allowed && tab.value === 'timeline') tab.value = 'overview'
+})
 const activeMilestoneId = ref('')
 watch(
   [projectId, () => route.query.milestone, () => route.query.tab],
@@ -602,6 +606,7 @@ function saveTerms(form, milestone) {
             <t-tab-panel value="milestones" :label="t('work.milestones')" />
             <t-tab-panel value="changes" :label="t('work.changeOrders')" />
             <t-tab-panel value="disputes" :label="t('ui.disputes')" />
+            <t-tab-panel v-if="canViewProfile" value="timeline" :label="t('timeline.title')" />
           </t-tabs>
           <div v-show="tab === 'overview'">
             <t-paragraph v-if="!canViewProfile"
@@ -677,7 +682,7 @@ function saveTerms(form, milestone) {
               {{ t('work.acceptProject') }}
             </t-button>
           </div>
-          <template v-if="tab !== 'overview'">
+          <template v-if="tab !== 'overview' && tab !== 'timeline'">
             <t-table
               v-if="project.milestones.length"
               :columns="milestoneColumns"
@@ -739,7 +744,7 @@ function saveTerms(form, milestone) {
         </p>
 
         <MilestoneActions
-          v-if="project && activeMilestone && tab !== 'overview'"
+          v-if="project && activeMilestone && tab !== 'overview' && tab !== 'timeline'"
           :key="String(project.id) + ':' + String(activeMilestone.id)"
           :tab="tab"
           :milestone="activeMilestone"
@@ -751,6 +756,12 @@ function saveTerms(form, milestone) {
           @save-activity="saveActivity"
           @save-terms="saveTerms"
           @execute="execute"
+        />
+        <ProjectTimeline
+          v-if="tab === 'timeline' && project && deployment && canViewProfile"
+          :key="account"
+          :registry="deployment.contracts.ProjectRegistry"
+          :project-id="String(project.id)"
         />
       </template>
     </div>
