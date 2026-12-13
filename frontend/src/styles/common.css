@@ -41,3 +41,17 @@ input[inputmode='numeric'] {
 .eth-amount {
   overflow-wrap: anywhere;
 }
+
+/* Card bodies also declare display, and their styles may load after this file. */
+div.feedback-stack,
+.feedback-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+}
+
+.feedback-region {
+  min-block-size: 12rem;
+  box-sizing: border-box;
+}

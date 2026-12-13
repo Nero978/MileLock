@@ -51,16 +51,12 @@ watch(
 )
 </script>
 <template>
-  <t-skeleton
-    v-if="!walletReady"
-    theme="text"
-    animation="gradient"
-    role="status"
-    :aria-label="t('ui.loading')"
-  />
+  <t-card v-if="!walletReady" :title="t('wallet.title')"
+    ><t-skeleton theme="paragraph" animation="gradient" role="status" :aria-label="t('ui.loading')"
+  /></t-card>
 
   <WalletCard v-else-if="!ready" :title="t('wallet.recovery.title')" />
-  <t-card v-else :title="t('wallet.title')">
+  <t-card v-else body-class-name="feedback-stack" :title="t('wallet.title')">
     <template #actions
       ><t-button size="small" variant="outline" :loading="loading" @click="retry++">{{
         t('status.retry')
@@ -74,7 +70,7 @@ watch(
         ><t-tag theme="success">Ethereum Sepolia</t-tag></t-descriptions-item
       >
     </t-descriptions>
-    <t-divider />
+    <t-divider style="margin: 0" />
     <t-skeleton
       v-if="loading || loadingDeployment"
       theme="paragraph"

@@ -43,7 +43,7 @@ function target(task) {
 </script>
 
 <template>
-  <t-card :body-style="{ paddingTop: 0 }">
+  <t-card body-class-name="feedback-region" :body-style="{ paddingTop: 0 }">
     <template #title>
       <div class="task-heading">
         <TaskIcon aria-hidden="true" class="heading-icon" />

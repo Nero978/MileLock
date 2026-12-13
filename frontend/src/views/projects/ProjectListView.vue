@@ -126,7 +126,7 @@ function searchProjects() {
     <t-button @click="router.push({ name: 'project-new' })">{{ t('work.createProject') }}</t-button>
   </PageHeader>
   <WalletRecoveryDialog v-model="recovery" />
-  <t-card>
+  <t-card body-class-name="feedback-stack feedback-region">
     <div class="list-filters">
       <t-form :disabled="loading || !ready" :data="search" @submit="searchProjects">
         <t-input
@@ -200,8 +200,8 @@ function searchProjects() {
 .list-toolbar {
   justify-content: space-between;
 }
-.list-filters {
-  margin-bottom: 16px;
+.list-toolbar p {
+  margin: 0;
 }
 .list-filters form {
   display: flex;
@@ -226,7 +226,6 @@ function searchProjects() {
   }
 }
 .list-pagination {
-  margin-top: 1rem;
   justify-content: flex-end;
 }
 </style>

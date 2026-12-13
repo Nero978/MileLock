@@ -140,13 +140,19 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
     >
   </PageHeader>
   <WalletRecoveryDialog v-model="recovery" />
-  <t-skeleton v-if="loadingDeployment || !walletReady" theme="paragraph" animation="gradient" />
+  <t-skeleton
+    v-if="loadingDeployment || !walletReady"
+    theme="paragraph"
+    animation="gradient"
+    role="status"
+    :aria-label="t('ui.loading')"
+  />
   <t-space v-else-if="walletIssue" align="center" break-line
     >{{ t('wallet.recovery.' + walletIssue) }}
     <t-button @click="recovery = true">{{ t('wallet.recovery.open') }}</t-button></t-space
   >
   <p v-else-if="!deployment">{{ t('work.noDeployment') }}</p>
-  <template v-if="ready">
+  <div v-if="ready" class="feedback-stack">
     <div class="identity">
       <t-tag theme="primary" variant="light">Sepolia</t-tag><WalletAddress :address="account" />
     </div>
@@ -172,7 +178,7 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
         </div>
       </div>
     </section>
-    <t-card class="ledger">
+    <t-card body-class-name="feedback-stack">
       <t-tabs v-model="view">
         <t-tab-panel
           v-for="key in ['transactions', 'withdrawals']"
@@ -221,41 +227,57 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
         </span>
         {{ state === 'idle' ? t('funds.finality') : t('timeline.' + state) }}
       </div>
-      <t-alert v-if="failed" theme="warning" :message="t('funds.error')" />
-      <t-skeleton v-if="loading && !rows.length" theme="paragraph" animation="gradient" />
-      <t-empty v-else-if="!rows.length && !failed && state === 'idle'" :title="t('funds.empty')" />
-      <ul v-else>
-        <li
-          v-for="row in rows"
-          :key="row.tx_hash + ':' + row.log_index"
-          :class="{ out: row.kind === 'withdrawal', refund: row.kind === 'refund' }"
-        >
-          <div class="symbol">
-            <ArrowUpIcon v-if="row.kind === 'withdrawal'" /><ArrowDownIcon v-else />
-          </div>
-          <div>
-            <b>{{ t('funds.' + row.kind) }}</b>
-            <small>{{ formatUnixSeconds(row.block_time, locale) }}</small>
-          </div>
-          <router-link
-            v-if="row.project_id"
-            :to="
-              projectLocation(
-                row.project_id,
-                'milestones',
-                row.milestone_id,
-                row.kind === 'approval' ? 'delivery' : 'disputes',
-              )
-            "
-            >{{ t('funds.source', { project: row.project_id, id: row.milestone_id }) }}</router-link
+      <div class="feedback-stack ledger-results">
+        <t-alert v-if="failed" theme="warning" :message="t('funds.error')" />
+        <t-skeleton
+          v-if="loading && !rows.length"
+          theme="paragraph"
+          animation="gradient"
+          role="status"
+          :aria-label="t('ui.loading')"
+        />
+        <t-empty
+          v-else-if="!rows.length && !failed && state === 'idle'"
+          size="small"
+          :title="t('funds.empty')"
+        />
+        <ul v-else-if="rows.length">
+          <li
+            v-for="row in rows"
+            :key="row.tx_hash + ':' + row.log_index"
+            :class="{ out: row.kind === 'withdrawal', refund: row.kind === 'refund' }"
           >
-          <WalletAddress v-else :address="row.account" />
-          <div class="amount">
-            <b class="numeric">{{ row.kind === 'withdrawal' ? '−' : '+' }}{{ eth(row.amount) }}</b>
-            <ExplorerLink :value="row.tx_hash">{{ t('funds.confirmed') }}</ExplorerLink>
-          </div>
-        </li>
-      </ul>
+            <div class="symbol">
+              <ArrowUpIcon v-if="row.kind === 'withdrawal'" /><ArrowDownIcon v-else />
+            </div>
+            <div>
+              <b>{{ t('funds.' + row.kind) }}</b>
+              <small>{{ formatUnixSeconds(row.block_time, locale) }}</small>
+            </div>
+            <router-link
+              v-if="row.project_id"
+              :to="
+                projectLocation(
+                  row.project_id,
+                  'milestones',
+                  row.milestone_id,
+                  row.kind === 'approval' ? 'delivery' : 'disputes',
+                )
+              "
+              >{{
+                t('funds.source', { project: row.project_id, id: row.milestone_id })
+              }}</router-link
+            >
+            <WalletAddress v-else :address="row.account" />
+            <div class="amount">
+              <b class="numeric"
+                >{{ row.kind === 'withdrawal' ? '−' : '+' }}{{ eth(row.amount) }}</b
+              >
+              <ExplorerLink :value="row.tx_hash">{{ t('funds.confirmed') }}</ExplorerLink>
+            </div>
+          </li>
+        </ul>
+      </div>
       <t-button
         v-if="next"
         block
@@ -266,7 +288,7 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
         >{{ t('timeline.more') }}</t-button
       >
     </t-card>
-  </template>
+  </div>
 </template>
 <style scoped>
 .identity,
@@ -276,9 +298,6 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-}
-.identity {
-  margin-bottom: 16px;
 }
 .overview,
 .stats,
@@ -293,7 +312,6 @@ li {
   border: 1px solid var(--td-component-border);
   border-radius: var(--td-radius-large);
   overflow: hidden;
-  margin-bottom: 20px;
 }
 .available,
 .stats {
@@ -330,9 +348,6 @@ li {
   font-size: clamp(24px, 3vw, 34px);
   margin: 8px 0 18px;
 }
-.filters {
-  margin: 20px 0 14px;
-}
 .filters > :deep(.t-select__wrap),
 .filters > :deep(.t-input__wrap) {
   flex: 0 1 155px;
@@ -353,9 +368,11 @@ small {
   margin-top: 4px;
   font-size: 12px;
 }
+.ledger-results {
+  min-block-size: 5rem;
+}
 .note {
   font-size: 13px;
-  margin-bottom: 12px;
 }
 ul {
   list-style: none;

@@ -94,8 +94,8 @@ function safeLink(value) {
 </script>
 
 <template>
-  <section :aria-label="t('timeline.title')">
-    <div class="tab-actions timeline-toolbar">
+  <section class="feedback-stack timeline-panel" :aria-label="t('timeline.title')">
+    <div class="timeline-toolbar">
       <div class="sync" role="status">
         <t-loading v-if="syncState === 'running'" size="small" :text="t('timeline.running')" />
         <template v-if="indexedThrough != null">
@@ -127,7 +127,8 @@ function safeLink(value) {
       v-if="loading && !events.length"
       theme="paragraph"
       animation="gradient"
-      class="timeline"
+      role="status"
+      :aria-label="t('ui.loading')"
     />
     <t-empty
       v-else-if="!events.length && !failed && syncState === 'idle'"
@@ -258,6 +259,12 @@ function safeLink(value) {
 </template>
 
 <style scoped>
+.timeline-panel {
+  min-block-size: 14rem;
+}
+.timeline-toolbar {
+  justify-content: flex-end;
+}
 .timeline-toolbar,
 .sync,
 .event-header {
@@ -271,7 +278,7 @@ function safeLink(value) {
   color: var(--td-text-color-secondary);
 }
 .timeline {
-  margin-top: 24px;
+  padding-top: 8px;
   padding-inline-start: 6px;
   overflow-wrap: anywhere;
 }
