@@ -1,4 +1,5 @@
 <script setup>
+import { projectStatus } from '@/utils/projectStatus.js'
 import ProjectTitle from './ProjectTitle.vue'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -32,6 +33,7 @@ const rows = computed(() =>
   props.projects.map((item) => ({
     id: String(item.id),
     accepted: item.accepted,
+    statusKey: projectStatus(item),
     count: String(item.milestoneCount),
     role: roleOf(item, account.value),
     name: item.name,
@@ -82,7 +84,7 @@ function detail(id) {
       </RouterLink>
       <div v-if="sidebar.isMobile" class="summary">
         <t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
-          t(row.accepted ? 'work.accepted' : 'work.awaitingAcceptance')
+          t(row.statusKey)
         }}</t-tag><span
           >{{ t('work.roles.' + row.role) }} · {{ t('work.milestones') }}
           <span class="numeric">{{ row.count }}</span></span
@@ -92,7 +94,7 @@ function detail(id) {
     <template #role="{ row }">{{ t('work.roles.' + row.role) }}</template>
     <template #accepted="{ row }"
       ><t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
-        t(row.accepted ? 'work.accepted' : 'work.awaitingAcceptance')
+        t(row.statusKey)
       }}</t-tag></template
     >
     <template #milestoneCount="{ row }"
