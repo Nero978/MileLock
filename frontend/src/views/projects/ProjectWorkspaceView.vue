@@ -1,10 +1,12 @@
 <script setup>
+import { useSidebarStore } from '@/stores/sidebar.js'
+import UserAvatar from '@/components/common/UserAvatar.vue'
 import UserSelectInput from '@/components/common/UserSelectInput.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import UserIdentity from '@/components/common/UserIdentity.vue'
 import ProjectTitle from '@/components/common/ProjectTitle.vue'
 import { formatEther, BrowserProvider, isError, isAddress, ZeroAddress } from 'ethers'
-import { JumpIcon, MoreIcon, RefreshIcon } from 'tdesign-icons-vue-next'
+import { InfoCircleIcon, JumpIcon, MoreIcon, RefreshIcon } from 'tdesign-icons-vue-next'
 import { computed, h, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -176,6 +178,7 @@ function cancelEdit() {
   Object.assign(profile, savedProfile.value)
   editing.value = false
 }
+const sidebar = useSidebarStore()
 const review = ref(null)
 watch([account, walletMatchesSession, canRead, () => route.name], () => {
   review.value = null
@@ -568,26 +571,43 @@ function saveTerms(form, milestone, promptMilestone = false) {
           v-if="walletMatchesSession && route.name === 'project-new'"
           class="create-project-card"
         >
-          <t-alert theme="info" :message="t('ui.notice')" />
-          <div class="workspace-actions">
+          <div class="project-client">
             <UserIdentity :role-label="t('work.roles.client')" :address="account" />
+            <div class="signature-note">
+              <InfoCircleIcon aria-hidden="true" size="16px" />
+              <span>{{ t('ui.notice') }}</span>
+            </div>
           </div>
+          <t-divider class="participant-divider" />
           <t-dialog
             :visible="!!review"
             :header="t('ui.confirm')"
             :confirm-btn="t('work.createProject')"
+            width="min(540px, 94vw)"
             @close="review = null"
             @confirm="confirmCreate"
           >
-            <template v-if="review"
-              ><p v-for="(field, index) in ['client', 'freelancer', 'arbitrator']" :key="field">
-                {{ t('work.roles.' + field) }}<br /><code class="wallet-address">{{
-                  [account, ...review][index]
-                }}</code>
-              </p></template
-            >
+            <template v-if="review">
+              <t-alert theme="info" :message="t('ui.notice')" />
+              <div
+                v-for="(field, index) in ['client', 'freelancer', 'arbitrator']"
+                :key="field"
+                class="review-participant"
+              >
+                <UserAvatar
+                  class="review-avatar"
+                  :address="[account, ...review][index]"
+                  size="32px"
+                />
+                <div>
+                  <strong>{{ t('work.roles.' + field) }}</strong>
+                  <code class="wallet-address">{{ [account, ...review][index] }}</code>
+                </div>
+              </div>
+            </template>
           </t-dialog>
           <t-form
+            :label-align="sidebar.isMobile ? 'top' : 'right'"
             :label-width="locale === 'en' ? 112 : 80"
             :data="newProject"
             reset-type="empty"
@@ -614,7 +634,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
             </t-row>
             <t-form-item>
               <t-space break-line>
-                <t-button type="submit" :disabled="busy">{{ t('work.createProject') }}</t-button>
+                <t-button type="submit" :loading="busy">{{ t('ui.confirm') }}</t-button>
                 <t-button type="reset" variant="outline" :disabled="busy">
                   {{ t('form.reset') }}
                 </t-button>
@@ -863,6 +883,42 @@ function saveTerms(form, milestone, promptMilestone = false) {
   width: 100%;
   max-width: 72rem;
   box-sizing: border-box;
+}
+.project-client {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+.signature-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--td-text-color-secondary);
+  font: var(--td-font-body-medium);
+}
+.signature-note :first-child {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--td-brand-color);
+}
+.participant-divider {
+  margin-block: 20px 24px;
+}
+.review-participant {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+.review-avatar {
+  flex-shrink: 0;
+}
+.review-participant .wallet-address {
+  display: block;
+  margin-top: 4px;
+  color: var(--td-text-color-primary);
 }
 .workspace-layout {
   padding-bottom: 2rem;
