@@ -205,7 +205,6 @@ async function logout() {
   top: 0;
   z-index: 100;
   background: var(--td-bg-color-container);
-  box-shadow: var(--td-shadow-1);
 }
 .site-menu :deep(.t-head-menu__inner) {
   align-items: center;
