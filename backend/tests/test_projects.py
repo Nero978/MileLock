@@ -18,7 +18,6 @@ from app.main import app
 from app.models import project_profiles, users
 from app.utils.chain import role_of
 
-REGISTRY = to_checksum_address("0x1111111111111111111111111111111111111111")
 CHAIN_ID = 11155111
 
 
@@ -32,6 +31,8 @@ class ProjectProfileTest(unittest.TestCase):
             )
             metadata.create_all(self.engine)
             self.addCleanup(self.engine.dispose)
+        # MySQL tests share a schema, so isolate each project ID namespace.
+        self.registry = to_checksum_address("0x" + secrets.token_hex(20))
         self.secret = secrets.token_hex(32)
         self.settings = Settings(
             auth_origin="https://demo.milelock.test",
@@ -96,7 +97,7 @@ class ProjectProfileTest(unittest.TestCase):
             connection.execute(
                 project_profiles.insert().values(
                     chain_id=CHAIN_ID,
-                    registry_address=REGISTRY,
+                    registry_address=self.registry,
                     project_id=project_id,
                     name=name,
                     brief="",
@@ -120,7 +121,7 @@ class ProjectProfileTest(unittest.TestCase):
         return result.json()["access_token"]
 
     def path(self, project_id=1):
-        return f"/api/projects/{CHAIN_ID}/{REGISTRY}/{project_id}"
+        return f"/api/projects/{CHAIN_ID}/{self.registry}/{project_id}"
 
     def test_client_can_write_and_participants_can_read(self):
         token = self.login(self.client_wallet)
@@ -137,7 +138,7 @@ class ProjectProfileTest(unittest.TestCase):
         self.assertEqual(created.status_code, 200, created.text)
         body = created.json()
         self.assertEqual(body["name"], payload["name"])
-        self.assertEqual(body["registry_address"], REGISTRY)
+        self.assertEqual(body["registry_address"], self.registry)
 
         wallets = (self.client_wallet, self.freelancer, self.arbitrator)
         tokens = [self.login(wallet) for wallet in wallets]
@@ -214,7 +215,7 @@ class ProjectProfileTest(unittest.TestCase):
         headers = {"Authorization": f"Bearer {token}"}
 
         first = self.api.get(
-            f"/api/projects/{CHAIN_ID}/{REGISTRY}",
+            f"/api/projects/{CHAIN_ID}/{self.registry}",
             params={"title": "website", "role": "client", "status": "accepted", "limit": 1},
             headers=headers,
         )
@@ -224,7 +225,7 @@ class ProjectProfileTest(unittest.TestCase):
         self.assertEqual(first.json()["next"], "5")
 
         second = self.api.get(
-            f"/api/projects/{CHAIN_ID}/{REGISTRY}",
+            f"/api/projects/{CHAIN_ID}/{self.registry}",
             params={
                 "title": "website",
                 "role": "client",
@@ -252,11 +253,11 @@ class ProjectProfileTest(unittest.TestCase):
             1: {**self.project, "accepted": True},
         }
         self.add_profile(5, "Private title")
-        self.assertEqual(self.api.get(f"/api/projects/{CHAIN_ID}/{REGISTRY}").status_code, 401)
+        self.assertEqual(self.api.get(f"/api/projects/{CHAIN_ID}/{self.registry}").status_code, 401)
 
         token = self.login(self.client_wallet)
         result = self.api.get(
-            f"/api/projects/{CHAIN_ID}/{REGISTRY}",
+            f"/api/projects/{CHAIN_ID}/{self.registry}",
             params={"role": "viewer"},
             headers={"Authorization": f"Bearer {token}"},
         )
@@ -265,7 +266,7 @@ class ProjectProfileTest(unittest.TestCase):
         self.assertEqual(result.json()["projects"][0]["name"], "")
 
         searched = self.api.get(
-            f"/api/projects/{CHAIN_ID}/{REGISTRY}",
+            f"/api/projects/{CHAIN_ID}/{self.registry}",
             params={"title": "Private"},
             headers={"Authorization": f"Bearer {token}"},
         )
@@ -281,7 +282,7 @@ class ProjectProfileTest(unittest.TestCase):
         self.add_profile(5, "Private title")
         token = self.login(self.client_wallet)
         result = self.api.post(
-            f"/api/projects/{CHAIN_ID}/{REGISTRY}/profiles/batch",
+            f"/api/projects/{CHAIN_ID}/{self.registry}/profiles/batch",
             json={"project_ids": [6, 5]},
             headers={"Authorization": f"Bearer {token}"},
         )
