@@ -99,13 +99,26 @@ TIMELINE_START_BLOCKS={"0x1111111111111111111111111111111111111111":12345678}
 
 无需常驻 Worker 或定时任务。只有客户、服务方和指定仲裁员可以读取时间线及已绑定原文。每次请求先实时核对权限，默认首页请求返回已索引的记录，再由 FastAPI BackgroundTasks 增量同步 finalized 日志。客户端不能指定扫描起点。没有配置且没有游标的部署返回 `unconfigured`，不发起扫描。
 
-- 同一网络和 Registry 的所有项目共用数据库租约。每个任务最多处理 3 批、每批 1000 个区块。每次成功提交一批后续租，异常退出后租约在 120 秒内过期。任务结束后冷却 30 秒。
+- 同一网络和 Registry 的所有项目共用数据库租约。每个任务最多处理 3 批、每批 1000 个区块。每次提交同步进度时原子续租，异常退出后租约在 120 秒内过期。任务结束后冷却 30 秒。
 - `sync_state` 为 `running` 时，前端以 `refresh=false` 有限次数回读首页，完成后自动更新。状态查询和 `before` 翻页都不会启动新任务。离开页面后停止回读。新交易需等待链上最终确认，再访问或刷新时间线。
 - `partial` 表示仍有积压，`failed` 表示本轮同步失败。保留上次成功提交的游标与数据，等待 `retry_in` 秒后再刷新即可继续。交易参数仍由实时链上状态决定。
-- 首次同步历史较多时，可用 CLI 一次性预热。RPC 限制扫描跨度时可减小 `--batch-size`。仅在调试持续同步时使用 `--follow`。
+- 首次同步历史较多时，可用 CLI 一次性预热。当 RPC 返回明确的 `up to a 10 block range` 等范围限制时，索引器会按提示的区块数拆分请求，后续批次复用该上限。每 20 个分片或批次结束时提交已完成区间。未识别的范围限制可手动减小 `--batch-size`。仅在调试持续同步时使用 `--follow`。
+- 单个索引任务的 RPC 请求间隔至少 150 毫秒。遇到限流、超时或临时服务错误，按 1、2、4 秒间隔最多重试 3 次。超过次数后保留最后成功提交的进度。历史已裁剪等错误不会跳过区块。
 
 ```bash
 uv run --locked python -m app.index_events --registry "$REGISTRY" --start-block "$DEPLOY_BLOCK"
 ```
 
 已有游标优先于环境变量。若要更改起始区块或重建，请在上面的命令追加 `--rebuild`，并同步修改配置。重建会清空该网络和 Registry 的时间线及游标，保留链下原文和其他部署的索引。
+
+### 资金中心
+
+部署前执行 `uv run --locked alembic upgrade head`。迁移 `0011_fund_entries` 保留项目时间线和已有游标。首次同步从原部署起始区块回填资金记录。时间线和资金中心共用同步任务，已有时间线不会重复写入。大范围回填可运行上面的索引 CLI，无需 `--rebuild`。
+
+登录后，以下 GET 接口均需传入 `registry`，服务端从会话确定钱包地址。金额为以 Wei 为单位的十进制字符串。
+
+- `/api/funds/summary` 返回累计结算入账和累计已提现金额。
+- `/api/funds/transactions` 可按 `kind`、`project_id` 筛选。类型包括 approval、award、refund 和 withdrawal。
+- `/api/funds/withdrawals` 只返回提款。提款以合约 Withdrawal 事件的账户为准，可跨项目合并，项目和里程碑编号为空。
+
+列表支持时间戳区间 `[since, until)` 和 `before` 游标分页。历史记录仅含最终确认的区块，同步进度见 `indexed_through` 和 `sync_state`。轮询和翻页传 `refresh=false`。可提现余额由前端直接向合约查询。

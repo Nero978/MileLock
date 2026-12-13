@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import urllib.error
 import urllib.request
 from typing import Any
@@ -18,6 +19,32 @@ PROJECT_COUNT_SELECTOR = keccak(text="projectCount()")[:4]
 PROJECT_ROLES = ("client", "freelancer", "arbitrator")
 
 
+class LogRangeLimit(HTTPException):
+    def __init__(self, blocks: int):
+        super().__init__(503, "RPC log range exceeded")
+        self.blocks = blocks
+
+
+class TransientRPCError(HTTPException):
+    def __init__(self):
+        super().__init__(503, "Chain RPC unavailable")
+
+
+def check_rpc_error(method, error):
+    # Some providers return JSON-RPC errors with HTTP 400, others with HTTP 200.
+    # Never forward provider messages (which can include credentials) to clients.
+    if not isinstance(error, dict):
+        return
+    if method == "eth_getLogs":
+        match = re.search(
+            r"up to (?:a )?([1-9][0-9,]{0,10})[- ]block range", str(error.get("message", "")), re.I
+        )
+        if match:
+            raise LogRangeLimit(int(match[1].replace(",", "")))
+    if error.get("code") == 429:
+        raise TransientRPCError()
+
+
 def rpc_call(method: str, params: list[Any], settings: Settings | None = None) -> Any:
     config = settings or get_settings()
     payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
@@ -30,9 +57,21 @@ def rpc_call(method: str, params: list[Any], settings: Settings | None = None) -
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             body = json.loads(response.read().decode())
+    except urllib.error.HTTPError as exc:
+        if exc.code in (408, 429, 500, 502, 503, 504):
+            raise TransientRPCError() from exc
+        if method == "eth_getLogs" and exc.code == 400:
+            try:
+                body = json.loads(exc.read(16384))
+            except (ValueError, OSError):
+                body = None
+            if isinstance(body, dict):
+                check_rpc_error(method, body.get("error"))
+        raise HTTPException(503, "Chain RPC request failed") from exc
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        raise HTTPException(status_code=503, detail="Chain RPC unavailable") from exc
+        raise TransientRPCError() from exc
     if "error" in body:
+        check_rpc_error(method, body["error"])
         raise HTTPException(status_code=503, detail="Chain RPC request failed")
     return body.get("result")
 

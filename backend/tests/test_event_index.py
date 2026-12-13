@@ -55,6 +55,7 @@ class EventIndexTest(unittest.TestCase):
         self.entries = []
         self.scans = []
         self.fail = False
+        self.enterContext(patch("app.index_events.RPC_INTERVAL", 0))
         self.enterContext(patch("app.index_events.rpc_call", side_effect=self.rpc))
         self.enterContext(patch("app.index_events.read", side_effect=self.read))
         self.enterContext(patch("app.routes.content.service.get_engine", return_value=self.engine))
@@ -220,6 +221,91 @@ class EventIndexTest(unittest.TestCase):
         self.assertEqual(self.scans[-1], (3010, 3011))
         self.assertEqual(self.indexer().cursor(10)["sync_state"], "idle")
 
+    def test_split_log_ranges_checkpoint_and_resume(self):
+        from app.utils.chain import LogRangeLimit, TransientRPCError
+
+        self.finalized = 233
+        self.emit("Withdrawal", 209, 0, [self.actor], [100])
+        self.emit("Withdrawal", 210, 0, [self.actor], [200])
+        self.emit("ProjectAccepted", 233, 0, [self.project])
+        indexer = self.indexer()
+        calls = []
+        interrupted = True
+
+        def rpc(method, params, settings):
+            if method == "eth_getLogs":
+                start, end = (int(params[0][key], 16) for key in ("fromBlock", "toBlock"))
+                calls.append((start, end))
+                if end - start + 1 > 10:
+                    raise LogRangeLimit(10)
+                if interrupted and start == 220:
+                    raise TransientRPCError()
+            return self.rpc(method, params, settings)
+
+        with (
+            patch("app.index_events.rpc_call", side_effect=rpc),
+            patch("app.index_events.time.sleep") as sleep,
+        ):
+            with self.assertRaises(TransientRPCError):
+                indexer.sync_batch(10, 1000)
+            self.assertEqual(calls[0], (10, 233))
+            self.assertEqual(calls[1:21], [(n, n + 9) for n in range(10, 210, 10)])
+            self.assertEqual(calls[-4:], [(220, 229)] * 4)
+            self.assertEqual([c.args[0] for c in sleep.call_args_list if c.args[0] >= 1], [1, 2, 4])
+            self.assertEqual(indexer.cursor(10)["funds_next_block"], 210)
+            self.assertEqual(self.funds("summary")["withdrawn"], "100")
+            interrupted = False
+            calls.clear()
+            self.assertTrue(indexer.sync_batch(10, 1000))
+            self.assertEqual(calls, [(210, 219), (220, 229), (230, 233)])
+            self.assertFalse(indexer.sync_batch(10, 1000))
+            self.assertEqual(self.funds("summary")["withdrawn"], "300")
+            self.assertEqual(self.fetch_rows()[0]["block_number"], 233)
+
+    def test_contract_lookup_retries_and_background_checkpoint_renews_lease(self):
+        from app.utils.chain import TransientRPCError
+
+        indexer = self.indexer()
+        cursor = indexer.cursor(10)
+        attempts = 0
+
+        def lookup(*args):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise TransientRPCError()
+            return self.read(*args)
+
+        with (
+            patch("app.index_events.read", side_effect=lookup),
+            patch("app.index_events.time.sleep") as sleep,
+            patch("app.index_events.time.time", return_value=1000),
+        ):
+            self.assertTrue(indexer.sync_batch(10, 1, generation=cursor["generation"]))
+            self.assertEqual(indexer.cursor(10)["lease_until"], 1120)
+            sleep.assert_called_once_with(1)
+            self.assertTrue(indexer.sync_batch(10, 1))
+            self.assertEqual(indexer.cursor(10)["lease_until"], 1120)
+
+    def test_transient_log_error_retries_same_page(self):
+        from app.utils.chain import TransientRPCError
+
+        indexer = self.indexer()
+        with (
+            patch("app.index_events.rpc_call", side_effect=[TransientRPCError(), [], []]) as rpc,
+            patch("app.index_events.RPC_INTERVAL", 0.1),
+            patch("app.index_events.time.monotonic", return_value=0),
+            patch("app.index_events.time.sleep") as sleep,
+        ):
+            indexer.log_limit = 10
+            self.assertEqual(list(indexer.logs({}, 1, 11)), [])
+            self.assertEqual(rpc.call_args_list[0], rpc.call_args_list[1])
+            self.assertEqual(
+                rpc.call_args_list[2].args[1], [{"fromBlock": "0xb", "toBlock": "0xb"}]
+            )
+            self.assertEqual(sleep.call_args_list[0].args, (1,))
+            self.assertTrue(any(0 < c.args[0] <= 0.1 for c in sleep.call_args_list))
+
     def test_missing_rpc_data_preserves_cache_and_retries_same_block(self):
         self.emit("ProjectAccepted", 10, 0, [self.project])
         self.emit("ProjectAccepted", 11, 0, [self.project])
@@ -364,6 +450,63 @@ class EventIndexTest(unittest.TestCase):
         self.assertIsNone(self.api.get(url).json()["items"][2]["content"])
         self.actor = address()
         self.assertEqual(self.api.get(url).status_code, 403)
+
+    def funds(self, view="transactions", **params):
+        with patch("app.routes.funds.wallet_for", return_value=self.actor):
+            response = self.api.get(
+                "/api/funds/" + view, params={"registry": self.registry, "refresh": False, **params}
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        return response.json()
+
+    def test_account_history_and_exact_totals(self):
+        amount = 2**200 + 3
+        self.emit("Settled", 10, 0, [self.milestone + 1], [0, amount])
+        tx = self.emit("Settled", 11, 0, [self.milestone], [25, 75])
+        self.emit("RulingIssued", 11, 1, [self.milestone], [75], tx=tx)
+        self.emit("Withdrawal", 11, 2, [self.freelancer], [amount + 75])
+        self.emit("Withdrawal", 12, 0, [self.client_wallet], [25])
+        self.emit("Withdrawal", 12, 1, [self.client_wallet], [999])
+        self.entries[-1]["address"] = self.disputes
+        self.indexer().sync_batch(10, 10)
+        self.assertEqual(len(self.fetch_rows()), 3)
+        self.assertEqual([r["kind"] for r in self.funds()["items"]], ["withdrawal", "refund"])
+        self.actor = self.freelancer
+        summary = self.funds("summary")
+        self.assertEqual(summary["incoming"], str(amount + 75))
+        self.assertEqual(summary["withdrawn"], str(amount + 75))
+        first = self.funds(limit=1)
+        self.assertIsNone(first["items"][0]["project_id"])
+        self.assertEqual(first["items"], self.funds("withdrawals")["items"])
+        rest = self.funds(before=first["next_cursor"])
+        self.assertEqual([r["kind"] for r in rest["items"]], ["award", "approval"])
+        self.assertEqual(
+            self.funds(project_id=self.project, kind="award")["items"], rest["items"][:1]
+        )
+        self.assertEqual(self.funds(until=1700000011)["items"], rest["items"][1:])
+        self.actor = self.arbitrator
+        self.assertEqual(self.funds()["items"], [])
+        self.assertEqual(self.funds("summary")["incoming"], "0")
+
+    def test_pre_upgrade_cursor_backfills_without_replaying_project_rows(self):
+        from app.models import index_cursors
+
+        indexer = self.indexer()
+        indexer.cursor(10)
+        with self.engine.begin() as conn:
+            conn.execute(update(index_cursors).filter_by(**indexer.scope).values(next_block=12))
+        self.emit("Withdrawal", 10, 0, [self.actor], [99])
+        self.emit("Delivered", 11, 0, [self.milestone], [bytes(32)])
+        self.emit("Withdrawal", 12, 0, [self.actor], [55])
+        self.assertTrue(indexer.sync_batch(10, 1))
+        self.assertEqual(indexer.cursor(10)["next_block"], 12)
+        self.assertTrue(indexer.sync_batch(10, 5))
+        self.assertFalse(indexer.sync_batch(10, 5))
+        self.assertEqual(self.fetch_rows(), [])
+        self.assertEqual(self.funds("summary")["withdrawn"], "154")
+        indexer.rebuild(10)
+        self.assertEqual(self.funds()["items"], [])
 
 
 if __name__ == "__main__":

@@ -7,11 +7,10 @@ from uuid import uuid4
 from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.index_events import EventIndexer
+from app.index_events import LEASE_SECONDS, EventIndexer
 from app.models import index_cursors
 
 log = logging.getLogger(__name__)
-LEASE_SECONDS = 120
 COOLDOWN_SECONDS = 30
 MAX_BATCHES = 3
 BATCH_SIZE = 1000
@@ -72,15 +71,6 @@ def run_refresh(indexer, start_block, token):
             ):
                 state = "idle"
                 break
-            # Renew only our own lease. Rebuilds and replacement jobs fence out old writes.
-            with indexer.engine.begin() as connection:
-                renewed = connection.execute(
-                    update(index_cursors)
-                    .filter_by(**indexer.scope, generation=token)
-                    .values(lease_until=int(time.time()) + LEASE_SECONDS)
-                )
-            if not renewed.rowcount:
-                return
         else:
             state = "partial"
     except Exception as exc:
