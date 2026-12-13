@@ -70,7 +70,7 @@ uv run --locked python -m unittest discover -s tests
 
 ## 项目列表
 
-- `GET /api/projects/{chain_id}/{registry_address}` 返回链上项目及当前参与者可见的 MySQL 标题。支持 `title` 子串搜索、`role=all|client|freelancer|arbitrator|viewer`、`status=all|accepted|pending`，以及 `limit` 和 `before` 游标分页。`next` 可作为下一页的 `before`；角色和状态根据链上数据筛选，标题仅对项目参与方返回。
+- `GET /api/projects/{chain_id}/{registry_address}` 返回链上项目及当前参与者可见的 MySQL 标题。支持 `title` 子串搜索、`role=all|client|freelancer|arbitrator|viewer`、`status=all|pending|in_progress|disputed|completed`，以及 `limit` 和 `before` 游标分页。`next` 可作为下一页的 `before`；角色和状态根据链上数据筛选，标题仅对项目参与方返回。项目状态在同一区块计算，未接受为待接受，已接受且存在争议为争议中，全部里程碑已结算为已完成，其余为进行中。旧版查询参数 `accepted` 仍匹配所有已接受项目。
 - `POST /api/projects/{chain_id}/{registry_address}/profiles/batch` 接收 `{ "project_ids": [1, 2] }`，一次返回当前参与方有权查看的项目标题，供已有链上列表批量补充标题使用。
 - 既有 `GET`/`PUT /api/projects/{chain_id}/{registry_address}/{project_id}` 用于单个项目资料读取和编辑；只有客户可编辑，项目参与方可读取标题、简介和需求。已登录用户也可读取链上公开的三方钱包地址及昵称，响应不包含电子邮件。
 

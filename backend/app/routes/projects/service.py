@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.config import get_settings
 from app.db.session import get_engine
 from app.models import project_profiles, users
+from app.routes.projects.status import ProjectStatuses
 from app.schemas.project import (
     ProjectListItem,
     ProjectListResponse,
@@ -26,6 +27,7 @@ from app.utils.chain import (
     read_project_roles,
     require_client,
     role_of,
+    rpc_call,
 )
 from app.utils.jwt_session import SessionClaims
 
@@ -166,7 +168,11 @@ def list_projects(
         raise HTTPException(status_code=400, detail="Unexpected chain id")
     registry = to_checksum_address(registry_address)
     wallet = wallet_for(claims)
-    count = read_project_count(registry, settings)
+    block = rpc_call("eth_blockNumber", [], settings)
+    if not isinstance(block, str) or not block.startswith("0x"):
+        raise HTTPException(502, "Missing project snapshot block")
+    count = read_project_count(registry, settings, block=block)
+    statuses = ProjectStatuses(registry, settings, block)
     upper = min(before, count) if before is not None else count
     query = (title or "").strip()
 
@@ -189,7 +195,7 @@ def list_projects(
 
     matches = []
     for project_id in candidates:
-        project = read_project_roles(registry, project_id, settings)
+        project = read_project_roles(registry, project_id, settings, block=block)
         project_role = role_of(project, wallet) or "viewer"
         if query and project_role == "viewer":
             continue
@@ -199,13 +205,19 @@ def list_projects(
             continue
         if status_filter == "pending" and project["accepted"]:
             continue
-        matches.append((project_id, project, project_role))
+        status = statuses.status(project_id, project)
+        # Older clients use accepted to request all three post-acceptance states.
+        if status_filter not in ("all", "accepted", status):
+            continue
+        matches.append((project_id, project, project_role, status))
         if len(matches) > limit:
             break
 
     has_more = len(matches) > limit
     page = matches[:limit]
-    visible_ids = [project_id for project_id, _, project_role in page if project_role != "viewer"]
+    visible_ids = [
+        project_id for project_id, _, project_role, _ in page if project_role != "viewer"
+    ]
     names = profile_names(chain_id, registry, visible_ids)
     projects = [
         ProjectListItem(
@@ -214,11 +226,12 @@ def list_projects(
             freelancer=project["freelancer"],
             arbitrator=project["arbitrator"],
             accepted=project["accepted"],
+            status=status,
             milestone_count=str(project["milestone_count"]),
             role=project_role,
             name=names.get(project_id, ""),
         )
-        for project_id, project, project_role in page
+        for project_id, project, project_role, status in page
     ]
     next_cursor = str(page[-1][0] - 1) if has_more and page else None
     return ProjectListResponse(projects=projects, next=next_cursor)

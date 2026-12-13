@@ -1,5 +1,14 @@
 <script setup>
-import { WalletIcon } from 'tdesign-icons-vue-next'
+import {
+  AddIcon,
+  ArrowRightIcon,
+  FolderOpenIcon,
+  HistoryIcon,
+  InfoCircleIcon,
+  TimeIcon,
+  WalletIcon,
+} from 'tdesign-icons-vue-next'
+import DashboardTasks from '@/components/DashboardTasks.vue'
 import BalanceAmount from '@/components/common/BalanceAmount.vue'
 import WithdrawButton from '@/components/common/WithdrawButton.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -13,8 +22,7 @@ import {
   chainId,
   getContracts,
   readProjectPage,
-  readRecentTasks,
-  roleOf,
+  readDashboardActivity,
 } from '@/contracts/milelock.js'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -36,6 +44,7 @@ const failed = ref(false)
 const credits = ref(null)
 const recent = shallowRef([])
 const tasks = shallowRef([])
+const projectNames = shallowRef({})
 let requestId = 0
 
 async function refresh() {
@@ -43,6 +52,7 @@ async function refresh() {
   failed.value = false
   loading.value = ready.value
   credits.value = null
+  projectNames.value = {}
   recent.value = []
   tasks.value = []
   if (!ready.value) return
@@ -58,9 +68,10 @@ async function refresh() {
     ])
     if (current !== requestId) return
     credits.value = balance
-    recent.value = projects.filter((project) => roleOf(project, address) !== 'viewer')
-    const pending = await readRecentTasks(contracts, projects, address, blockTag)
-    if (current === requestId) tasks.value = pending
+    const activity = await readDashboardActivity(contracts, projects, address, blockTag)
+    if (current !== requestId) return
+    recent.value = activity.recent
+    tasks.value = activity.tasks
   } catch {
     if (current === requestId) failed.value = true
   } finally {
@@ -76,9 +87,10 @@ onUnmounted(() => {
 
 <template>
   <PageHeader :title="t('dashboard.title')">
-    <t-button @click="$router.push({ name: 'project-new' })">{{
-      t('work.createProject')
-    }}</t-button>
+    <t-button @click="$router.push({ name: 'project-new' })"
+      ><template #icon><AddIcon aria-hidden="true" /></template
+      >{{ t('work.createProject') }}</t-button
+    >
   </PageHeader>
   <WalletRecoveryDialog v-model="recoveryVisible" />
   <div v-if="walletIssue" role="status" class="dashboard-message">
@@ -102,99 +114,69 @@ onUnmounted(() => {
   </div>
 
   <div v-if="ready" class="dashboard-grid">
-    <t-card :title="t('dashboard.balance')">
+    <t-card class="summary balance">
+      <div class="metric"><WalletIcon aria-hidden="true" />{{ t('dashboard.balance') }}</div>
       <BalanceAmount class="dashboard-balance" :amount="credits" :loading="loading" />
       <t-space break-line align="center">
         <WithdrawButton :credits="credits" @confirmed="refresh" />
         <RouterLink v-slot="{ href, navigate }" :to="{ name: 'funds' }" custom>
           <t-link theme="primary" :href="href" @click="navigate">
-            <template #prefixIcon><WalletIcon /></template>
+            <template #suffixIcon><ArrowRightIcon aria-hidden="true" /></template>
             {{ t('funds.title') }}
           </t-link>
         </RouterLink>
       </t-space>
     </t-card>
 
-    <t-card>
-      <t-statistic
-        v-if="loading || credits !== null"
-        :loading="loading && credits === null"
-        :title="t('ui.joined')"
-        :value="recent.length"
-      />
+    <t-card class="summary">
+      <div class="metric"><FolderOpenIcon aria-hidden="true" />{{ t('ui.joined') }}</div>
+      <t-statistic v-if="!failed" :loading="loading" :value="recent.length" />
       <span v-else>—</span>
     </t-card>
-    <t-card>
-      <t-statistic
-        v-if="!failed"
+    <t-card class="summary pending">
+      <div class="metric"><TimeIcon aria-hidden="true" />{{ t('dashboard.tasks') }}</div>
+      <t-statistic v-if="!failed" :loading="loading" :value="tasks.length" />
+      <span v-else>—</span>
+    </t-card>
+    <small class="scope"><InfoCircleIcon aria-hidden="true" />{{ t('ui.scope') }}</small>
+    <div class="activity-grid">
+      <DashboardTasks
+        class="dashboard-tasks"
+        :tasks="tasks"
+        :names="projectNames"
         :loading="loading"
-        :title="t('dashboard.tasks')"
-        :value="tasks.length"
+        :failed="failed"
       />
-      <span v-else>—</span>
-    </t-card>
-    <small class="scope">{{ t('ui.scope') }}</small>
-    <t-card :title="t('dashboard.tasks')" class="dashboard-tasks">
-      <t-skeleton
-        v-if="loading"
-        theme="paragraph"
-        animation="gradient"
-        role="status"
-        :aria-label="t('ui.loading')"
-      />
-
-      <ul v-else-if="tasks.length" class="dashboard-list">
-        <li
-          v-for="task in tasks"
-          :key="String(task.projectId) + ':' + (task.milestoneId ?? task.action)"
+      <t-card class="dashboard-recent" :body-style="{ paddingTop: 0 }">
+        <template #title
+          ><span class="section-title"
+            ><HistoryIcon aria-hidden="true" />{{ t('dashboard.recent') }}</span
+          ></template
         >
-          <RouterLink
-            class="numeric"
-            :to="{
-              name: 'project-detail',
-              params: { id: String(task.projectId) },
-              query: task.milestoneId
-                ? {
-                    milestone: String(task.milestoneId),
-                    tab: { rule: 'disputes', deliver: 'delivery', review: 'delivery' }[task.action],
-                  }
-                : {},
-            }"
-          >
-            {{ t('dashboard.actions.' + task.action) }}
-            <span
-              >{{ t('work.projectNumber', { id: String(task.projectId) })
-              }}<template v-if="task.milestoneId">
-                · {{ t('work.milestoneNumber', { id: String(task.milestoneId) }) }}</template
-              ></span
-            >
+        <template #actions>
+          <RouterLink v-slot="{ href, navigate }" :to="{ name: 'projects' }" custom>
+            <t-link theme="primary" :href="href" @click="navigate">{{
+              t('dashboard.allProjects')
+            }}</t-link>
           </RouterLink>
-        </li>
-      </ul>
-      <t-empty v-else-if="!failed" size="small" :title="t('dashboard.noTasks')" />
-    </t-card>
-    <t-card :title="t('dashboard.recent')" class="dashboard-recent">
-      <template #actions>
-        <RouterLink v-slot="{ href, navigate }" :to="{ name: 'projects' }" custom>
-          <t-link theme="primary" :href="href" @click="navigate">{{
-            t('dashboard.allProjects')
-          }}</t-link>
-        </RouterLink>
-      </template>
-      <t-skeleton
-        v-if="loading && credits === null"
-        theme="paragraph"
-        animation="gradient"
-        role="status"
-        :aria-label="t('ui.loading')"
-      />
+        </template>
+        <t-skeleton
+          v-if="loading"
+          theme="paragraph"
+          animation="gradient"
+          role="status"
+          :aria-label="t('ui.loading')"
+        />
 
-      <ProjectTable
-        v-else-if="credits !== null"
-        :projects="recent"
-        :empty="t('dashboard.noRecent')"
-      />
-    </t-card>
+        <ProjectTable
+          v-else-if="!failed && credits !== null"
+          compact
+          :projects="recent"
+          :empty="t('dashboard.noRecent')"
+          @names="projectNames = $event"
+        />
+      </t-card>
+    </div>
   </div>
 </template>
 
@@ -207,36 +189,85 @@ onUnmounted(() => {
   gap: 0.75rem;
 }
 .dashboard-grid {
+  container: dashboard / inline-size;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
   gap: 1rem;
+}
+.summary :deep(.t-card__body) {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  height: 100%;
+  box-sizing: border-box;
+}
+.balance {
+  background: linear-gradient(
+    115deg,
+    var(--td-brand-color-light),
+    var(--td-bg-color-container) 90%
+  );
+}
+.metric,
+.section-title,
+.scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.metric {
+  font-weight: 500;
+  color: var(--td-text-color-secondary);
+}
+.metric .t-icon,
+.section-title .t-icon {
+  font-size: 20px;
+  color: var(--td-brand-color);
+  flex-shrink: 0;
+}
+.pending .t-icon {
+  color: var(--td-warning-color);
+}
+.scope .t-icon {
+  flex-shrink: 0;
 }
 .scope {
   color: var(--td-text-color-secondary);
 }
 .scope,
-.dashboard-tasks,
-.dashboard-recent {
+.activity-grid {
   grid-column: 1 / -1;
 }
-.dashboard-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.activity-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
 }
-.dashboard-list a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: 0.625rem 0;
+@container dashboard (min-width: 60rem) {
+  .activity-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
 }
-.dashboard-list span {
-  color: var(--td-text-color-secondary);
+.dashboard-recent :deep(.t-tag) {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: var(--td-comp-size-xs);
+}
+.activity-grid :deep(.project-title) {
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+.activity-grid :deep(.project-title > span:first-child:not(:only-child)) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-grid :deep(.project-title > .numeric) {
+  flex-shrink: 0;
 }
 .dashboard-balance {
-  margin-bottom: 12px;
   font-size: 1.625rem;
   font-weight: 650;
 }

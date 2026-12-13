@@ -77,12 +77,16 @@ def rpc_call(method: str, params: list[Any], settings: Settings | None = None) -
 
 
 def read_project_roles(
-    registry_address: str, project_id: int, settings: Settings | None = None
+    registry_address: str,
+    project_id: int,
+    settings: Settings | None = None,
+    *,
+    block: str = "latest",
 ) -> dict[str, Any]:
     config = settings or get_settings()
     registry = to_checksum_address(registry_address)
     data = "0x" + GET_PROJECT_SELECTOR.hex() + encode(["uint256"], [project_id]).hex()
-    result = rpc_call("eth_call", [{"to": registry, "data": data}, "latest"], config)
+    result = rpc_call("eth_call", [{"to": registry, "data": data}, block], config)
     if not isinstance(result, str) or result in ("0x", "0x0"):
         raise HTTPException(status_code=404, detail="On-chain project not found")
     try:
@@ -104,11 +108,13 @@ def read_project_roles(
     }
 
 
-def read_project_count(registry_address: str, settings: Settings | None = None) -> int:
+def read_project_count(
+    registry_address: str, settings: Settings | None = None, *, block: str = "latest"
+) -> int:
     config = settings or get_settings()
     registry = to_checksum_address(registry_address)
     data = "0x" + PROJECT_COUNT_SELECTOR.hex()
-    result = rpc_call("eth_call", [{"to": registry, "data": data}, "latest"], config)
+    result = rpc_call("eth_call", [{"to": registry, "data": data}, block], config)
     if not isinstance(result, str):
         raise HTTPException(status_code=502, detail="Invalid on-chain project count")
     try:

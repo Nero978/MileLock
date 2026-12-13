@@ -1,4 +1,5 @@
 <script setup>
+import ProjectStatusTag from './ProjectStatusTag.vue'
 import { projectStatus } from '@/utils/projectStatus.js'
 import ProjectTitle from './ProjectTitle.vue'
 import { computed, shallowRef, watch } from 'vue'
@@ -7,9 +8,11 @@ import { getProjectProfiles } from '@/api/projects.js'
 import { chainId, roleOf } from '@/contracts/milelock.js'
 import { useDapp } from '@/composables/useDapp.js'
 import { useSidebarStore } from '@/stores/sidebar.js'
+const emit = defineEmits(['names'])
 const props = defineProps({
   projects: { type: Array, required: true },
   loading: Boolean,
+  compact: Boolean,
   role: { type: String, default: 'all' },
   status: { type: String, default: 'all' },
   empty: { type: String, required: true },
@@ -18,22 +21,27 @@ const { account, deployment, walletMatchesSession } = useDapp()
 const { t } = useI18n()
 const sidebar = useSidebarStore()
 const names = shallowRef({})
+watch(names, (value) => emit('names', value))
 const columns = computed(() =>
   sidebar.isMobile
     ? [{ colKey: 'id', title: t('ui.project') }]
     : [
-        { colKey: 'id', title: t('ui.project'), minWidth: 140 },
-        { colKey: 'role', title: t('dashboard.role'), minWidth: 110 },
-        { colKey: 'accepted', title: t('dashboard.status'), minWidth: 160 },
-        { colKey: 'milestoneCount', title: t('work.milestones'), align: 'right', width: 110 },
-        { colKey: 'view', title: '', width: 80, align: 'right' },
+        { colKey: 'id', title: t('ui.project'), minWidth: props.compact ? 110 : 140 },
+        { colKey: 'role', title: t('dashboard.role'), minWidth: props.compact ? 88 : 110 },
+        { colKey: 'status', title: t('dashboard.status'), minWidth: 160 },
+        {
+          colKey: 'milestoneCount',
+          title: t('work.milestones'),
+          align: 'right',
+          width: props.compact ? 96 : 110,
+        },
+        ...(props.compact ? [] : [{ colKey: 'view', title: '', width: 80, align: 'right' }]),
       ],
 )
 const rows = computed(() =>
   props.projects.map((item) => ({
     id: String(item.id),
-    accepted: item.accepted,
-    statusKey: projectStatus(item),
+    status: item.status ?? projectStatus(item),
     count: String(item.milestoneCount),
     role: roleOf(item, account.value),
     name: item.name,
@@ -43,7 +51,7 @@ const visibleRows = computed(() =>
   rows.value.filter(
     (row) =>
       (props.role === 'all' || props.role === row.role) &&
-      (props.status === 'all' || row.accepted === (props.status === 'accepted')),
+      (props.status === 'all' || row.status === props.status),
   ),
 )
 watch(
@@ -77,34 +85,37 @@ function detail(id) {
 }
 </script>
 <template>
-  <t-table row-key="id" :columns="columns" :data="visibleRows" :loading="loading" hover>
+  <t-table
+    :size="compact ? 'small' : 'medium'"
+    row-key="id"
+    :columns="columns"
+    :data="visibleRows"
+    :loading="loading"
+    hover
+  >
     <template #id="{ row }">
-      <RouterLink class="project-link" :to="detail(row.id)">
-        <ProjectTitle :id="row.id" :name="row.name ?? names[row.id]" />
+      <RouterLink :to="detail(row.id)">
+        <ProjectTitle :id="row.id" class="project-link" :name="row.name ?? names[row.id]" />
       </RouterLink>
       <div v-if="sidebar.isMobile" class="summary">
-        <t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
-          t(row.statusKey)
-        }}</t-tag><span
+        <ProjectStatusTag :status="row.status" /><span
           >{{ t('work.roles.' + row.role) }} · {{ t('work.milestones') }}
           <span class="numeric">{{ row.count }}</span></span
         >
       </div>
     </template>
     <template #role="{ row }">{{ t('work.roles.' + row.role) }}</template>
-    <template #accepted="{ row }"
-      ><t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
-        t(row.statusKey)
-      }}</t-tag></template
-    >
+    <template #status="{ row }"><ProjectStatusTag :status="row.status" /></template>
     <template #milestoneCount="{ row }"
       ><span class="numeric">{{ row.count }}</span></template
     >
-    <template #view="{ row }"
-      ><RouterLink class="project-link" :to="detail(row.id)">{{
-        t('ui.view')
-      }}</RouterLink></template
-    >
+    <template #view="{ row }">
+      <RouterLink v-slot="{ navigate, href }" :to="detail(row.id)" custom>
+        <t-link :href="href" theme="primary" @click="navigate">
+          {{ t('ui.view') }}
+        </t-link>
+      </RouterLink>
+    </template>
     <template #empty
       ><t-empty v-if="!loading" size="small" :title="empty" /><span v-else role="status">{{
         t('work.loading')
@@ -117,9 +128,10 @@ function detail(id) {
   overflow-wrap: anywhere;
   color: var(--td-brand-color);
   text-decoration: none;
+  transition: color 0.2s ease-in-out;
 }
 .project-link:hover {
-  text-decoration: underline;
+  color: var(--td-brand-color-hover);
 }
 .summary {
   display: flex;

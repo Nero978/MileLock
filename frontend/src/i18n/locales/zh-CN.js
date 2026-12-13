@@ -1,4 +1,10 @@
 export default {
+  projectStatus: {
+    pending: '待接受',
+    in_progress: '进行中',
+    disputed: '争议中',
+    completed: '已完成',
+  },
   funds: {
     title: '资金中心',
     all: '提取全部款项',
@@ -143,6 +149,15 @@ export default {
     older: '更早的项目',
     newer: '更新的项目',
     cancel: '取消',
+    showTasks: '查看全部 {count} 项待办',
+    fewerTasks: '收起',
+    go: {
+      accept: '查看项目',
+      fund: '前往托管',
+      deliver: '前往提交',
+      review: '前往验收',
+      rule: '前往裁决',
+    },
     actions: {
       accept: '接受项目',
       fund: '存入托管款',
@@ -305,11 +320,7 @@ export default {
     milestoneNumber: '里程碑 #{id}',
     milestones: '里程碑',
     noMilestones: '尚无里程碑。',
-    accepted: '项目已接受',
-    notAccepted: '尚未接受',
-    awaitingMilestones: '等待客户添加里程碑',
     acceptMilestoneHint: '请等待客户添加至少一个里程碑后再接受项目。',
-    awaitingAcceptance: '等待服务方接受',
     acceptProject: '接受项目',
     addMilestone: '添加里程碑',
     selectProject: '按 ID 打开项目，或从最近的项目中选择。',

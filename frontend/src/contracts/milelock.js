@@ -152,41 +152,49 @@ export async function readProjectPage(registry, blockTag, before = null) {
   return { projects, next }
 }
 
-export async function readRecentTasks({ registry, escrow }, projects, address, blockTag) {
+export async function readDashboardActivity({ registry, escrow }, projects, address, blockTag) {
   const tasks = []
-  const accepted = new Map()
+  const recent = []
+  const remaining = new Map()
   for (const project of projects) {
     const role = roleOf(project, address)
     if (role === 'viewer') continue
-    if (project.accepted) accepted.set(project.id, role)
-    else if (role === 'freelancer' && project.milestoneCount > 0n) {
+    const item = { ...project, milestones: [] }
+    recent.push(item)
+    if (project.accepted && project.milestoneCount > 0n) remaining.set(project.id, { item, role })
+    else if (!project.accepted && role === 'freelancer' && project.milestoneCount > 0n) {
       tasks.push({ projectId: project.id, action: 'accept' })
     }
   }
-  if (!accepted.size) return tasks
+  if (!remaining.size) return { recent, tasks }
 
+  // The task window is 24 milestones, but status must include older milestones too.
   const count = await registry.milestoneCount({ blockTag })
-  const milestones = await Promise.all(
-    idsEndingAt(count, 24).map(async (id) => ({
-      id,
-      ...(await registry.getTerms(id, { blockTag })).toObject(),
-    })),
-  )
-  const newestTasks = await Promise.all(
-    milestones
-      .filter(({ projectId }) => accepted.has(projectId))
-      .map(async (milestone) => {
-        const role = accepted.get(milestone.projectId)
-        const { state } = await escrow.escrows(milestone.id, { blockTag })
-        const action = {
-          client: { [states.open]: 'fund', [states.submitted]: 'review' },
-          freelancer: { [states.funded]: 'deliver' },
-          arbitrator: { [states.disputed]: 'rule' },
-        }[role][Number(state)]
-        return action ? { projectId: milestone.projectId, milestoneId: milestone.id, action } : null
-      }),
-  )
-  return [...tasks, ...newestTasks.filter(Boolean)]
+  for (let high = count; high > 0n && remaining.size; high -= 24n) {
+    const terms = await Promise.all(
+      idsEndingAt(high, 24).map(async (id) => ({
+        id,
+        projectId: (await registry.getTerms(id, { blockTag })).toObject().projectId,
+      })),
+    )
+    const matching = terms.filter(({ projectId }) => remaining.has(projectId))
+    const values = await Promise.all(matching.map(({ id }) => escrow.escrows(id, { blockTag })))
+    for (const [index, { id, projectId }] of matching.entries()) {
+      const { item, role } = remaining.get(projectId)
+      const state = Number(values[index].state)
+      item.milestones.push({ id, state })
+      if (BigInt(item.milestones.length) === item.milestoneCount) remaining.delete(projectId)
+      if (count - id >= 24n) continue
+      const action = {
+        client: { [states.open]: 'fund', [states.submitted]: 'review' },
+        freelancer: { [states.funded]: 'deliver' },
+        arbitrator: { [states.disputed]: 'rule' },
+      }[role][state]
+      if (action) tasks.push({ projectId, milestoneId: id, action })
+    }
+  }
+  if (remaining.size) throw new Error('Incomplete project milestone data')
+  return { recent, tasks }
 }
 
 // Use the existing getters so previously deployed escrow contracts work with the workspace.

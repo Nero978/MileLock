@@ -1,4 +1,10 @@
 export default {
+  projectStatus: {
+    pending: 'Pending acceptance',
+    in_progress: 'In progress',
+    disputed: 'In dispute',
+    completed: 'Completed',
+  },
   funds: {
     title: 'Funds',
     all: 'Withdraw all',
@@ -145,6 +151,15 @@ export default {
     older: 'Older projects',
     newer: 'Newer projects',
     cancel: 'Cancel',
+    showTasks: 'Show all {count} tasks',
+    fewerTasks: 'Show fewer',
+    go: {
+      accept: 'Open project',
+      fund: 'Go to funding',
+      deliver: 'Go to delivery',
+      review: 'Go to review',
+      rule: 'Go to dispute',
+    },
     actions: {
       accept: 'Accept project',
       fund: 'Fund milestone',
@@ -310,12 +325,8 @@ export default {
     milestoneNumber: 'Milestone #{id}',
     milestones: 'Milestones',
     noMilestones: 'There are no milestones yet.',
-    accepted: 'Project accepted',
-    notAccepted: 'Not yet accepted',
-    awaitingMilestones: 'Awaiting milestones from the client',
     acceptMilestoneHint:
       'The client must add at least one milestone before you can accept this project.',
-    awaitingAcceptance: 'Awaiting freelancer acceptance',
     acceptProject: 'Accept project',
     addMilestone: 'Add milestone',
     selectProject: 'Open a project by ID or select one from the recent list.',
