@@ -1,8 +1,11 @@
 <script setup>
+import HashValue from '@/components/common/HashValue.vue'
+import WalletAddress from '@/components/common/WalletAddress.vue'
+import ExplorerLink from '@/components/common/ExplorerLink.vue'
 import { formatEther } from 'ethers'
-import { explorer } from '@/contracts/milelock.js'
 import { useI18n } from 'vue-i18n'
 defineProps({
+  title: { type: String, required: true },
   entries: { type: Array, required: true },
   settlement: { type: Object, default: null },
 })
@@ -17,7 +20,7 @@ function safeLink(link) {
 </script>
 <template>
   <section v-if="entries.length" class="activity">
-    <h3>{{ t('activity.history') }}</h3>
+    <h3>{{ title }}</h3>
     <article v-for="entry in entries" :key="entry.tx">
       <t-space align="center" break-line>
         <strong
@@ -30,12 +33,10 @@ function safeLink(link) {
           t(entry.anchored ? 'terms.verified' : 'activity.bound')
         }}</t-tag>
         <t-tag v-else theme="danger">{{ t('activity.mismatch') }}</t-tag>
-        <a :href="explorer + '/tx/' + entry.tx" target="_blank" rel="noopener noreferrer">{{
-          t('ui.explore')
-        }}</a>
+        <ExplorerLink :value="entry.tx"></ExplorerLink>
       </t-space>
       <div>
-        <code>{{ entry.author }}</code>
+        <WalletAddress :address="entry.author" />
       </div>
       <p v-if="entry.fields?.summary">{{ entry.fields.summary }}</p>
       <template v-if="entry.fields?.links">
@@ -46,7 +47,10 @@ function safeLink(link) {
         </div></template
       >
       <p v-if="entry.fields?.notes">{{ entry.fields.notes }}</p>
-      <code v-if="entry.digest">{{ entry.digest }}</code>
+      <details v-if="entry.digest">
+        <summary>{{ t('detail.verification') }}</summary>
+        <HashValue :value="entry.digest" /><HashValue :value="entry.tx" />
+      </details>
       <p v-if="settlement?.tx === entry.tx" class="numeric">
         {{ t('work.roles.client') }} {{ formatEther(settlement.client) }} ETH ·
         {{ t('work.roles.freelancer') }} {{ formatEther(settlement.freelancer) }} ETH
@@ -65,7 +69,8 @@ article {
   border-top: 1px solid var(--td-component-border);
   padding-block: 16px;
 }
-code {
+summary {
+  cursor: pointer;
   color: var(--td-text-color-secondary);
   font-size: 12px;
 }

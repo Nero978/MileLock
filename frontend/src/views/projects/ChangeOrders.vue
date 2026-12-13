@@ -1,13 +1,9 @@
 <script setup>
 import { formatEther } from 'ethers'
-import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { dateFromUnixSeconds } from '@/utils/dateTime.js'
 import { states } from '@/contracts/milelock.js'
-import { emptyTerms } from '@/utils/terms.js'
 import TermDetails from './TermDetails.vue'
 import WalletAddress from '@/components/common/WalletAddress.vue'
-import TermsFields from './TermsFields.vue'
 
 const props = defineProps({
   project: { type: Object, required: true },
@@ -18,29 +14,8 @@ const props = defineProps({
   busy: Boolean,
   activeAction: { type: String, default: null },
 })
-const emit = defineEmits(['execute', 'save-terms'])
+const emit = defineEmits(['execute', 'apply'])
 const { t } = useI18n({ useScope: 'global' })
-const showForm = ref(false)
-const terms = ref(emptyTerms())
-
-function proposalForm() {
-  if (!showForm.value) {
-    terms.value = {
-      ...emptyTerms(),
-      amount: formatEther(props.milestone.amount),
-      dueAt: dateFromUnixSeconds(props.milestone.dueAt),
-      ...props.records.current.fields,
-      reason: '',
-    }
-  }
-  showForm.value = !showForm.value
-}
-
-function propose({ validateResult }) {
-  if (props.busy || validateResult !== true) return
-  emit('save-terms', terms.value)
-}
-
 function current(proposal) {
   return (
     !proposal.applied &&
@@ -69,37 +44,7 @@ function topUp(proposal) {
 
 <template>
   <section :aria-label="t('work.changeOrders')">
-    <template v-if="enabled">
-      <t-button
-        variant="text"
-        theme="primary"
-        :disabled="busy"
-        :aria-expanded="showForm"
-        @click="proposalForm"
-      >
-        <template #icon><CloseIcon v-if="showForm" /><AddIcon v-else /></template>
-        {{ t(showForm ? 'work.close' : 'work.propose') }}
-      </t-button>
-      <t-form
-        v-if="showForm"
-        :disabled="busy"
-        class="workspace-form"
-        label-align="top"
-        :data="terms"
-        @submit="propose"
-      >
-        <TermsFields v-model="terms" change />
-
-        <t-button :loading="activeAction === 'change_order'" type="submit" :disabled="busy">{{
-          t('work.propose')
-        }}</t-button>
-      </t-form>
-    </template>
-    <t-empty
-      v-if="!milestone.proposals.length && !showForm"
-      size="small"
-      :title="t('work.noChanges')"
-    />
+    <t-empty v-if="!milestone.proposals.length" size="small" :title="t('work.noChanges')" />
     <ul v-if="milestone.proposals.length" class="proposal-list">
       <li v-for="proposal in milestone.proposals" :key="String(proposal.id)">
         <strong class="numeric">{{ t('work.proposalNumber', { id: String(proposal.id) }) }}</strong>
@@ -149,15 +94,8 @@ function topUp(proposal) {
           </t-button>
           <t-button
             v-if="role === 'client' && proposal.clientApproved && proposal.freelancerApproved"
-            :loading="activeAction === 'apply:' + proposal.id"
             :disabled="busy"
-            @click="
-              emit(
-                'execute',
-                ({ changes }) => changes.applyChange(proposal.id, { value: topUp(proposal) }),
-                { action: 'apply:' + proposal.id },
-              )
-            "
+            @click="emit('apply', proposal, topUp(proposal))"
           >
             {{
               topUp(proposal) > 0n

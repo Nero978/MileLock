@@ -1,4 +1,6 @@
 <script setup>
+import HashValue from '@/components/common/HashValue.vue'
+import ExplorerLink from '@/components/common/ExplorerLink.vue'
 import { computed, h, ref } from 'vue'
 import { formatEther } from 'ethers'
 import { useI18n } from 'vue-i18n'
@@ -9,7 +11,6 @@ import {
   FileAddIcon,
   FileExportIcon,
   FileSearchIcon,
-  JumpIcon,
   RefreshIcon,
   RollbackIcon,
   WalletIcon,
@@ -18,7 +19,7 @@ import { useSidebarStore } from '@/stores/sidebar.js'
 import { useProjectTimeline } from '@/composables/useProjectTimeline.js'
 import { getProjectTimeline } from '@/api/projects.js'
 import UserIdentity from '@/components/common/UserIdentity.vue'
-import { chainId, explorer } from '@/contracts/milelock.js'
+import { chainId } from '@/contracts/milelock.js'
 import { formatUnixSeconds } from '@/utils/dateTime.js'
 
 const emit = defineEmits(['open-milestone'])
@@ -258,20 +259,13 @@ function safeLink(value) {
                   <span v-else class="original">{{ entry.content.fields[field] }}</span>
                 </t-descriptions-item>
                 <t-descriptions-item v-if="entry.details.digest" :label="t('timeline.digest')"
-                  ><code>{{ entry.details.digest }}</code></t-descriptions-item
-                >
+                  ><HashValue :value="entry.details.digest"
+                /></t-descriptions-item>
               </t-descriptions>
             </t-collapse-panel>
           </t-collapse>
           <footer>
-            <t-link
-              theme="primary"
-              :href="explorer + '/tx/' + entry.tx_hash"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {{ t('ui.explore') }}<template #suffixIcon><JumpIcon /></template>
-            </t-link>
+            <ExplorerLink :value="entry.tx_hash"></ExplorerLink>
           </footer>
         </article>
       </t-timeline-item>

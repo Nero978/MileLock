@@ -1,4 +1,11 @@
 <script setup>
+import { milestoneActions } from '@/utils/milestoneActions.js'
+import { dialogLock } from '@/composables/useSubmission.js'
+import { dateFromUnixSeconds, formatUnixSeconds } from '@/utils/dateTime.js'
+import { toAmount } from '@/utils/inputs.js'
+import ExplorerLink from '@/components/common/ExplorerLink.vue'
+import HashValue from '@/components/common/HashValue.vue'
+import TermsFields from './TermsFields.vue'
 import { BrowserProvider, ZeroHash, formatEther } from 'ethers'
 import { computed, reactive, shallowRef, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -9,17 +16,16 @@ import {
   FileSearchIcon,
   CheckCircleIcon,
   ErrorCircleIcon,
-  JumpIcon,
 } from 'tdesign-icons-vue-next'
 import { useSidebarStore } from '@/stores/sidebar.js'
 import ChangeOrders from './ChangeOrders.vue'
 import ActivityHistory from './ActivityHistory.vue'
 import { activityHistory } from '@/utils/activity.js'
 import { listActivity } from '@/api/content.js'
-import { resolveTerms } from '@/utils/terms.js'
+import { emptyTerms, resolveTerms } from '@/utils/terms.js'
 import { useDapp } from '@/composables/useDapp.js'
 import TermDetails from './TermDetails.vue'
-import { chainId, explorer, readSettlement, states } from '@/contracts/milelock.js'
+import { chainId, readSettlement, states } from '@/contracts/milelock.js'
 
 const tab = defineModel('tab', { type: String, required: true })
 const props = defineProps({
@@ -30,18 +36,13 @@ const props = defineProps({
   accepted: Boolean,
   enabled: Boolean,
   busy: Boolean,
+  status: { type: String, default: '' },
   activeAction: { type: String, default: null },
 })
 const emit = defineEmits(['execute', 'save-terms', 'save-activity'])
-const { t } = useI18n({ useScope: 'global' })
+const { t, locale } = useI18n({ useScope: 'global' })
 const { deployment, account, wallet } = useDapp()
 const sidebar = useSidebarStore()
-const explorerUrl = computed(() =>
-  props.termsData?.creationHash
-    ? explorer + '/tx/' + props.termsData.creationHash
-    : explorer + '/address/' + deployment.value.contracts.ProjectRegistry + '#readContract',
-)
-
 const activity = shallowRef([])
 const settlement = shallowRef(null)
 const history = computed(() => activityHistory(activity.value, props.milestone.deliveryHash))
@@ -102,11 +103,18 @@ watch(
   },
   { immediate: true },
 )
+const selected = ref('')
+const formRef = ref(null)
+const proposal = shallowRef(null)
+const terms = ref(emptyTerms())
+const share = ref(null)
 const delivery = reactive({ summary: '', links: '' })
 const evidence = reactive({ summary: '', links: '' })
 const rework = reactive({ summary: '' })
 const award = reactive({ amount: '', summary: '' })
 watch([() => props.milestone, account, () => props.enabled], () => {
+  selected.value = ''
+  share.value = null
   for (const form of [delivery, evidence, rework, award])
     for (const key of Object.keys(form)) form[key] = ''
 })
@@ -120,33 +128,110 @@ const steps = computed(() => [
     : { state: states.submitted, icon: FileSearchIcon },
   { state: states.settled, icon: CheckCircleIcon },
 ])
-const participant = computed(() => ['client', 'freelancer'].includes(props.role))
 const alreadyDelivered = computed(() => props.milestone.deliveryHash !== ZeroHash)
 const canDispute = computed(
-  () =>
-    participant.value &&
-    alreadyDelivered.value &&
-    [states.submitted, states.funded].includes(state.value),
+  () => alreadyDelivered.value && [states.submitted, states.funded].includes(state.value),
 )
-const canChange = computed(
-  () =>
-    participant.value &&
-    !alreadyDelivered.value &&
-    [states.open, states.funded].includes(state.value),
+const forms = { delivery, rework, evidence, ruling: award }
+const labels = computed(() => ({
+  fund: t('work.fund', { amount: formatEther(props.milestone.amount) }),
+  delivery: t('work.submit'),
+  approval: t('work.approve'),
+  rework: t('work.rework'),
+  evidence: t(canDispute.value ? 'work.openDispute' : 'work.submitEvidence'),
+  ruling: t('work.rule'),
+  change_order: t('work.propose'),
+  apply: t('work.applyChange'),
+}))
+const actions = computed(() =>
+  milestoneActions(
+    tab.value,
+    props.role,
+    props.milestone,
+    props.enabled && props.accepted && !loading.value,
+  ).map((id) => ({ id, label: labels.value[id], secondary: id === 'rework' })),
+)
+const dialogOpen = computed(() => Boolean(selected.value))
+const form = computed(() => forms[selected.value])
+const payout = computed(() =>
+  selected.value === 'approval' ? props.milestone.balance : share.value,
+)
+const payment = computed(() =>
+  selected.value === 'fund'
+    ? props.milestone.amount
+    : selected.value === 'apply'
+      ? proposal.value?.amount
+      : null,
+)
+const grouped = computed(() =>
+  [
+    { title: t('activity.history'), tab: 'delivery', kinds: ['delivery', 'rework', 'approval'] },
+    { title: t('detail.evidence'), tab: 'disputes', kinds: ['evidence'] },
+    { title: t('detail.ruling'), tab: 'disputes', kinds: ['ruling'] },
+  ]
+    .filter((group) => group.tab === tab.value)
+    .map((group) => ({
+      ...group,
+      entries: history.value.entries.filter((entry) => group.kinds.includes(entry.kind)),
+    })),
 )
 
-function escrowAction(method, ...args) {
-  emit('execute', ({ escrow }) => escrow[method](props.milestone.id, ...args), { action: method })
+function open(id) {
+  if (props.busy || !actions.value.some((action) => action.id === id)) return
+  if (id === 'change_order')
+    terms.value = {
+      ...emptyTerms(),
+      amount: formatEther(props.milestone.amount),
+      dueAt: dateFromUnixSeconds(props.milestone.dueAt),
+      ...records.value.current.fields,
+      reason: '',
+    }
+  share.value = null
+  selected.value = id
 }
-
-function publish(kind, form, { validateResult }) {
-  if (!props.busy && validateResult === true)
-    emit('save-activity', kind, form, props.milestone, canDispute.value)
+function reviewChange(record, amount) {
+  if (props.busy) return
+  proposal.value = { id: record.id, amount }
+  selected.value = 'apply'
 }
+function close() {
+  if (props.busy) return
+  selected.value = ''
+  share.value = null
+}
+function submit({ validateResult }) {
+  if (props.busy || validateResult !== true || share.value !== null) return
+  if (selected.value === 'change_order') emit('save-terms', terms.value, props.milestone)
+  else if (selected.value === 'ruling') {
+    try {
+      share.value = toAmount(award.amount, 0n, props.milestone.balance)
+    } catch (error) {
+      MessagePlugin.warning(t(error.message))
+    }
+  } else if (form.value)
+    emit('save-activity', selected.value, form.value, props.milestone, canDispute.value)
+}
+function confirm() {
+  if (props.busy || !selected.value) return
+  const { id, version, amount } = props.milestone
+  if (selected.value === 'fund')
+    emit('execute', ({ escrow }) => escrow.fund(id, version, { value: amount }), { action: 'fund' })
+  else if (selected.value === 'apply') {
+    const change = proposal.value
+    emit('execute', ({ changes }) => changes.applyChange(change.id, { value: change.amount }), {
+      action: 'apply:' + change.id,
+    })
+  } else if (selected.value === 'approval') emit('save-activity', 'approval', {}, props.milestone)
+  else if (selected.value === 'ruling' && share.value !== null)
+    emit('save-activity', 'ruling', award, props.milestone)
+  else formRef.value?.submit()
+}
+defineExpose({ actions, open, dialogOpen })
 </script>
 
 <template>
   <section class="milestone-detail">
+    <h3 v-if="records.name">{{ records.name }}</h3>
     <div class="milestone-summary">
       <t-tag
         :theme="
@@ -156,22 +241,57 @@ function publish(kind, form, { validateResult }) {
         >{{ t('work.states.' + state) }}</t-tag
       >
       <span class="numeric">{{ t('work.version', { version: String(milestone.version) }) }}</span>
-      <t-link
-        class="explorer-link"
-        theme="primary"
-        :disabled="termsLoading"
-        :href="termsLoading ? undefined : explorerUrl"
-        target="_blank"
-        rel="noopener noreferrer"
-        :title="
-          termsLoading
-            ? t('ui.loading')
-            : t(termsData?.creationHash ? 'ui.creationTx' : 'deployment.contracts.ProjectRegistry')
-        "
-      >
-        {{ t('ui.explore') }}<template #suffixIcon><JumpIcon /></template>
-      </t-link>
     </div>
+    <dl class="metrics">
+      <div>
+        <dt>{{ t('work.amount') }}</dt>
+        <dd>{{ formatEther(milestone.amount) }} ETH</dd>
+      </div>
+      <div>
+        <dt>{{ t('work.held') }}</dt>
+        <dd>{{ formatEther(milestone.balance) }} ETH</dd>
+      </div>
+      <div>
+        <dt>{{ t('work.deadline') }}</dt>
+        <dd>{{ formatUnixSeconds(milestone.dueAt, locale) }}</dd>
+      </div>
+    </dl>
+    <section v-if="state === states.settled && !activityLoading && enabled && role !== 'viewer'">
+      <h3>{{ t('detail.allocation') }}</h3>
+      <dl v-if="settlement" class="metrics">
+        <div>
+          <dt>{{ t('work.roles.client') }}</dt>
+          <dd>{{ formatEther(settlement.client) }} ETH</dd>
+        </div>
+        <div>
+          <dt>{{ t('work.roles.freelancer') }}</dt>
+          <dd>{{ formatEther(settlement.freelancer) }} ETH</dd>
+        </div>
+      </dl>
+      <t-alert v-else theme="warning" :message="t('activity.settlementUnavailable')" />
+    </section>
+    <details class="verification">
+      <summary>{{ t('detail.verification') }}</summary>
+      <p>{{ t('work.scopeHash') }}</p>
+      <HashValue :value="milestone.scopeHash" />
+      <template v-if="alreadyDelivered"
+        ><p>{{ t('work.deliveryHash') }}</p>
+        <HashValue :value="milestone.deliveryHash"
+      /></template>
+      <template v-if="termsData?.creationHash"
+        ><HashValue :value="termsData.creationHash" /><ExplorerLink
+          :value="termsData.creationHash"
+          >{{ t('ui.creationTx') }}</ExplorerLink
+        ></template
+      >
+      <ExplorerLink
+        v-else-if="deployment && !termsLoading"
+        address
+        read-contract
+        :value="deployment.contracts.ProjectRegistry"
+        >{{ t('deployment.contracts.ProjectRegistry') }}</ExplorerLink
+      >
+    </details>
     <t-tabs v-model="tab" class="milestone-tabs">
       <t-tab-panel :disabled="busy" value="terms" :label="t('ui.termDetails')" />
       <t-tab-panel :disabled="busy" value="delivery" :label="t('ui.deliveryReview')" />
@@ -209,11 +329,11 @@ function publish(kind, form, { validateResult }) {
     />
     <template v-if="tab === 'disputes' && !loading">
       <h3>{{ t('terms.current') }}</h3>
-      <TermDetails :record="records.current" :name="records.name" />
+      <TermDetails compact :record="records.current" />
     </template>
     <template v-if="tab === 'terms' && !loading">
       <h3>{{ t('terms.current') }}</h3>
-      <TermDetails :record="records.current" :name="records.name" />
+      <TermDetails compact :record="records.current" />
       <t-collapse v-if="milestone.version > 1n">
         <t-collapse-panel :header="t('terms.history')" value="history">
           <t-paragraph v-if="BigInt(records.history.length) < milestone.version - 1n">{{
@@ -223,177 +343,45 @@ function publish(kind, form, { validateResult }) {
             <h4>{{ t('work.version', { version: String(record.version) }) }}</h4>
             <TermDetails :record="record" :name="records.name" /></div></t-collapse-panel
       ></t-collapse>
-      <dl class="detail-grid">
-        <dt>{{ t('work.held') }}</dt>
-        <dd class="numeric eth-amount">{{ formatEther(milestone.balance) }} ETH</dd>
-      </dl></template
-    >
-
-    <dl v-if="tab === 'delivery' && alreadyDelivered" class="detail-grid">
-      <dt>{{ t('work.deliveryHash') }}</dt>
-      <dd class="wallet-address">{{ milestone.deliveryHash }}</dd>
-    </dl>
-    <template
-      v-if="(tab === 'delivery' || tab === 'disputes') && !loading && enabled && role !== 'viewer'"
-    >
+    </template>
+    <template v-if="!loading && (tab === 'delivery' || tab === 'disputes')">
       <t-alert v-if="activityFailed" theme="warning" :message="t('activity.unavailable')" />
-      <ActivityHistory v-else :entries="history.entries" :settlement="settlement" />
-    </template>
-    <template v-if="tab === 'terms' && enabled && accepted && !loading">
-      <div v-if="role === 'client' && state === states.open" class="workspace-actions">
-        <t-button
-          :loading="activeAction === 'fund'"
-          :disabled="busy"
-          @click="escrowAction('fund', milestone.version, { value: milestone.amount })"
-        >
-          {{ t('work.fund', { amount: formatEther(milestone.amount) }) }}
-        </t-button>
-      </div>
-    </template>
-    <template v-if="tab === 'delivery' && !loading">
-      <t-empty
-        v-if="
-          !alreadyDelivered &&
-          !history.entries.length &&
-          !activityFailed &&
-          !(enabled && accepted && role === 'freelancer' && state === states.funded)
-        "
-        size="small"
-        :title="t('ui.noDelivery')"
-      />
-    </template>
-    <template v-if="tab === 'delivery' && enabled && accepted && !loading">
-      <t-form
-        v-if="role === 'freelancer' && state === states.funded"
-        :disabled="busy"
-        class="workspace-form"
-        label-align="top"
-        :data="delivery"
-        @submit="publish('delivery', delivery, $event)"
-      >
-        <t-form-item :label="t('activity.delivery')" name="summary" :rules="requiredRule">
-          <t-textarea
-            v-model="delivery.summary"
-            :autosize="{ minRows: 2, maxRows: 6 }"
-            maxlength="4000"
-          />
-        </t-form-item>
-        <t-form-item :label="t('terms.links')" name="links"
-          ><t-textarea
-            v-model="delivery.links"
-            maxlength="2000"
-            :autosize="{ minRows: 1, maxRows: 4 }"
-        /></t-form-item>
-        <t-button :loading="activeAction === 'delivery'" type="submit" :disabled="busy">{{
-          t('work.submit')
-        }}</t-button>
-      </t-form>
-      <template v-if="role === 'client' && state === states.submitted && !loading">
-        <t-alert
-          :theme="history.current ? 'info' : 'warning'"
-          :message="
-            history.current
-              ? t('activity.review', { version: history.current.version })
-              : t('activity.legacy')
-          "
+      <template v-else>
+        <ActivityHistory
+          v-for="group in grouped"
+          :key="group.title"
+          :title="group.title"
+          :entries="group.entries"
+          :settlement="settlement"
         />
-        <t-button
-          :loading="activeAction === 'approval'"
-          :disabled="busy"
-          @click="emit('save-activity', 'approval', {}, milestone)"
-          >{{ t('work.approve') }}</t-button
-        >
-        <t-form
-          :disabled="busy"
-          class="workspace-form"
-          label-align="top"
-          :data="rework"
-          @submit="publish('rework', rework, $event)"
-        >
-          <t-form-item :label="t('activity.rework')" name="summary" :rules="requiredRule"
-            ><t-textarea v-model="rework.summary" maxlength="4000"
-          /></t-form-item>
-          <t-button
-            :loading="activeAction === 'rework'"
-            type="submit"
-            variant="outline"
-            :disabled="busy"
-            >{{ t('work.rework') }}</t-button
-          >
-        </t-form>
+        <t-alert
+          v-if="
+            tab === 'delivery' &&
+            alreadyDelivered &&
+            !history.current &&
+            !(role === 'client' && state === states.submitted)
+          "
+          theme="warning"
+          :message="t('detail.missingDelivery')"
+        />
+        <t-empty
+          v-if="
+            !(tab === 'delivery' && alreadyDelivered) &&
+            !grouped.some((group) => group.entries.length)
+          "
+          size="small"
+          :title="t(tab === 'delivery' ? 'ui.noDelivery' : 'ui.noDispute')"
+        />
       </template>
-    </template>
-    <template v-if="tab === 'disputes' && !loading">
-      <t-empty
-        v-if="
-          !enabled ||
-          !accepted ||
-          !(
-            canDispute ||
-            (participant && state === states.disputed) ||
-            (role === 'arbitrator' && state === states.disputed)
-          )
+      <t-alert
+        v-if="tab === 'delivery' && role === 'client' && state === states.submitted"
+        :theme="history.current ? 'info' : 'warning'"
+        :message="
+          history.current
+            ? t('activity.review', { version: history.current.version })
+            : t('activity.legacy')
         "
-        size="small"
-        :title="t('ui.noDispute')"
       />
-      <t-form
-        v-else-if="canDispute || (participant && state === states.disputed)"
-        :disabled="busy"
-        class="workspace-form"
-        label-align="top"
-        :data="evidence"
-        @submit="publish('evidence', evidence, $event)"
-      >
-        <t-form-item :label="t('activity.evidence')" name="summary" :rules="requiredRule">
-          <t-textarea
-            v-model="evidence.summary"
-            :autosize="{ minRows: 2, maxRows: 6 }"
-            maxlength="4000"
-          />
-        </t-form-item>
-        <t-form-item :label="t('terms.links')" name="links"
-          ><t-textarea
-            v-model="evidence.links"
-            maxlength="2000"
-            :autosize="{ minRows: 1, maxRows: 4 }"
-        /></t-form-item>
-        <t-button
-          :loading="activeAction === 'evidence'"
-          type="submit"
-          variant="outline"
-          :disabled="busy"
-        >
-          {{ t(canDispute ? 'work.openDispute' : 'work.submitEvidence') }}
-        </t-button>
-      </t-form>
-      <t-form
-        v-else
-        :disabled="busy"
-        class="workspace-form"
-        label-align="top"
-        :data="award"
-        @submit="publish('ruling', award, $event)"
-      >
-        <t-form-item
-          :label="t('work.freelancerShare', { amount: formatEther(milestone.balance) })"
-          name="amount"
-          :rules="requiredRule"
-        >
-          <t-input
-            v-model="award.amount"
-            maxlength="80"
-            :input-props="{ inputmode: 'decimal' }"
-            placeholder="0.01"
-          />
-        </t-form-item>
-        <t-form-item :label="t('activity.ruling')" name="summary" :rules="requiredRule"
-          ><t-textarea v-model="award.summary" maxlength="4000"
-        /></t-form-item>
-        <t-button :loading="activeAction === 'ruling'" type="submit" :disabled="busy">{{
-          t('work.rule')
-        }}</t-button>
-      </t-form>
     </template>
     <ChangeOrders
       v-if="tab === 'changes' && !loading"
@@ -401,15 +389,94 @@ function publish(kind, form, { validateResult }) {
       :project="project"
       :milestone="milestone"
       :role="role"
-      :enabled="enabled && accepted && canChange"
+      :enabled="actions.length > 0"
       :busy="busy"
       :active-action="activeAction"
-      @save-terms="emit('save-terms', $event, milestone)"
+      @apply="reviewChange"
       @execute="(operation, options) => emit('execute', operation, options)"
     />
+    <t-dialog
+      v-bind="dialogLock(busy)"
+      :visible="dialogOpen"
+      :cancel-btn="busy ? null : t('dashboard.cancel')"
+      :header="labels[selected] || ''"
+      width="min(520px,94vw)"
+      :confirm-btn="{
+        content: t(selected === 'ruling' && share === null ? 'detail.review' : 'detail.confirm'),
+        loading: busy,
+      }"
+      @close="close"
+      @confirm="confirm"
+    >
+      <t-alert v-if="busy && status" theme="info" :message="status" />
+      <t-form
+        v-if="selected === 'change_order'"
+        ref="formRef"
+        :disabled="busy"
+        label-align="top"
+        :data="terms"
+        @submit="submit"
+        ><TermsFields v-model="terms" change
+      /></t-form>
+      <t-form
+        v-else-if="form && share === null"
+        ref="formRef"
+        :disabled="busy"
+        label-align="top"
+        :data="form"
+        @submit="submit"
+      >
+        <t-form-item
+          v-if="selected === 'ruling'"
+          :label="t('work.freelancerShare', { amount: formatEther(milestone.balance) })"
+          name="amount"
+          :rules="requiredRule"
+          ><t-input v-model="form.amount" maxlength="80" :input-props="{ inputmode: 'decimal' }"
+        /></t-form-item>
+        <t-form-item :label="t('activity.' + selected)" name="summary" :rules="requiredRule"
+          ><t-textarea
+            v-model="form.summary"
+            :autosize="{ minRows: 3, maxRows: 6 }"
+            maxlength="4000"
+        /></t-form-item>
+        <t-form-item
+          v-if="selected === 'delivery' || selected === 'evidence'"
+          :label="t('terms.links')"
+          name="links"
+          ><t-textarea v-model="form.links" maxlength="2000"
+        /></t-form-item>
+      </t-form>
+      <template v-else-if="dialogOpen">
+        <strong class="reason">{{
+          records.name || t('work.milestoneNumber', { id: String(milestone.id) })
+        }}</strong>
+        <p v-if="selected === 'apply'">
+          {{ t('work.proposalNumber', { id: String(proposal.id) }) }}
+        </p>
+        <p v-if="payment !== null">
+          {{ t(selected === 'apply' ? 'terms.topUp' : 'work.amount') }} ·
+          {{ formatEther(payment) }} ETH
+        </p>
+        <template v-if="payout !== null">
+          <p>{{ t('work.roles.client') }} · {{ formatEther(milestone.balance - payout) }} ETH</p>
+          <p>{{ t('work.roles.freelancer') }} · {{ formatEther(payout) }} ETH</p>
+          <HashValue v-if="selected === 'approval'" :value="milestone.deliveryHash" />
+          <template v-else
+            ><p class="reason">{{ award.summary }}</p>
+            <t-button variant="text" :disabled="busy" @click="share = null">{{
+              t('ui.edit')
+            }}</t-button></template
+          >
+        </template>
+        <t-alert
+          v-if="(payment !== null && payment > 0n) || payout !== null"
+          theme="warning"
+          :message="t('detail.transfer')"
+        />
+      </template>
+    </t-dialog>
   </section>
 </template>
-
 <style scoped>
 .milestone-tabs {
   margin-block: 16px;
@@ -443,38 +510,50 @@ function publish(kind, form, { validateResult }) {
 .progress :deep(.t-steps-item--process .t-steps-item__title) {
   color: var(--td-brand-color);
 }
-.explorer-link {
-  margin-inline-start: auto;
-}
+
 .milestone-detail h3 {
   font-size: 16px;
   margin: 8px 0 12px;
-}
-.detail-grid {
-  padding: 14px 16px;
-  background: var(--td-bg-color-secondarycontainer);
-  border-radius: var(--td-radius-medium);
-}
-.detail-grid .eth-amount {
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--td-brand-color);
+  overflow-wrap: anywhere;
 }
 .milestone-summary {
   display: flex;
   align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
-  gap: 0.75rem;
 }
-.detail-grid dd {
-  margin: 0 0 0.5rem;
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+  gap: 12px;
+  padding: 14px;
+  background: var(--td-bg-color-secondarycontainer);
+  border-radius: var(--td-radius-medium);
 }
-.detail-grid dt {
-  font-weight: 650;
+.metrics dt {
+  color: var(--td-text-color-secondary);
+  font-size: 12px;
 }
-
-.wallet-address {
+.metrics dd {
+  margin: 4px 0 0;
+  font-weight: 600;
   overflow-wrap: anywhere;
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .metrics > div:last-child:nth-child(3) {
+    grid-column: 1/-1;
+  }
+}
+.verification summary {
+  cursor: pointer;
+  color: var(--td-brand-color);
+}
+.verification p {
+  margin: 8px 0 2px;
+}
+.reason {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 </style>

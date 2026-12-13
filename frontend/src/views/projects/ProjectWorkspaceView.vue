@@ -1,4 +1,6 @@
 <script setup>
+import { projectTabs, tabQuery } from '@/utils/projectTabs.js'
+import ExplorerLink from '@/components/common/ExplorerLink.vue'
 import { useSubmission, dialogLock } from '@/composables/useSubmission.js'
 import {
   broadcast,
@@ -25,7 +27,7 @@ import { sessionUser } from '@/api/session.js'
 import {
   chainId,
   createdProjectId,
-  explorer,
+  explorerUrl,
   getContracts,
   projectIdOf,
   readProject,
@@ -66,25 +68,19 @@ const canViewProfile = computed(() => walletMatchesSession.value && role.value !
 const canEditProfile = computed(
   () => role.value === 'client' && walletMatchesSession.value && Boolean(sessionUser.value),
 )
-const tab = ref('overview')
-watch(canViewProfile, (allowed) => {
-  if (allowed && route.query.tab === 'timeline') tab.value = 'timeline'
-  if (!allowed && tab.value === 'timeline') tab.value = 'overview'
-})
-const milestoneTab = ref('terms')
-watch(
-  [projectId, () => route.query.milestone, () => route.query.tab],
-  ([, id, section]) => {
-    tab.value =
-      section === 'timeline' && canViewProfile.value
-        ? 'timeline'
-        : id || section === 'milestones'
-          ? 'milestones'
-          : 'overview'
-    milestoneTab.value = ['delivery', 'changes', 'disputes'].includes(section) ? section : 'terms'
+const detail = ref(null)
+const selection = computed(() => projectTabs(route.query, canViewProfile.value))
+const tab = computed(() => selection.value.project)
+const milestoneTab = computed({
+  get: () => selection.value.milestone,
+  set: (section) => {
+    if (!busy.value && route.query.milestone)
+      router.replace({ query: tabQuery(route.query, tab.value, route.query.milestone, section) })
   },
-  { immediate: true },
-)
+})
+function changeTab(section) {
+  if (!profileSaving.value && !busy.value) router.replace({ query: tabQuery(route.query, section) })
+}
 const activeMilestone = computed(() =>
   project.value?.milestones.find(({ id }) => String(id) === route.query.milestone),
 )
@@ -151,10 +147,10 @@ async function openDetails(id) {
       return
     }
   }
-  return router.replace({ query: { ...route.query, milestone: String(id), tab: tab.value } })
+  return router.replace({ query: tabQuery(route.query, tab.value, id) })
 }
 function closeDetails() {
-  return router.replace({ query: { ...route.query, milestone: undefined, tab: tab.value } })
+  return router.replace({ query: tabQuery(route.query, tab.value) })
 }
 const newProject = reactive({ freelancer: '', arbitrator: '' })
 const terms = ref(emptyTerms())
@@ -396,7 +392,7 @@ function projectAction({ value }) {
   if (value === 'refresh') return refresh()
   if (value === 'explore')
     return window.open(
-      explorer + '/address/' + deployment.value.contracts.ProjectRegistry + '#readContract',
+      explorerUrl(deployment.value.contracts.ProjectRegistry, true, true),
       '_blank',
       'noopener,noreferrer',
     )
@@ -723,15 +719,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
         <template #message>
           <div class="transaction-status">
             <span>{{ t(transaction.key) }}</span>
-            <t-link
-              theme="primary"
-              :href="explorer + '/tx/' + transaction.hash"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {{ t('ui.explore') }}
-              <template #suffixIcon><JumpIcon /></template>
-            </t-link>
+            <ExplorerLink :value="transaction.hash"></ExplorerLink>
           </div>
         </template>
       </t-alert>
@@ -884,7 +872,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
               :lookup="false"
             />
           </div>
-          <t-tabs :value="tab" class="project-tabs" @change="!profileSaving && (tab = $event)">
+          <t-tabs :value="tab" class="project-tabs" @change="changeTab">
             <t-tab-panel value="overview" :label="t('ui.overview')" />
             <t-tab-panel value="milestones" :label="t('work.milestones')" />
             <t-tab-panel v-if="canViewProfile" value="timeline" :label="t('timeline.title')" />
@@ -1094,13 +1082,12 @@ function saveTerms(form, milestone, promptMilestone = false) {
           v-if="project"
           :visible="Boolean(activeMilestone)"
           :close-btn="!busy"
-          :close-on-overlay-click="!busy"
-          :close-on-esc-keydown="!busy"
+          :close-on-esc-keydown="!busy && !detail?.dialogOpen"
           placement="right"
           size="min(760px, 100vw)"
-          :footer="false"
+          :close-on-overlay-click="!busy && !detail?.dialogOpen"
           destroy-on-close
-          @close="!busy && closeDetails()"
+          @close="!busy && !detail?.dialogOpen && closeDetails()"
         >
           <template #header>
             <span v-if="activeMilestone" class="numeric">{{
@@ -1108,11 +1095,17 @@ function saveTerms(form, milestone, promptMilestone = false) {
             }}</span>
           </template>
           <div class="workspace-layout">
-            <t-alert v-if="busy" theme="info" :message="t(transaction.key)" />
+            <t-alert
+              v-if="busy && !detail?.dialogOpen"
+              theme="info"
+              :message="t(transaction.key)"
+            />
             <MilestoneActions
               v-if="activeMilestone"
+              ref="detail"
               :key="String(project.id) + ':' + String(activeMilestone.id)"
               v-model:tab="milestoneTab"
+              :status="busy ? t(transaction.key) : ''"
               :milestone="activeMilestone"
               :terms-data="milestoneTerms.get(activeMilestone.id)"
               :role="role"
@@ -1126,6 +1119,21 @@ function saveTerms(form, milestone, promptMilestone = false) {
               @execute="execute"
             />
           </div>
+          <template #footer>
+            <div class="detail-actions">
+              <t-button variant="outline" :disabled="busy" @click="closeDetails">{{
+                t('detail.close')
+              }}</t-button>
+              <t-button
+                v-for="action in detail?.actions"
+                :key="action.id"
+                :variant="action.secondary ? 'outline' : 'base'"
+                :disabled="busy"
+                @click="detail.open(action.id)"
+                >{{ action.label }}</t-button
+              >
+            </div>
+          </template>
         </t-drawer>
       </template>
     </div>
@@ -1133,6 +1141,24 @@ function saveTerms(form, milestone, promptMilestone = false) {
 </template>
 
 <style scoped>
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.detail-actions :deep(.t-button) {
+  margin: 0;
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.detail-actions :deep(.t-button__text) {
+  white-space: normal;
+}
+
 .create-project-card {
   width: 100%;
   max-width: 72rem;

@@ -1,4 +1,18 @@
 export default {
+  detail: {
+    verification: '鏈上驗證',
+    copy: '複製雜湊',
+    copied: '雜湊已複製',
+    manual: '請選取完整雜湊手動複製。',
+    allocation: '最終分帳',
+    transfer: '確認資金移轉',
+    close: '關閉',
+    missingDelivery: '鏈上已有交付紀錄，暫未取得原文。',
+    review: '核對分帳',
+    confirm: '確認',
+    evidence: '爭議證據',
+    ruling: '裁決結果',
+  },
   projectStatus: {
     pending: '待接受',
     in_progress: '進行中',
@@ -73,7 +87,7 @@ export default {
   },
   activity: {
     settlementUnavailable: '暫時無法從鏈上核對結算金額。',
-    history: '交付與爭議紀錄',
+    history: '交付紀錄',
     delivery: '交付說明',
     evidence: '證據說明',
     rework: '返工意見',
@@ -200,7 +214,7 @@ export default {
     notice: '請核對錢包地址，再用客戶錢包簽署 Sepolia 交易。',
     overview: '專案概覽',
     disputes: '爭議處理',
-    noDispute: '目前里程碑暫無可執行的爭議操作。',
+    noDispute: '暫無爭議證據或裁決紀錄。',
     selected: '已選取',
     address: '錢包地址',
     loading: '載入中…',

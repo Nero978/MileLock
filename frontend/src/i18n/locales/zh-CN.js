@@ -1,4 +1,18 @@
 export default {
+  detail: {
+    verification: '链上验证',
+    copy: '复制哈希',
+    copied: '哈希已复制',
+    manual: '请选择完整哈希手动复制。',
+    allocation: '最终分账',
+    transfer: '确认资金转移',
+    close: '关闭',
+    missingDelivery: '链上已有交付记录，暂未获取到原文。',
+    review: '核对分账',
+    confirm: '确认',
+    evidence: '争议证据',
+    ruling: '裁决结果',
+  },
   projectStatus: {
     pending: '待接受',
     in_progress: '进行中',
@@ -73,7 +87,7 @@ export default {
   },
   activity: {
     settlementUnavailable: '暂时无法从链上核对结算金额。',
-    history: '交付与争议记录',
+    history: '交付记录',
     delivery: '交付说明',
     evidence: '证据说明',
     rework: '返工意见',
@@ -200,7 +214,7 @@ export default {
     notice: '请核对钱包地址，再用客户钱包签署 Sepolia 交易。',
     overview: '项目概览',
     disputes: '争议处理',
-    noDispute: '当前里程碑暂无可执行的争议操作。',
+    noDispute: '暂无争议证据或裁决记录。',
     selected: '已选择',
     address: '钱包地址',
     loading: '加载中…',

@@ -16,7 +16,7 @@ import { localeOptions } from '@/i18n/index.js'
 import { useDapp } from '@/composables/useDapp.js'
 import { useThemeStore } from '@/stores/theme.js'
 import { shortAddress, copyAddress } from '@/utils/address.js'
-import { explorer } from '@/contracts/milelock.js'
+import { explorerUrl } from '@/contracts/milelock.js'
 import { sessionUser } from '@/api/session.js'
 import { computed, h, ref } from 'vue'
 const { locale, t } = useI18n({ useScope: 'global' })
@@ -64,7 +64,7 @@ function walletAction({ value }) {
   if (value === 'profile') return router.push('/profile')
   if (value === 'copy') return copyAddress(address.value, t)
   if (value === 'explore')
-    return window.open(explorer + '/address/' + address.value, '_blank', 'noopener,noreferrer')
+    return window.open(explorerUrl(address.value, true), '_blank', 'noopener,noreferrer')
   if (value === 'logout') return logout()
 }
 async function logout() {

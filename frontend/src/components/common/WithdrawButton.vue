@@ -1,9 +1,10 @@
 <script setup>
+import ExplorerLink from '@/components/common/ExplorerLink.vue'
 import { dialogLock } from '@/composables/useSubmission.js'
 import { ref, watch } from 'vue'
 import { BrowserProvider, formatEther, isError } from 'ethers'
 import { useI18n } from 'vue-i18n'
-import { chainId, explorer, getContracts } from '@/contracts/milelock.js'
+import { chainId, getContracts } from '@/contracts/milelock.js'
 import { useDapp } from '@/composables/useDapp.js'
 import { hasWithdrawal, waitForWithdrawal } from '@/utils/funds.js'
 
@@ -83,9 +84,7 @@ async function withdraw() {
     <t-button :disabled="!credits || busy" @click="open = true">{{ t('funds.all') }}</t-button>
     <div v-if="status" role="status">
       {{ t(status) }}
-      <a v-if="hash" :href="explorer + '/tx/' + hash" target="_blank" rel="noopener noreferrer">{{
-        t('ui.explore')
-      }}</a>
+      <ExplorerLink v-if="hash" :value="hash"></ExplorerLink>
     </div>
     <t-dialog
       v-bind="dialogLock(busy)"

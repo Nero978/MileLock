@@ -1,8 +1,9 @@
 <script setup>
+import ExplorerLink from '@/components/common/ExplorerLink.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { BrowserProvider, formatEther } from 'ethers'
 import { useI18n } from 'vue-i18n'
-import { RefreshIcon, JumpIcon, ArrowUpIcon, ArrowDownIcon } from 'tdesign-icons-vue-next'
+import { RefreshIcon, ArrowUpIcon, ArrowDownIcon } from 'tdesign-icons-vue-next'
 import { api } from '@/api/client.js'
 import PageHeader from '@/components/common/PageHeader.vue'
 import WalletAddress from '@/components/common/WalletAddress.vue'
@@ -11,7 +12,7 @@ import WithdrawButton from '@/components/common/WithdrawButton.vue'
 import WalletRecoveryDialog from '@/components/common/WalletRecoveryDialog.vue'
 import { useDapp } from '@/composables/useDapp.js'
 import { useFunds } from '@/composables/useFunds.js'
-import { chainId, explorer, getContracts, projectIdOf } from '@/contracts/milelock.js'
+import { chainId, getContracts, projectIdOf } from '@/contracts/milelock.js'
 import { formatUnixSeconds } from '@/utils/dateTime.js'
 import { fundFilters } from '@/utils/funds.js'
 
@@ -250,13 +251,7 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
           <WalletAddress v-else :address="row.account" />
           <div class="amount">
             <b class="numeric">{{ row.kind === 'withdrawal' ? '−' : '+' }}{{ eth(row.amount) }}</b>
-            <a
-              :href="explorer + '/tx/' + row.tx_hash"
-              target="_blank"
-              rel="noopener noreferrer"
-              :title="row.tx_hash"
-              >{{ t('funds.confirmed') }} <JumpIcon
-            /></a>
+            <ExplorerLink :value="row.tx_hash">{{ t('funds.confirmed') }}</ExplorerLink>
           </div>
         </li>
       </ul>
@@ -352,8 +347,7 @@ small,
 .stats span {
   color: var(--td-text-color-secondary);
 }
-small,
-.amount a {
+small {
   display: block;
   margin-top: 4px;
   font-size: 12px;
@@ -380,6 +374,10 @@ li {
   --ink: var(--td-brand-color);
 }
 .amount {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
   text-align: right;
   color: var(--ink);
   font-size: 16px;

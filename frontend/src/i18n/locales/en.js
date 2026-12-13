@@ -1,4 +1,18 @@
 export default {
+  detail: {
+    verification: 'Verification',
+    copy: 'Copy hash',
+    copied: 'Hash copied',
+    manual: 'Select the hash to copy it.',
+    allocation: 'Final allocation',
+    transfer: 'Confirm transfer',
+    close: 'Close',
+    missingDelivery: 'Delivery recorded on-chain. Original unavailable.',
+    review: 'Review allocation',
+    confirm: 'Confirm',
+    evidence: 'Dispute evidence',
+    ruling: 'Ruling',
+  },
   projectStatus: {
     pending: 'Pending acceptance',
     in_progress: 'In progress',
@@ -74,7 +88,7 @@ export default {
   },
   activity: {
     settlementUnavailable: 'Settlement amounts could not be verified on-chain.',
-    history: 'Delivery and dispute history',
+    history: 'Delivery history',
     delivery: 'Delivery description',
     evidence: 'Evidence description',
     rework: 'Rework feedback',
@@ -203,7 +217,7 @@ export default {
     notice: 'Check the addresses, then sign the Sepolia transaction with the client wallet.',
     overview: 'Overview',
     disputes: 'Disputes',
-    noDispute: 'No dispute actions available for this milestone.',
+    noDispute: 'No dispute evidence or ruling recorded.',
     selected: 'Selected',
     address: 'Wallet address',
     loading: 'Loading…',
