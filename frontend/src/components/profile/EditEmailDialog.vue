@@ -1,4 +1,5 @@
 <script setup>
+import { dialogLock } from '@/composables/useSubmission.js'
 import { hexlify, toUtf8Bytes } from 'ethers'
 import { computed, ref, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -39,7 +40,7 @@ watch(email, () => {
   code.value = ''
 })
 async function send() {
-  if (sending.value || saving.value || remaining.value) return
+  if (!visible.value || sending.value || saving.value || remaining.value) return
   const target = email.value
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
     MessagePlugin.warning(t('profile.badEmail'))
@@ -69,7 +70,7 @@ async function send() {
   }
 }
 async function save() {
-  if (!ready.value || saving.value || sending.value) return
+  if (!visible.value || !ready.value || saving.value || sending.value) return
   const { email: target, message } = challenge.value
   saving.value = true
   try {
@@ -110,6 +111,7 @@ async function save() {
 </script>
 <template>
   <t-dialog
+    v-bind="dialogLock(saving || sending)"
     :visible="visible"
     width="min(460px, 92vw)"
     :header="t(verified ? 'profile.change' : 'profile.bind')"

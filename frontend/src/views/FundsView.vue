@@ -78,6 +78,7 @@ function apply() {
     start,
     end,
   )
+  return true
 }
 function reset() {
   form.kind = ''
@@ -103,6 +104,22 @@ const { summary, rows, next, state, through, loading, failed, load } = useFunds(
     return data
   },
 )
+const pendingAction = ref(null)
+watch(
+  loading,
+  (value) => {
+    if (!value) pendingAction.value = null
+  },
+  { flush: 'sync' },
+)
+function submit(action) {
+  if (loading.value || pendingAction.value || !ready.value) return
+  pendingAction.value = action
+  if (action === 'refresh') refresh()
+  else if (action === 'more') void load(next.value)
+  else if (action === 'reset') reset()
+  else if (!apply()) pendingAction.value = null
+}
 function refresh() {
   revision.value++
   void load()
@@ -112,7 +129,11 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
 
 <template>
   <PageHeader :title="t('funds.title')">
-    <t-button variant="outline" :disabled="!ready" :loading="loading" @click="refresh"
+    <t-button
+      variant="outline"
+      :disabled="!ready || loading"
+      :loading="pendingAction === 'refresh'"
+      @click="submit('refresh')"
       ><template #icon><RefreshIcon /></template>{{ t('ui.refresh') }}</t-button
     >
   </PageHeader>
@@ -158,7 +179,7 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
           :label="t('funds.' + key)"
         />
       </t-tabs>
-      <t-form class="filters" :data="form" @submit="apply">
+      <t-form class="filters" :data="form" :disabled="loading" @submit="submit('filter')">
         <template v-if="!history">
           <t-select
             v-model="form.kind"
@@ -184,8 +205,12 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
           :popup-props="{ overlayClassName: 'funds-calendar' }"
         />
         <t-space>
-          <t-button variant="outline" type="submit">{{ t('funds.filter') }}</t-button>
-          <t-button variant="text" @click="reset">{{ t('funds.reset') }}</t-button>
+          <t-button variant="outline" type="submit" :loading="pendingAction === 'filter'">{{
+            t('funds.filter')
+          }}</t-button>
+          <t-button variant="text" :loading="pendingAction === 'reset'" @click="submit('reset')">{{
+            t('funds.reset')
+          }}</t-button>
         </t-space>
       </t-form>
       <div class="note" role="status">
@@ -235,9 +260,15 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
           </div>
         </li>
       </ul>
-      <t-button v-if="next" block variant="text" :loading="loading" @click="load(next)">{{
-        t('timeline.more')
-      }}</t-button>
+      <t-button
+        v-if="next"
+        block
+        variant="text"
+        :disabled="loading"
+        :loading="pendingAction === 'more'"
+        @click="submit('more')"
+        >{{ t('timeline.more') }}</t-button
+      >
     </t-card>
   </template>
 </template>

@@ -1,4 +1,5 @@
 <script setup>
+import { dialogLock } from '@/composables/useSubmission.js'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDapp } from '@/composables/useDapp.js'
@@ -31,10 +32,12 @@ async function recover() {
 
 <template>
   <t-dialog
-    v-model:visible="visible"
+    v-bind="dialogLock(busy)"
+    :visible="visible"
     :header="t('wallet.recovery.title')"
     width="min(28rem, calc(100vw - 2rem))"
     :confirm-btn="action ? { content: t(action.label), loading: busy } : null"
+    @close="!busy && (visible = false)"
     @confirm="recover"
   >
     <p v-if="walletIssue">{{ t('wallet.recovery.' + walletIssue) }}</p>

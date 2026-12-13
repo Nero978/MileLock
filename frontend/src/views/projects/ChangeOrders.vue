@@ -16,6 +16,7 @@ const props = defineProps({
   role: { type: String, required: true },
   enabled: Boolean,
   busy: Boolean,
+  activeAction: { type: String, default: null },
 })
 const emit = defineEmits(['execute', 'save-terms'])
 const { t } = useI18n({ useScope: 'global' })
@@ -36,7 +37,7 @@ function proposalForm() {
 }
 
 function propose({ validateResult }) {
-  if (validateResult !== true) return
+  if (props.busy || validateResult !== true) return
   emit('save-terms', terms.value)
 }
 
@@ -69,12 +70,19 @@ function topUp(proposal) {
 <template>
   <section :aria-label="t('work.changeOrders')">
     <template v-if="enabled">
-      <t-button variant="text" theme="primary" :aria-expanded="showForm" @click="proposalForm">
+      <t-button
+        variant="text"
+        theme="primary"
+        :disabled="busy"
+        :aria-expanded="showForm"
+        @click="proposalForm"
+      >
         <template #icon><CloseIcon v-if="showForm" /><AddIcon v-else /></template>
         {{ t(showForm ? 'work.close' : 'work.propose') }}
       </t-button>
       <t-form
         v-if="showForm"
+        :disabled="busy"
         class="workspace-form"
         label-align="top"
         :data="terms"
@@ -82,7 +90,9 @@ function topUp(proposal) {
       >
         <TermsFields v-model="terms" change />
 
-        <t-button type="submit" :disabled="busy">{{ t('work.propose') }}</t-button>
+        <t-button :loading="activeAction === 'change_order'" type="submit" :disabled="busy">{{
+          t('work.propose')
+        }}</t-button>
       </t-form>
     </template>
     <t-empty
@@ -124,11 +134,14 @@ function topUp(proposal) {
         </p>
         <div v-if="enabled && current(proposal)" class="workspace-actions">
           <t-button
+            :loading="activeAction === 'approve:' + proposal.id"
             variant="outline"
             :disabled="busy"
             @click="
-              emit('execute', ({ changes }) =>
-                changes.setApproval(proposal.id, !ownApproval(proposal)),
+              emit(
+                'execute',
+                ({ changes }) => changes.setApproval(proposal.id, !ownApproval(proposal)),
+                { action: 'approve:' + proposal.id },
               )
             "
           >
@@ -136,10 +149,13 @@ function topUp(proposal) {
           </t-button>
           <t-button
             v-if="role === 'client' && proposal.clientApproved && proposal.freelancerApproved"
+            :loading="activeAction === 'apply:' + proposal.id"
             :disabled="busy"
             @click="
-              emit('execute', ({ changes }) =>
-                changes.applyChange(proposal.id, { value: topUp(proposal) }),
+              emit(
+                'execute',
+                ({ changes }) => changes.applyChange(proposal.id, { value: topUp(proposal) }),
+                { action: 'apply:' + proposal.id },
               )
             "
           >

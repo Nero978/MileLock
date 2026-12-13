@@ -30,6 +30,7 @@ const props = defineProps({
   accepted: Boolean,
   enabled: Boolean,
   busy: Boolean,
+  activeAction: { type: String, default: null },
 })
 const emit = defineEmits(['execute', 'save-terms', 'save-activity'])
 const { t } = useI18n({ useScope: 'global' })
@@ -135,11 +136,12 @@ const canChange = computed(
 )
 
 function escrowAction(method, ...args) {
-  emit('execute', ({ escrow }) => escrow[method](props.milestone.id, ...args))
+  emit('execute', ({ escrow }) => escrow[method](props.milestone.id, ...args), { action: method })
 }
 
 function publish(kind, form, { validateResult }) {
-  if (validateResult === true) emit('save-activity', kind, form, props.milestone, canDispute.value)
+  if (!props.busy && validateResult === true)
+    emit('save-activity', kind, form, props.milestone, canDispute.value)
 }
 </script>
 
@@ -171,10 +173,10 @@ function publish(kind, form, { validateResult }) {
       </t-link>
     </div>
     <t-tabs v-model="tab" class="milestone-tabs">
-      <t-tab-panel value="terms" :label="t('ui.termDetails')" />
-      <t-tab-panel value="delivery" :label="t('ui.deliveryReview')" />
-      <t-tab-panel value="changes" :label="t('work.changeOrders')" />
-      <t-tab-panel value="disputes" :label="t('ui.disputes')" />
+      <t-tab-panel :disabled="busy" value="terms" :label="t('ui.termDetails')" />
+      <t-tab-panel :disabled="busy" value="delivery" :label="t('ui.deliveryReview')" />
+      <t-tab-panel :disabled="busy" value="changes" :label="t('work.changeOrders')" />
+      <t-tab-panel :disabled="busy" value="disputes" :label="t('ui.disputes')" />
     </t-tabs>
     <t-steps
       v-if="tab === 'terms'"
@@ -240,6 +242,7 @@ function publish(kind, form, { validateResult }) {
     <template v-if="tab === 'terms' && enabled && accepted && !loading">
       <div v-if="role === 'client' && state === states.open" class="workspace-actions">
         <t-button
+          :loading="activeAction === 'fund'"
           :disabled="busy"
           @click="escrowAction('fund', milestone.version, { value: milestone.amount })"
         >
@@ -262,6 +265,7 @@ function publish(kind, form, { validateResult }) {
     <template v-if="tab === 'delivery' && enabled && accepted && !loading">
       <t-form
         v-if="role === 'freelancer' && state === states.funded"
+        :disabled="busy"
         class="workspace-form"
         label-align="top"
         :data="delivery"
@@ -280,7 +284,9 @@ function publish(kind, form, { validateResult }) {
             maxlength="2000"
             :autosize="{ minRows: 1, maxRows: 4 }"
         /></t-form-item>
-        <t-button type="submit" :disabled="busy">{{ t('work.submit') }}</t-button>
+        <t-button :loading="activeAction === 'delivery'" type="submit" :disabled="busy">{{
+          t('work.submit')
+        }}</t-button>
       </t-form>
       <template v-if="role === 'client' && state === states.submitted && !loading">
         <t-alert
@@ -291,10 +297,14 @@ function publish(kind, form, { validateResult }) {
               : t('activity.legacy')
           "
         />
-        <t-button :disabled="busy" @click="emit('save-activity', 'approval', {}, milestone)">{{
-          t('work.approve')
-        }}</t-button>
+        <t-button
+          :loading="activeAction === 'approval'"
+          :disabled="busy"
+          @click="emit('save-activity', 'approval', {}, milestone)"
+          >{{ t('work.approve') }}</t-button
+        >
         <t-form
+          :disabled="busy"
           class="workspace-form"
           label-align="top"
           :data="rework"
@@ -303,9 +313,13 @@ function publish(kind, form, { validateResult }) {
           <t-form-item :label="t('activity.rework')" name="summary" :rules="requiredRule"
             ><t-textarea v-model="rework.summary" maxlength="4000"
           /></t-form-item>
-          <t-button type="submit" variant="outline" :disabled="busy">{{
-            t('work.rework')
-          }}</t-button>
+          <t-button
+            :loading="activeAction === 'rework'"
+            type="submit"
+            variant="outline"
+            :disabled="busy"
+            >{{ t('work.rework') }}</t-button
+          >
         </t-form>
       </template>
     </template>
@@ -325,6 +339,7 @@ function publish(kind, form, { validateResult }) {
       />
       <t-form
         v-else-if="canDispute || (participant && state === states.disputed)"
+        :disabled="busy"
         class="workspace-form"
         label-align="top"
         :data="evidence"
@@ -343,12 +358,18 @@ function publish(kind, form, { validateResult }) {
             maxlength="2000"
             :autosize="{ minRows: 1, maxRows: 4 }"
         /></t-form-item>
-        <t-button type="submit" variant="outline" :disabled="busy">
+        <t-button
+          :loading="activeAction === 'evidence'"
+          type="submit"
+          variant="outline"
+          :disabled="busy"
+        >
           {{ t(canDispute ? 'work.openDispute' : 'work.submitEvidence') }}
         </t-button>
       </t-form>
       <t-form
         v-else
+        :disabled="busy"
         class="workspace-form"
         label-align="top"
         :data="award"
@@ -369,7 +390,9 @@ function publish(kind, form, { validateResult }) {
         <t-form-item :label="t('activity.ruling')" name="summary" :rules="requiredRule"
           ><t-textarea v-model="award.summary" maxlength="4000"
         /></t-form-item>
-        <t-button type="submit" :disabled="busy">{{ t('work.rule') }}</t-button>
+        <t-button :loading="activeAction === 'ruling'" type="submit" :disabled="busy">{{
+          t('work.rule')
+        }}</t-button>
       </t-form>
     </template>
     <ChangeOrders
@@ -380,8 +403,9 @@ function publish(kind, form, { validateResult }) {
       :role="role"
       :enabled="enabled && accepted && canChange"
       :busy="busy"
+      :active-action="activeAction"
       @save-terms="emit('save-terms', $event, milestone)"
-      @execute="emit('execute', $event)"
+      @execute="(operation, options) => emit('execute', operation, options)"
     />
   </section>
 </template>

@@ -1,4 +1,5 @@
 <script setup>
+import { dialogLock } from '@/composables/useSubmission.js'
 import { ref, watch } from 'vue'
 import { BrowserProvider, formatEther, isError } from 'ethers'
 import { useI18n } from 'vue-i18n'
@@ -24,7 +25,7 @@ watch([account, deployment, walletIssue, walletMatchesSession], () => {
 watch(
   () => props.credits,
   () => {
-    open.value = false
+    if (!busy.value) open.value = false
   },
 )
 async function withdraw() {
@@ -39,7 +40,6 @@ async function withdraw() {
     return
   const id = version
   const amount = props.credits
-  open.value = false
   busy.value = true
   hash.value = ''
   status.value = 'work.tx.sign'
@@ -73,15 +73,14 @@ async function withdraw() {
         ? 'work.tx.cancelled'
         : 'work.errors.transaction'
   } finally {
+    open.value = false
     busy.value = false
   }
 }
 </script>
 <template>
   <div>
-    <t-button :loading="busy" :disabled="!credits || busy" @click="open = true">{{
-      t('funds.all')
-    }}</t-button>
+    <t-button :disabled="!credits || busy" @click="open = true">{{ t('funds.all') }}</t-button>
     <div v-if="status" role="status">
       {{ t(status) }}
       <a v-if="hash" :href="explorer + '/tx/' + hash" target="_blank" rel="noopener noreferrer">{{
@@ -89,13 +88,16 @@ async function withdraw() {
       }}</a>
     </div>
     <t-dialog
-      v-model:visible="open"
+      v-bind="dialogLock(busy)"
+      :visible="open"
       :header="t('funds.confirm')"
-      :confirm-btn="t('work.withdraw')"
-      :cancel-btn="t('dashboard.cancel')"
+      :confirm-btn="{ content: t('work.withdraw'), loading: busy }"
+      :cancel-btn="busy ? null : t('dashboard.cancel')"
       width="min(440px, 92vw)"
+      @close="!busy && (open = false)"
       @confirm="withdraw"
     >
+      <t-alert v-if="busy && status" theme="info" :message="t(status)" />
       <strong class="numeric">{{ formatEther(credits ?? 0n) }} ETH</strong>
       <p>{{ t('funds.recipient') }} · Sepolia</p>
       <code style="overflow-wrap: anywhere">{{ account }}</code>
