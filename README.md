@@ -1,34 +1,40 @@
 # MileLock
 
+**English** · [简体中文](README.zh-CN.md)
+
 *Milestone Escrow with Change Orders and Dispute Resolution*
 
-MileLock 是面向小企业和自由职业者的里程碑付款托管课程项目。产品范围见 [项目摘要](docs/PROJECT.md)。
+MileLock is a course project that helps small businesses and freelancers manage milestone payments through escrow. Clients fund each milestone in advance and release payment when they approve the work. Both parties can agree to changes in scope, price, or deadlines. If a dispute arises, the arbitrator they selected at the start of the project decides how to distribute the funds.
 
-| 目录 | 内容 |
+See the [project overview](docs/PROJECT.md) for the full scope.
+
+| Directory | Contents |
 | --- | --- |
-| `backend/` | Python 3.12、uv、FastAPI、SQLAlchemy、Alembic 和 Ruff |
-| `frontend/` | Vue 3 SPA、Vue Router、Vite、TDesign Vue Next、ESLint 和 Prettier |
-| `contracts/` | 可在 Remix 上传部署的四个 Solidity 合约，以及 Foundry 流程测试 |
+| `backend/` | Python 3.12, uv, FastAPI, SQLAlchemy, Alembic, and Ruff |
+| `frontend/` | Vue 3 single-page app with Vue Router, Vite, TDesign Vue Next, ESLint, and Prettier |
+| `contracts/` | Four Solidity contracts deployable through Remix and Foundry tests for the escrow workflows |
 
-## 本地开发
+## Local development
 
-在两个终端分别运行。前端需要 Node.js 22.13 以上的 22.x，或 Node.js 24 及以上。
+Run the backend and frontend in separate terminals. The frontend requires Node.js 22.x starting at 22.13, or Node.js 24 or later.
 
-**后端**
+### Backend
+
+Create a MySQL database and user before running the migrations. Both the API and Alembic read their settings from `backend/.env`.
 
 ```bash
 cd backend
 uv sync --locked
-cp .env.example .env # 填写 MySQL 参数与 AUTH_JWT_SECRET 后继续
+cp .env.example .env # Set the MySQL credentials and AUTH_JWT_SECRET in .env before continuing
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
 
-后端模块职责与目录说明见 [backend/README.md](backend/README.md)。
+Open the [FastAPI documentation](http://127.0.0.1:8000/docs) to explore the API. Use `GET /api/health` to check the API and `GET /api/ready` to check database connectivity when MySQL is configured.
 
-打开 [FastAPI 文档](http://127.0.0.1:8000/docs)。`GET /api/health` 检查 API，`GET /api/ready` 在配置 MySQL 时检查数据库连接。API 和 Alembic 都从 `backend/.env` 读取配置。数据库和用户由组员自行创建。默认本地前端为 `http://localhost:5173`，若使用其他端口或域名，请同步修改 `AUTH_ORIGIN`。
+See the [backend guide](backend/README.md) for the directory structure and module responsibilities.
 
-**前端**
+### Frontend
 
 ```bash
 cd frontend
@@ -36,7 +42,11 @@ npm ci
 npm run dev
 ```
 
-## 代码检查
+The default frontend URL is [http://localhost:5173](http://localhost:5173). If you use a different host or port, update `AUTH_ORIGIN` in `backend/.env` to match.
+
+## Code checks
+
+Run these commands from the repository root.
 
 ```bash
 (cd backend && uv run ruff check . && uv run ruff format --check .)
@@ -44,26 +54,8 @@ npm run dev
 (cd contracts && forge test)
 ```
 
-格式化命令为 `uv run ruff format .`（后端）和 `npm run format`（前端）。Foundry 只用于本地测试，Remix 部署只需一个 Solidity 文件。
+To format the code, run `uv run ruff format .` in `backend/` or `npm run format` in `frontend/`. Foundry is only required for local contract tests. Remix deployment requires a single Solidity file.
 
-## 用 Remix 部署
+## Releases and deployment
 
-1. 打开 [Remix](https://app.remix.live)，上传 [contracts/src/MileLock.sol](contracts/src/MileLock.sol)。选 Solidity **0.8.28**、EVM **Cancun**，开启优化并设为 **200 runs**，然后编译。
-2. 在 Deploy & Run 选择 Remix VM，可用下面的步骤本地部署。使用已发布的 Sepolia 合约时，连接 MetaMask 的 Sepolia 网络，在 Deploy & Run 通过 Add Contract 加载首页的四个地址，然后直接走业务演示。
-3. 部署 `ProjectRegistry`，再以 Registry 地址为参数部署 `MilestoneEscrow`。
-4. 以 Escrow 地址为参数，分别部署 `ChangeOrderManager` 和 `DisputeResolution`。
-5. 用部署账户调用 Registry 的 `setChangeOrders(managerAddress)` 和 Escrow 的 `setDisputeResolution(resolutionAddress)`。这两次绑定各只能设置一次。
-
-### 在 Remix 走一遍
-
-1. 用客户账户在 Registry 调用 `createProject(freelancer, arbitrator)`，再调用 `addMilestone(projectId, amount, dueAt, scopeHash)`。金额传 wei，截止日传未来的 Unix 秒数，摘要传非零 `bytes32`。首个项目和里程碑 ID 均为 1。
-2. 切换到服务方账户，调用 `acceptProject(projectId, expectedMilestones)`。切回客户，设置 Remix 的 `Value` 为里程碑金额，调用 Escrow 的 `fund(milestoneId, 1)`。
-3. 服务方用 `submit(milestoneId, 1, deliveryHash)` 提交交付。客户用 `approve(milestoneId, deliveryHash)` 验收，服务方用 `withdraw()` 提取已结算款项。调用非 payable 方法前将 Remix 的 `Value` 重设为 0。
-4. 在另一个里程碑可演示变更单或争议。变更单在首次提交交付前提出，提议方自动同意，另一方调用 `setApproval(proposalId, true)`，客户用 `applyChange(proposalId)` 激活。已托管时随交易补足差额。服务方提交交付时传入更新后的版本号。
-5. 交付后，客户或服务方可调用 `openDispute(milestoneId, evidenceHash)`。仲裁员调用 `rule(milestoneId, freelancerShare)`，客户和服务方分别提取自己的份额。
-
-当前版本面向本地链和测试网。浏览器界面已支持钱包签名登录和项目工作台。连接 Sepolia 后可以创建项目、管理里程碑、处理变更单与争议。页面读取已发布的 `/deployment.json`。如在本机演示，可将有效的地址清单放在 `frontend/public/deployment.json`，或在同一个公开演示入口访问。合约中的截止日是可查询的条款，超时后没有自动结算。
-
-## 发版与部署
-
-使用 [发布与部署说明](docs/DEPLOYMENT.md) 配置 GitHub Actions、Sepolia、Cloudflare Workers 和 Render。Remix 也可连接 MetaMask 与已部署的 Sepolia 合约交互。
+Follow the [deployment guide](docs/DEPLOYMENT.md) to configure GitHub Actions, Sepolia, Cloudflare Workers, and Render. You can also connect Remix to MetaMask to interact with contracts already deployed on Sepolia.
