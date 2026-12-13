@@ -85,6 +85,17 @@ def confirm_version(
     return service.confirm_version(claims, version_id, payload)
 
 
+@router.post("/terms/recover", response_model=ContentVersion)
+def recover_terms(
+    payload: ContentConfirmRequest,
+    response: Response,
+    claims: Annotated[SessionClaims, Depends(require_access_claims)],
+    content_hash: Annotated[str, Query(pattern=r"^0x[0-9a-fA-F]{64}$")],
+):
+    response.headers["Cache-Control"] = "no-store"
+    return service.confirm_version(claims, None, payload, recovery_hash=content_hash.lower())
+
+
 @router.get("/terms", response_model=list[BoundTerms])
 def list_terms(
     response: Response,

@@ -130,7 +130,11 @@ def create_draft(claims: SessionClaims, payload: ContentDraftRequest) -> Content
 
 
 def confirm_version(
-    claims: SessionClaims, version_id: int, payload: ContentConfirmRequest
+    claims: SessionClaims,
+    version_id: int | None,
+    payload: ContentConfirmRequest,
+    *,
+    recovery_hash: str | None = None,
 ) -> ContentVersion:
     settings = get_settings()
     wallet = wallet_for(claims)
@@ -141,6 +145,36 @@ def confirm_version(
         raise HTTPException(status_code=400, detail="Unexpected chain id")
 
     with db_connection() as connection:
+        if version_id is None:
+            if not payload.terms or not recovery_hash:
+                raise HTTPException(400, "Missing recovery context")
+            columns = content_versions.c
+            kind = (
+                "milestone_terms"
+                if contract == to_checksum_address(payload.terms.registry)
+                else "change_order"
+            )
+            candidates = (
+                select(columns.id)
+                .where(
+                    columns.created_by == wallet,
+                    columns.chain_id == payload.chain_id,
+                    columns.contract_address == contract,
+                    columns.kind == kind,
+                    columns.content_hash == recovery_hash,
+                )
+                .with_for_update()
+            )
+            version_id = connection.scalar(
+                candidates.where(columns.tx_hash == payload.tx_hash.lower())
+            )
+            if version_id is None:
+                matches = connection.scalars(
+                    candidates.where(columns.status == "draft").limit(2)
+                ).all()
+                if len(matches) != 1:
+                    raise HTTPException(409, "No unique matching draft")
+                version_id = matches[0]
         row = (
             connection.execute(
                 select(content_versions)
@@ -225,7 +259,10 @@ def confirm_version(
             except (KeyError, TypeError, ValueError, IntegrityError) as exc:
                 raise HTTPException(409, "Invalid or duplicate milestone action") from exc
         if payload.terms:
-            binding = verify_terms(row, payload, receipt, wallet, settings)
+            try:
+                binding = verify_terms(row, payload, receipt, wallet, settings)
+            except (KeyError, ValueError, TypeError, IndexError) as exc:
+                raise HTTPException(409, "Invalid terms transaction") from exc
             try:
                 connection.execute(insert(term_bindings).values(**binding))
             except IntegrityError as exc:

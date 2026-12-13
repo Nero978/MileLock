@@ -47,24 +47,35 @@ def verify_terms(row, request, receipt, wallet, settings):
 
     tx = rpc_call("eth_getTransactionByHash", [request.tx_hash], settings)
     check(tx and tx.get("hash", "").lower() == request.tx_hash.lower())
-    check((tx.get("to") or "").lower() == contract.lower())
+    check(receipt.get("transactionHash", "").lower() == request.tx_hash.lower())
+    target = (tx.get("to") or "").lower()
+    check(target and target == (receipt.get("to") or "").lower())
     check(tx.get("from", "").lower() == wallet.lower())
     check(int(tx.get("chainId", "0x0"), 16) == settings.chain_id)
-    method = "propose" if change else "addMilestone"
-    calldata = tx.get("input", "")
-    check(calldata.startswith(selector(method + "(uint256,uint256,uint64,bytes32)")))
-    check(len(calldata) == 266)
-    subject, amount, due, digest = decode(
-        ["uint256", "uint256", "uint64", "bytes32"], bytes.fromhex(calldata[10:])
-    )
-    check("0x" + digest.hex() == row["content_hash"])
+    wrapped = target != contract.lower()
+    digest = bytes.fromhex(row["content_hash"][2:])
+    if wrapped:
+        check(tx.get("type") == "0x4")
+    else:
+        method = "propose" if change else "addMilestone"
+        calldata = tx.get("input", "")
+        check(calldata.startswith(selector(method + "(uint256,uint256,uint64,bytes32)")))
+        check(len(calldata) == 266)
+        try:
+            subject, amount, due, supplied = decode(
+                ["uint256", "uint256", "uint64", "bytes32"], bytes.fromhex(calldata[10:])
+            )
+        except DecodingError as exc:
+            raise HTTPException(409, "Invalid terms calldata") from exc
+        check(supplied == digest)
 
     event = "Proposed(uint256,uint256)" if change else "TermsRecorded(uint256,uint64)"
     topic = "0x" + keccak(text=event).hex()
     logs = [
         log
         for log in receipt.get("logs", [])
-        if log["address"].lower() == contract.lower()
+        if not log.get("removed")
+        and log["address"].lower() == contract.lower()
         and log.get("topics")
         and log["topics"][0] == topic
     ]
@@ -77,7 +88,24 @@ def verify_terms(row, request, receipt, wallet, settings):
     base = 0
     if change:
         proposal = int(topics[1], 16)
-        check(milestone == subject)
+        if wrapped:
+            # propose emits ApprovalSet immediately after Proposed for msg.sender.
+            logs = receipt["logs"]
+            index = logs.index(log) + 1
+            check(index < len(logs))
+            approval = logs[index]
+            check(not approval.get("removed") and approval["address"].lower() == contract.lower())
+            check(
+                approval["topics"]
+                == [
+                    "0x" + keccak(text="ApprovalSet(uint256,address,bool)").hex(),
+                    f"0x{proposal:064x}",
+                    f"0x{int(wallet, 16):064x}",
+                ]
+                and int(approval["data"], 16) == 1
+            )
+        else:
+            check(milestone == subject)
         values = read(
             contract,
             "proposals(uint256)",
@@ -85,6 +113,8 @@ def verify_terms(row, request, receipt, wallet, settings):
             ["uint256", "uint256", "uint64", "uint64", "bytes32", "bool", "bool", "bool"],
             settings,
         )
+        if wrapped:
+            amount, due = values[1], values[3]
         base = values[2]
         check(values[:5] == (milestone, amount, base, due, digest))
         terms = read(
@@ -96,7 +126,21 @@ def verify_terms(row, request, receipt, wallet, settings):
         )
         check(terms[0] == project_id)
     else:
-        check(subject == project_id and int(log["data"], 16) == 1)
+        check(int(log["data"], 16) == 1)
+        if wrapped:
+            # Fail closed if the node lacks historical state or a later change
+            # in this same block has already overwritten the initial terms.
+            check(bool(receipt.get("blockNumber")))
+            subject, amount, due, version, recorded = read(
+                registry,
+                "getTerms(uint256)",
+                [milestone],
+                ["uint256", "uint256", "uint64", "uint64", "bytes32"],
+                settings,
+                block=receipt["blockNumber"],
+            )
+            check(version == 1 and recorded == digest)
+        check(subject == project_id)
     return dict(
         content_id=row["id"],
         chain_id=settings.chain_id,

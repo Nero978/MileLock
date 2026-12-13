@@ -122,3 +122,9 @@ uv run --locked python -m app.index_events --registry "$REGISTRY" --start-block 
 - `/api/funds/withdrawals` 只返回提款。提款以合约 Withdrawal 事件的账户为准，可跨项目合并，项目和里程碑编号为空。
 
 列表支持时间戳区间 `[since, until)` 和 `before` 游标分页。历史记录仅含最终确认的区块，同步进度见 `indexed_through` 和 `sync_state`。轮询和翻页传 `refresh=false`。可提现余额由前端直接向合约查询。
+
+### 恢复已广播的里程碑和变更单
+
+先从访问日志按草稿 ID 检查是否收到 `POST /api/content/versions/{id}/confirm`。有请求时检查响应码和回执，无请求时核对钱包广播记录和前端待同步队列。缺少日志不能证明前端未发送。不要重复发起链上交易。
+
+旧浏览器记录丢失时，由原作者登录后调用 `POST /api/content/terms/recover?content_hash=<草稿摘要>`，请求体与确认接口一致，包含 `chain_id`、`contract_address`、已上链的 `tx_hash` 和 `terms`（含 `registry`、`project_id`）。变更单使用变更管理合约地址。仅当作者、网络、合约、类型、摘要唯一匹配草稿且通过交易与事件核验时才绑定。相同交易可重试。多份匹配时保留草稿，需先核实原始草稿 ID。Type 4 转发创建里程碑需要 RPC 支持回执区块的历史状态读取。
