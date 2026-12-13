@@ -67,9 +67,10 @@ function topUp(proposal) {
 </script>
 
 <template>
-  <t-card :title="t('work.changeOrders')">
+  <section :aria-label="t('work.changeOrders')">
     <template v-if="enabled">
-      <t-button variant="outline" :aria-expanded="showForm" @click="proposalForm">
+      <t-button variant="text" theme="primary" :aria-expanded="showForm" @click="proposalForm">
+        <template #icon><CloseIcon v-if="showForm" /><AddIcon v-else /></template>
         {{ t(showForm ? 'work.close' : 'work.propose') }}
       </t-button>
       <t-form
@@ -84,8 +85,12 @@ function topUp(proposal) {
         <t-button type="submit" :disabled="busy">{{ t('work.propose') }}</t-button>
       </t-form>
     </template>
-    <p v-if="!milestone.proposals.length">{{ t('work.noChanges') }}</p>
-    <ul v-else class="proposal-list">
+    <t-empty
+      v-if="!milestone.proposals.length && !showForm"
+      size="small"
+      :title="t('work.noChanges')"
+    />
+    <ul v-if="milestone.proposals.length" class="proposal-list">
       <li v-for="proposal in milestone.proposals" :key="String(proposal.id)">
         <strong class="numeric">{{ t('work.proposalNumber', { id: String(proposal.id) }) }}</strong>
 
@@ -147,7 +152,7 @@ function topUp(proposal) {
         </div>
       </li>
     </ul>
-  </t-card>
+  </section>
 </template>
 
 <style scoped>

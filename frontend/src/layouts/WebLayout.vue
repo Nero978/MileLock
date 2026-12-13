@@ -9,27 +9,35 @@ const { t } = useI18n({ useScope: 'global' })
     <SkipLink />
     <SiteHeader />
     <t-content id="main-content" tabindex="-1"><RouterView /></t-content>
-    <t-footer class="site-footer shell" role="contentinfo">
-      <div>
-        <strong>MileLock</strong>
-        <p>{{ t('home.summaryTitle') }}</p>
-      </div>
-      <nav :aria-label="t('ui.footer')">
-        <RouterLink v-slot="{ href, navigate }" to="/projects" custom>
-          <t-link theme="primary" :href="href" @click="navigate">{{ t('work.title') }}</t-link>
-        </RouterLink>
-        <RouterLink v-slot="{ href, navigate }" to="/status" custom>
-          <t-link theme="primary" :href="href" @click="navigate">{{
-            t('nav.systemStatus')
-          }}</t-link>
-        </RouterLink>
-      </nav>
-      <small>© {{ new Date().getFullYear() }} MileLock</small>
-    </t-footer>
+    <div class="site-footer-wrapper">
+      <t-footer class="site-footer shell" role="contentinfo">
+        <div>
+          <strong>MileLock</strong>
+          <p>{{ t('home.summaryTitle') }}</p>
+        </div>
+        <nav :aria-label="t('ui.footer')">
+          <RouterLink v-slot="{ href, navigate }" to="/projects" custom>
+            <t-link theme="primary" :href="href" @click="navigate">{{ t('work.title') }}</t-link>
+          </RouterLink>
+          <RouterLink v-slot="{ href, navigate }" to="/status" custom>
+            <t-link theme="primary" :href="href" @click="navigate">{{
+              t('nav.systemStatus')
+            }}</t-link>
+          </RouterLink>
+        </nav>
+        <small>© {{ new Date().getFullYear() }} MileLock</small>
+      </t-footer>
+    </div>
   </t-layout>
 </template>
 
 <style scoped>
+.site-footer-wrapper {
+  margin-top: auto;
+  background-color: var(--td-bg-color-container);
+  border-top: 1px solid var(--td-component-border);
+  width: 100%;
+}
 .web-layout {
   min-height: 100svh;
   font: inherit;
@@ -41,7 +49,6 @@ const { t } = useI18n({ useScope: 'global' })
   align-items: center;
   gap: 2rem;
   padding: 2rem 0;
-  border-top: 1px solid var(--td-component-border);
   color: var(--td-text-color-secondary);
 }
 .site-footer strong {

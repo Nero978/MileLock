@@ -4,10 +4,60 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query, Response
 
 from app.routes.auth.dependencies import require_access_claims
 from app.routes.projects import service, timeline
-from app.schemas.project import ProjectProfile, ProjectProfileBody, TimelinePage
+from app.schemas.project import (
+    ProjectListResponse,
+    ProjectProfile,
+    ProjectProfileBody,
+    ProjectProfilesBatchRequest,
+    ProjectProfilesBatchResponse,
+    TimelinePage,
+)
 from app.utils.jwt_session import SessionClaims
 
 router = APIRouter(prefix="/projects", tags=["project profiles"])
+
+
+@router.get(
+    "/{chain_id}/{registry_address}",
+    response_model=ProjectListResponse,
+)
+def read_projects(
+    chain_id: int,
+    registry_address: str,
+    response: Response,
+    claims: Annotated[SessionClaims, Depends(require_access_claims)],
+    before: Annotated[int | None, Query(gt=0, lt=2**256)] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 12,
+    role: Annotated[str, Query(pattern="^(all|client|freelancer|arbitrator|viewer)$")] = "all",
+    status: Annotated[str, Query(pattern="^(all|accepted|pending)$")] = "all",
+    title: Annotated[str | None, Query(max_length=120)] = None,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return service.list_projects(
+        claims,
+        chain_id,
+        registry_address,
+        before=before,
+        limit=limit,
+        role_filter=role,
+        status_filter=status,
+        title=title,
+    )
+
+
+@router.post(
+    "/{chain_id}/{registry_address}/profiles/batch",
+    response_model=ProjectProfilesBatchResponse,
+)
+def read_profile_names(
+    chain_id: int,
+    registry_address: str,
+    payload: ProjectProfilesBatchRequest,
+    response: Response,
+    claims: Annotated[SessionClaims, Depends(require_access_claims)],
+):
+    response.headers["Cache-Control"] = "no-store"
+    return service.list_profile_names(claims, chain_id, registry_address, payload.project_ids)
 
 
 @router.get(

@@ -1,21 +1,31 @@
 <script setup>
 import PageHeader from '@/components/common/PageHeader.vue'
 import ProjectTable from '@/components/common/ProjectTable.vue'
-import { BrowserProvider } from 'ethers'
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { listProjects } from '@/api/projects.js'
 import WalletRecoveryDialog from '@/components/common/WalletRecoveryDialog.vue'
 import { useDapp } from '@/composables/useDapp.js'
-import { chainId, getContracts, projectIdOf, readProjectPage } from '@/contracts/milelock.js'
+import { chainId } from '@/contracts/milelock.js'
 
 const { t } = useI18n({ useScope: 'global' })
 const router = useRouter()
-const { account, wallet, walletReady, onSepolia, deployment, loadingDeployment, walletIssue } =
-  useDapp()
-const ready = computed(() => Boolean(account.value && onSepolia.value && deployment.value))
+const {
+  account,
+  walletReady,
+  onSepolia,
+  deployment,
+  loadingDeployment,
+  walletIssue,
+  walletMatchesSession,
+} = useDapp()
+const ready = computed(() =>
+  Boolean(account.value && onSepolia.value && deployment.value && walletMatchesSession.value),
+)
 const recovery = ref(false)
-const search = reactive({ id: '' })
+const search = reactive({ title: '' })
+const titleQuery = ref('')
 const projects = shallowRef([])
 const next = ref(null)
 const pages = shallowRef([null])
@@ -46,11 +56,23 @@ async function loadPage(cursor = pages.value.at(-1)) {
   if (!ready.value) return
 
   try {
-    const provider = new BrowserProvider(wallet, Number(chainId), { cacheTimeout: -1 })
-    const { registry } = getContracts(deployment.value.contracts, provider)
-    const result = await readProjectPage(registry, await provider.getBlockNumber(), cursor)
+    const result = await listProjects(Number(chainId), deployment.value.contracts.ProjectRegistry, {
+      before: cursor,
+      limit: 12,
+      role: role.value,
+      status: status.value,
+      title: titleQuery.value || undefined,
+    })
     if (current !== requestId) return
-    projects.value = result.projects
+    projects.value = result.projects.map((project) => ({
+      id: BigInt(project.project_id),
+      client: project.client,
+      freelancer: project.freelancer,
+      arbitrator: project.arbitrator,
+      accepted: project.accepted,
+      milestoneCount: BigInt(project.milestone_count),
+      name: project.name,
+    }))
     next.value = result.next
   } catch {
     if (current === requestId) failed.value = true
@@ -60,10 +82,10 @@ async function loadPage(cursor = pages.value.at(-1)) {
 }
 
 watch(
-  [ready, account, deployment],
+  [ready, account, deployment, role, status, titleQuery],
   () => {
     pages.value = [null]
-    void loadPage()
+    void loadPage(null)
   },
   { immediate: true },
 )
@@ -83,13 +105,8 @@ function newer() {
   void loadPage()
 }
 
-function openProject() {
-  const id = projectIdOf(search.id.trim())
-  if (id === null) {
-    MessagePlugin.error(t('work.errors.projectId'))
-    return
-  }
-  return router.push({ name: 'project-detail', params: { id: String(id) } })
+function searchProjects() {
+  titleQuery.value = search.title.trim()
 }
 </script>
 
@@ -100,19 +117,17 @@ function openProject() {
   <WalletRecoveryDialog v-model="recovery" />
   <t-card>
     <div class="list-filters">
-      <t-form :data="search" @submit="openProject">
+      <t-form :data="search" @submit="searchProjects">
         <t-input
-          v-model="search.id"
+          v-model="search.title"
           clearable
-          :placeholder="t('work.projectId')"
-          :aria-label="t('work.projectId')"
-          maxlength="78"
-          :input-props="{ inputmode: 'numeric' }"
+          :placeholder="t('work.profile.name')"
+          :aria-label="t('work.profile.name')"
+          maxlength="120"
         />
-        <t-button type="submit" variant="outline">{{ t('work.open') }}</t-button>
+        <t-button type="submit" variant="outline">{{ t('ui.search') }}</t-button>
       </t-form>
       <template v-if="ready">
-        <span>{{ t('dashboard.filterPage') }}</span>
         <t-select v-model="role" :options="roleOptions" :aria-label="t('dashboard.allRoles')" />
         <t-select
           v-model="status"
@@ -146,8 +161,6 @@ function openProject() {
     <ProjectTable
       v-if="ready && !failed"
       :projects="projects"
-      :role="role"
-      :status="status"
       :empty="t('dashboard.noProjects')"
       :loading="loading"
     />

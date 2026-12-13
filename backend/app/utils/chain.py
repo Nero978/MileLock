@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from app.core.config import Settings, get_settings
 
 GET_PROJECT_SELECTOR = keccak(text="getProject(uint256)")[:4]
+PROJECT_COUNT_SELECTOR = keccak(text="projectCount()")[:4]
 PROJECT_ROLES = ("client", "freelancer", "arbitrator")
 
 
@@ -62,6 +63,19 @@ def read_project_roles(
         "accepted": bool(accepted),
         "milestone_count": int(milestone_count),
     }
+
+
+def read_project_count(registry_address: str, settings: Settings | None = None) -> int:
+    config = settings or get_settings()
+    registry = to_checksum_address(registry_address)
+    data = "0x" + PROJECT_COUNT_SELECTOR.hex()
+    result = rpc_call("eth_call", [{"to": registry, "data": data}, "latest"], config)
+    if not isinstance(result, str):
+        raise HTTPException(status_code=502, detail="Invalid on-chain project count")
+    try:
+        return decode(["uint256"], bytes.fromhex(result.removeprefix("0x")))[0]
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Invalid on-chain project count") from exc
 
 
 def role_of(project: dict[str, Any], wallet: str) -> str | None:
