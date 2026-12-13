@@ -143,6 +143,15 @@ export default {
     older: '更早的项目',
     newer: '更新的项目',
     cancel: '取消',
+    showTasks: '查看全部 {count} 项待办',
+    fewerTasks: '收起',
+    go: {
+      accept: '查看项目',
+      fund: '前往托管',
+      deliver: '前往提交',
+      review: '前往验收',
+      rule: '前往裁决',
+    },
     actions: {
       accept: '接受项目',
       fund: '存入托管款',

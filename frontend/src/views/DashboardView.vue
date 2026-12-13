@@ -2,15 +2,13 @@
 import {
   AddIcon,
   ArrowRightIcon,
-  CheckCircleIcon,
-  ChevronRightIcon,
   FolderOpenIcon,
   HistoryIcon,
   InfoCircleIcon,
-  TaskIcon,
   TimeIcon,
   WalletIcon,
 } from 'tdesign-icons-vue-next'
+import DashboardTasks from '@/components/DashboardTasks.vue'
 import BalanceAmount from '@/components/common/BalanceAmount.vue'
 import WithdrawButton from '@/components/common/WithdrawButton.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -47,6 +45,7 @@ const failed = ref(false)
 const credits = ref(null)
 const recent = shallowRef([])
 const tasks = shallowRef([])
+const projectNames = shallowRef({})
 let requestId = 0
 
 async function refresh() {
@@ -54,6 +53,7 @@ async function refresh() {
   failed.value = false
   loading.value = ready.value
   credits.value = null
+  projectNames.value = {}
   recent.value = []
   tasks.value = []
   if (!ready.value) return
@@ -143,53 +143,13 @@ onUnmounted(() => {
       <span v-else>—</span>
     </t-card>
     <small class="scope"><InfoCircleIcon aria-hidden="true" />{{ t('ui.scope') }}</small>
-    <t-card class="dashboard-tasks">
-      <template #title
-        ><span class="section-title"
-          ><TaskIcon aria-hidden="true" />{{ t('dashboard.tasks') }}</span
-        ></template
-      >
-      <t-skeleton
-        v-if="loading"
-        theme="paragraph"
-        animation="gradient"
-        role="status"
-        :aria-label="t('ui.loading')"
-      />
-
-      <ul v-else-if="tasks.length" class="dashboard-list">
-        <li
-          v-for="task in tasks"
-          :key="String(task.projectId) + ':' + (task.milestoneId ?? task.action)"
-        >
-          <RouterLink
-            class="numeric"
-            :to="{
-              name: 'project-detail',
-              params: { id: String(task.projectId) },
-              query: task.milestoneId
-                ? {
-                    milestone: String(task.milestoneId),
-                    tab: { rule: 'disputes', deliver: 'delivery', review: 'delivery' }[task.action],
-                  }
-                : {},
-            }"
-          >
-            {{ t('dashboard.actions.' + task.action) }}
-            <span
-              >{{ t('work.projectNumber', { id: String(task.projectId) })
-              }}<template v-if="task.milestoneId">
-                · {{ t('work.milestoneNumber', { id: String(task.milestoneId) }) }}</template
-              ></span
-            >
-            <ChevronRightIcon aria-hidden="true" />
-          </RouterLink>
-        </li>
-      </ul>
-      <div v-else-if="!failed" class="clear">
-        <CheckCircleIcon aria-hidden="true" />{{ t('dashboard.noTasks') }}
-      </div>
-    </t-card>
+    <DashboardTasks
+      class="dashboard-tasks"
+      :tasks="tasks"
+      :names="projectNames"
+      :loading="loading"
+      :failed="failed"
+    />
     <t-card class="dashboard-recent">
       <template #title
         ><span class="section-title"
@@ -215,6 +175,7 @@ onUnmounted(() => {
         v-else-if="credits !== null"
         :projects="recent"
         :empty="t('dashboard.noRecent')"
+        @names="projectNames = $event"
       />
     </t-card>
   </div>
@@ -249,8 +210,7 @@ onUnmounted(() => {
 }
 .metric,
 .section-title,
-.scope,
-.clear {
+.scope {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -268,16 +228,6 @@ onUnmounted(() => {
 .pending .t-icon {
   color: var(--td-warning-color);
 }
-.clear {
-  color: var(--td-text-color-secondary);
-  justify-content: center;
-  padding: 12px 0;
-}
-.clear .t-icon {
-  color: var(--td-success-color);
-  font-size: 20px;
-  flex-shrink: 0;
-}
 .scope .t-icon {
   flex-shrink: 0;
 }
@@ -288,30 +238,6 @@ onUnmounted(() => {
 .dashboard-tasks,
 .dashboard-recent {
   grid-column: 1 / -1;
-}
-.dashboard-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.dashboard-list a {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  color: var(--td-text-color-primary);
-  padding: 0.625rem 0;
-}
-.dashboard-list li + li {
-  border-top: 1px solid var(--td-component-border);
-}
-.dashboard-list a:hover,
-.dashboard-list a:focus-visible {
-  color: var(--td-brand-color);
-}
-.dashboard-list span {
-  margin-inline-start: auto;
-  text-align: right;
-  color: var(--td-text-color-secondary);
 }
 .dashboard-balance {
   font-size: 1.625rem;

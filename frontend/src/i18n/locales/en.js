@@ -145,6 +145,15 @@ export default {
     older: 'Older projects',
     newer: 'Newer projects',
     cancel: 'Cancel',
+    showTasks: 'Show all {count} tasks',
+    fewerTasks: 'Show fewer',
+    go: {
+      accept: 'Open project',
+      fund: 'Go to funding',
+      deliver: 'Go to delivery',
+      review: 'Go to review',
+      rule: 'Go to dispute',
+    },
     actions: {
       accept: 'Accept project',
       fund: 'Fund milestone',

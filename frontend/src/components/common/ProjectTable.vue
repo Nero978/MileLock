@@ -7,6 +7,7 @@ import { getProjectProfiles } from '@/api/projects.js'
 import { chainId, roleOf } from '@/contracts/milelock.js'
 import { useDapp } from '@/composables/useDapp.js'
 import { useSidebarStore } from '@/stores/sidebar.js'
+const emit = defineEmits(['names'])
 const props = defineProps({
   projects: { type: Array, required: true },
   loading: Boolean,
@@ -18,6 +19,7 @@ const { account, deployment, walletMatchesSession } = useDapp()
 const { t } = useI18n()
 const sidebar = useSidebarStore()
 const names = shallowRef({})
+watch(names, (value) => emit('names', value))
 const columns = computed(() =>
   sidebar.isMobile
     ? [{ colKey: 'id', title: t('ui.project') }]
