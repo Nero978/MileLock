@@ -102,17 +102,17 @@ onUnmounted(() => {
 
   <div v-if="ready" class="dashboard-grid">
     <t-card :title="t('dashboard.balance')">
-      <t-skeleton
-        v-if="loading && credits === null"
-        theme="text"
-        animation="gradient"
-        role="status"
-        :aria-label="t('ui.loading')"
-      />
-
-      <p v-else-if="credits !== null" class="dashboard-balance numeric">
-        {{ formatEther(credits) }} ETH
-      </p>
+      <div class="dashboard-balance numeric">
+        <t-skeleton
+          v-if="loading && credits === null"
+          :row-col="[[{ width: '9rem', height: '1.5rem' }]]"
+          animation="gradient"
+          role="status"
+          :aria-label="t('ui.loading')"
+        />
+        <span v-else-if="credits !== null">{{ formatEther(credits) }} ETH</span>
+        <span v-else>—</span>
+      </div>
       <t-space break-line align="center">
         <WithdrawButton :credits="credits" @confirmed="refresh" />
         <RouterLink v-slot="{ href, navigate }" :to="{ name: 'funds' }" custom>
@@ -245,8 +245,12 @@ onUnmounted(() => {
   color: var(--td-text-color-secondary);
 }
 .dashboard-balance {
+  display: flex;
+  align-items: center;
+  min-height: 1.3em;
+  line-height: 1.3;
   overflow-wrap: anywhere;
-  margin: 0 0 12px;
+  margin-bottom: 12px;
   font-size: 1.625rem;
   font-weight: 650;
 }
