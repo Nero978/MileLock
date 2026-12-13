@@ -703,7 +703,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
   <PageHeader :title="t(route.name === 'project-new' ? 'work.createProject' : 'work.title')" />
   <WalletRecoveryDialog v-model="recoveryVisible" />
   <div class="workspace-layout">
-    <div class="workspace-detail">
+    <div class="workspace-detail feedback-stack">
       <div v-if="walletIssue" class="wallet-recovery" role="status">
         <span>{{ t('wallet.recovery.' + walletIssue) }}</span>
         <t-button size="small" variant="outline" @click="recoveryVisible = true">
@@ -1000,6 +1000,8 @@ function saveTerms(form, milestone, promptMilestone = false) {
                 <t-skeleton
                   v-if="canViewProfile && !milestoneTerms.has(row.id)"
                   theme="text"
+                  role="status"
+                  :aria-label="t('ui.loading')"
                   animation="gradient"
                 />
                 <span v-else class="milestone-name">{{
@@ -1026,7 +1028,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
                 ><span class="numeric">{{ formatUnixSeconds(row.dueAt, locale) }}</span></template
               >
             </t-table>
-            <t-empty v-else size="small" :title="t('work.noMilestones')" />
+            <t-empty v-else class="empty-milestones" size="small" :title="t('work.noMilestones')" />
             <t-drawer
               v-if="canAddMilestone"
               :visible="drawerOpen"
@@ -1039,7 +1041,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
               :close-on-esc-keydown="!busy"
               @close="!busy && closeMilestone()"
             >
-              <t-alert v-if="busy" theme="info" :message="t(transaction.key)" />
+              <t-alert v-if="busy" class="form-status" theme="info" :message="t(transaction.key)" />
               <t-form
                 ref="milestoneForm"
                 :data="terms"
@@ -1100,7 +1102,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
               t('work.milestoneNumber', { id: String(activeMilestone.id) })
             }}</span>
           </template>
-          <div class="workspace-layout">
+          <div class="workspace-layout feedback-stack">
             <t-alert
               v-if="busy && !detail?.dialogOpen"
               theme="info"
@@ -1144,6 +1146,9 @@ function saveTerms(form, milestone, promptMilestone = false) {
 </template>
 
 <style scoped>
+.form-status {
+  margin-bottom: 16px;
+}
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1216,11 +1221,6 @@ function saveTerms(form, milestone, promptMilestone = false) {
   background: var(--td-warning-color-light);
   border-radius: var(--td-radius-default);
 }
-.workspace-detail {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
 .workspace-layout :deep(.workspace-form) {
   margin-top: 20px;
 }
@@ -1235,7 +1235,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
   justify-content: flex-end;
   margin-bottom: 12px;
 }
-.workspace-detail :deep(.t-empty) {
+.empty-milestones {
   padding-block: clamp(32px, 6vh, 64px);
 }
 .milestone-table :deep(tbody tr) {

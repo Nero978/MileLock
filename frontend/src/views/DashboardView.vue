@@ -108,7 +108,7 @@ onUnmounted(() => {
     :aria-label="t('ui.loading')"
   />
 
-  <div v-if="failed" class="dashboard-message" role="status">
+  <div v-if="failed" class="dashboard-message dashboard-error" role="status">
     <span>{{ t('work.errors.read') }}</span>
     <t-button variant="outline" size="small" @click="refresh">{{ t('status.retry') }}</t-button>
   </div>
@@ -147,7 +147,11 @@ onUnmounted(() => {
         :loading="loading"
         :failed="failed"
       />
-      <t-card class="dashboard-recent" :body-style="{ paddingTop: 0 }">
+      <t-card
+        class="dashboard-recent"
+        body-class-name="feedback-region"
+        :body-style="{ paddingTop: 0 }"
+      >
         <template #title
           ><span class="section-title"
             ><HistoryIcon aria-hidden="true" />{{ t('dashboard.recent') }}</span
@@ -187,6 +191,9 @@ onUnmounted(() => {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+.dashboard-error {
+  margin-bottom: 16px;
 }
 .dashboard-grid {
   container: dashboard / inline-size;

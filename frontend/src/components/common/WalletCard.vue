@@ -27,9 +27,14 @@ const {
 </script>
 
 <template>
-  <t-card :title="title ?? t('wallet.title')">
+  <t-card
+    body-class-name="feedback-stack"
+    :body-style="{ justifyItems: 'start', minHeight: '5rem' }"
+    :title="title ?? t('wallet.title')"
+  >
     <t-skeleton
       v-if="!walletReady"
+      style="width: 100%"
       theme="text"
       animation="gradient"
       role="status"
@@ -37,8 +42,8 @@ const {
     />
     <template v-else-if="account">
       <WalletAddress :address="account" />
-      <div v-if="onSepolia">
-        <p>{{ t('wallet.connected') }}</p>
+      <div v-if="onSepolia" class="feedback-stack">
+        <p class="connected">{{ t('wallet.connected') }}</p>
         <t-button v-if="walletMatchesSession" variant="outline" @click="signOut">
           {{ t('work.auth.signOut') }}
         </t-button>
@@ -55,3 +60,8 @@ const {
     }}</t-button>
   </t-card>
 </template>
+<style scoped>
+.connected {
+  margin: 0;
+}
+</style>

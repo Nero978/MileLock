@@ -327,6 +327,7 @@ defineExpose({ actions, open, dialogOpen })
     />
     <t-alert
       v-else-if="termsData?.failed && tab !== 'delivery'"
+      class="form-status"
       theme="warning"
       :message="t('terms.unavailable')"
     />
@@ -348,7 +349,7 @@ defineExpose({ actions, open, dialogOpen })
             /></div></t-collapse-panel
       ></t-collapse>
     </template>
-    <div v-if="!loading && (tab === 'delivery' || tab === 'disputes')" class="history">
+    <div v-if="!loading && (tab === 'delivery' || tab === 'disputes')" class="feedback-stack">
       <t-alert v-if="activityFailed" theme="warning" :message="t('activity.unavailable')" />
       <template v-else>
         <ActivityHistory :entries="activitySteps" :settlement="settlement" />
@@ -405,7 +406,7 @@ defineExpose({ actions, open, dialogOpen })
       <template #header
         ><span class="numeric eth-amount">{{ labels[selected] }}</span></template
       >
-      <t-alert v-if="busy && status" theme="info" :message="status" />
+      <t-alert v-if="busy && status" class="form-status" theme="info" :message="status" />
       <t-form
         v-if="selected === 'change_order'"
         ref="formRef"
@@ -572,13 +573,8 @@ defineExpose({ actions, open, dialogOpen })
   color: var(--td-text-color-secondary);
   font-size: 13px;
 }
-.history {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
 .reference {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 .reference summary,
 .verification summary {
@@ -591,14 +587,14 @@ defineExpose({ actions, open, dialogOpen })
   background: var(--td-bg-color-secondarycontainer);
   border-radius: var(--td-radius-medium);
 }
-.milestone-detail > :deep(.t-alert) {
+.form-status {
   margin-bottom: 16px;
 }
 .verification p {
   margin: 8px 0 2px;
 }
 .transfer-warning {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 .milestone-detail :deep(.t-collapse) {
   margin-top: 16px;

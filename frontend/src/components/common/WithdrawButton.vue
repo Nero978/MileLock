@@ -96,11 +96,13 @@ async function withdraw() {
       @close="!busy && (open = false)"
       @confirm="withdraw"
     >
-      <t-alert v-if="busy && status" theme="info" :message="t(status)" />
-      <strong class="numeric">{{ formatEther(credits ?? 0n) }} ETH</strong>
-      <p>{{ t('funds.recipient') }} · Sepolia</p>
-      <code style="overflow-wrap: anywhere">{{ account }}</code>
-      <p>{{ t('funds.notice') }}</p>
+      <div class="feedback-stack">
+        <t-alert v-if="busy && status" theme="info" :message="t(status)" />
+        <strong class="numeric">{{ formatEther(credits ?? 0n) }} ETH</strong>
+        <span>{{ t('funds.recipient') }} · Sepolia</span>
+        <code style="overflow-wrap: anywhere">{{ account }}</code>
+        <span>{{ t('funds.notice') }}</span>
+      </div>
     </t-dialog>
   </div>
 </template>
