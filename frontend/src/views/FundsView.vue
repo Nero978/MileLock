@@ -1,4 +1,5 @@
 <script setup>
+import { projectLocation } from '@/utils/projectTabs.js'
 import ExplorerLink from '@/components/common/ExplorerLink.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { BrowserProvider, formatEther } from 'ethers'
@@ -238,14 +239,14 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
           </div>
           <router-link
             v-if="row.project_id"
-            :to="{
-              name: 'project-detail',
-              params: { id: row.project_id },
-              query: {
-                milestone: row.milestone_id,
-                tab: row.kind === 'approval' ? 'delivery' : 'disputes',
-              },
-            }"
+            :to="
+              projectLocation(
+                row.project_id,
+                'milestones',
+                row.milestone_id,
+                row.kind === 'approval' ? 'delivery' : 'disputes',
+              )
+            "
             >{{ t('funds.source', { project: row.project_id, id: row.milestone_id }) }}</router-link
           >
           <WalletAddress v-else :address="row.account" />

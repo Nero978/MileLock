@@ -1,3 +1,4 @@
+import { projectRoute, milestoneRoute, normalizeProjectLink } from '@/utils/projectTabs.js'
 import { createRouter, createWebHistory } from 'vue-router'
 import { createAuthGuard } from './guards.js'
 import { getAuthSession } from '@/composables/useDapp.js'
@@ -70,8 +71,12 @@ export const router = createRouter({
           meta: { titleKey: 'work.createProject' },
         },
         {
-          path: 'projects/:id([1-9][0-9]*)',
-          name: 'project-detail',
+          ...projectRoute,
+          component: workspace,
+          meta: { titleKey: 'work.title' },
+        },
+        {
+          ...milestoneRoute,
           component: workspace,
           meta: { titleKey: 'work.title' },
         },
@@ -97,7 +102,14 @@ export const router = createRouter({
           ? 'instant'
           : 'smooth',
       }
+    if (
+      to.params.id &&
+      to.params.id === from.params.id &&
+      (to.params.milestone || from.params.milestone)
+    )
+      return false
     return { top: 0 }
   },
 })
 router.beforeEach(createAuthGuard(getAuthSession))
+router.beforeEach(normalizeProjectLink)

@@ -1,5 +1,5 @@
 <script setup>
-import { projectTabs, tabQuery } from '@/utils/projectTabs.js'
+import { projectTabs, projectLocation } from '@/utils/projectTabs.js'
 import ExplorerLink from '@/components/common/ExplorerLink.vue'
 import { useSubmission, dialogLock } from '@/composables/useSubmission.js'
 import {
@@ -69,20 +69,25 @@ const canEditProfile = computed(
   () => role.value === 'client' && walletMatchesSession.value && Boolean(sessionUser.value),
 )
 const detail = ref(null)
-const selection = computed(() => projectTabs(route.query, canViewProfile.value))
+const selection = computed(() =>
+  projectTabs(route, canViewProfile.value, router.options.history.state),
+)
 const tab = computed(() => selection.value.project)
+function navigateProject(project, milestone, section) {
+  return router.replace(projectLocation(route.params.id, project, milestone, section, route.query))
+}
 const milestoneTab = computed({
   get: () => selection.value.milestone,
   set: (section) => {
-    if (!busy.value && route.query.milestone)
-      router.replace({ query: tabQuery(route.query, tab.value, route.query.milestone, section) })
+    if (!busy.value && route.params.milestone)
+      navigateProject(tab.value, route.params.milestone, section)
   },
 })
 function changeTab(section) {
-  if (!profileSaving.value && !busy.value) router.replace({ query: tabQuery(route.query, section) })
+  if (!profileSaving.value && !busy.value) navigateProject(section)
 }
 const activeMilestone = computed(() =>
-  project.value?.milestones.find(({ id }) => String(id) === route.query.milestone),
+  project.value?.milestones.find(({ id }) => String(id) === route.params.milestone),
 )
 // The list and the drawer share verified terms for this project snapshot.
 const milestoneTerms = shallowReactive(new Map())
@@ -147,10 +152,10 @@ async function openDetails(id) {
       return
     }
   }
-  return router.replace({ query: tabQuery(route.query, tab.value, id) })
+  return navigateProject(tab.value, id)
 }
 function closeDetails() {
-  return router.replace({ query: tabQuery(route.query, tab.value) })
+  return navigateProject(tab.value)
 }
 const newProject = reactive({ freelancer: '', arbitrator: '' })
 const terms = ref(emptyTerms())

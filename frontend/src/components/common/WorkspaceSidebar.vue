@@ -15,7 +15,9 @@ import { useI18n } from 'vue-i18n'
 const emit = defineEmits(['navigate'])
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
-const activeMenu = computed(() => (route.name === 'project-detail' ? 'projects' : route.name))
+const activeMenu = computed(() =>
+  ['project-detail', 'milestone-detail'].includes(route.name) ? 'projects' : route.name,
+)
 const sidebar = useSidebarStore()
 const items = computed(() => [
   { name: 'dashboard', label: t('dashboard.title'), icon: DashboardIcon },
