@@ -89,7 +89,9 @@ function target(task) {
               t('work.projectNumber', { id: String(task.projectId) })
             }}</template>
             <template v-if="task.milestoneId">
-              · {{ t('work.milestoneNumber', { id: String(task.milestoneId) }) }}</template
+              <span class="milestone"
+                >· {{ t('work.milestoneNumber', { id: String(task.milestoneId) }) }}</span
+              ></template
             >
           </template>
         </t-list-item-meta>
@@ -174,6 +176,10 @@ function target(task) {
 .tasks :deep(.t-list-item:last-child) {
   padding-bottom: 0;
 }
+.milestone {
+  margin-inline-start: 4px;
+  display: inline-block;
+}
 .tasks :deep(.t-list-item__meta-title) {
   margin-bottom: 4px;
   font: var(--td-font-title-small);
@@ -183,9 +189,14 @@ function target(task) {
 }
 .tasks :deep(.t-list-item__meta) {
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
+}
+.tasks :deep(.t-list-item__meta-content) {
   min-width: 0;
 }
 .tasks :deep(.t-list-item__meta-description) {
+  margin-right: 12px;
   color: var(--td-text-color-secondary);
   overflow-wrap: anywhere;
 }

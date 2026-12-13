@@ -11,6 +11,7 @@ const emit = defineEmits(['names'])
 const props = defineProps({
   projects: { type: Array, required: true },
   loading: Boolean,
+  compact: Boolean,
   role: { type: String, default: 'all' },
   status: { type: String, default: 'all' },
   empty: { type: String, required: true },
@@ -24,11 +25,16 @@ const columns = computed(() =>
   sidebar.isMobile
     ? [{ colKey: 'id', title: t('ui.project') }]
     : [
-        { colKey: 'id', title: t('ui.project'), minWidth: 140 },
-        { colKey: 'role', title: t('dashboard.role'), minWidth: 110 },
+        { colKey: 'id', title: t('ui.project'), minWidth: props.compact ? 110 : 140 },
+        { colKey: 'role', title: t('dashboard.role'), minWidth: props.compact ? 88 : 110 },
         { colKey: 'accepted', title: t('dashboard.status'), minWidth: 160 },
-        { colKey: 'milestoneCount', title: t('work.milestones'), align: 'right', width: 110 },
-        { colKey: 'view', title: '', width: 80, align: 'right' },
+        {
+          colKey: 'milestoneCount',
+          title: t('work.milestones'),
+          align: 'right',
+          width: props.compact ? 96 : 110,
+        },
+        ...(props.compact ? [] : [{ colKey: 'view', title: '', width: 80, align: 'right' }]),
       ],
 )
 const rows = computed(() =>
@@ -79,7 +85,14 @@ function detail(id) {
 }
 </script>
 <template>
-  <t-table row-key="id" :columns="columns" :data="visibleRows" :loading="loading" hover>
+  <t-table
+    :size="compact ? 'small' : 'medium'"
+    row-key="id"
+    :columns="columns"
+    :data="visibleRows"
+    :loading="loading"
+    hover
+  >
     <template #id="{ row }">
       <RouterLink class="project-link" :to="detail(row.id)">
         <ProjectTitle :id="row.id" :name="row.name ?? names[row.id]" />

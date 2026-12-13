@@ -143,41 +143,44 @@ onUnmounted(() => {
       <span v-else>—</span>
     </t-card>
     <small class="scope"><InfoCircleIcon aria-hidden="true" />{{ t('ui.scope') }}</small>
-    <DashboardTasks
-      class="dashboard-tasks"
-      :tasks="tasks"
-      :names="projectNames"
-      :loading="loading"
-      :failed="failed"
-    />
-    <t-card class="dashboard-recent">
-      <template #title
-        ><span class="section-title"
-          ><HistoryIcon aria-hidden="true" />{{ t('dashboard.recent') }}</span
-        ></template
-      >
-      <template #actions>
-        <RouterLink v-slot="{ href, navigate }" :to="{ name: 'projects' }" custom>
-          <t-link theme="primary" :href="href" @click="navigate">{{
-            t('dashboard.allProjects')
-          }}</t-link>
-        </RouterLink>
-      </template>
-      <t-skeleton
-        v-if="loading && credits === null"
-        theme="paragraph"
-        animation="gradient"
-        role="status"
-        :aria-label="t('ui.loading')"
+    <div class="activity-grid">
+      <DashboardTasks
+        class="dashboard-tasks"
+        :tasks="tasks"
+        :names="projectNames"
+        :loading="loading"
+        :failed="failed"
       />
+      <t-card class="dashboard-recent" :body-style="{ paddingTop: 0 }">
+        <template #title
+          ><span class="section-title"
+            ><HistoryIcon aria-hidden="true" />{{ t('dashboard.recent') }}</span
+          ></template
+        >
+        <template #actions>
+          <RouterLink v-slot="{ href, navigate }" :to="{ name: 'projects' }" custom>
+            <t-link theme="primary" :href="href" @click="navigate">{{
+              t('dashboard.allProjects')
+            }}</t-link>
+          </RouterLink>
+        </template>
+        <t-skeleton
+          v-if="loading && credits === null"
+          theme="paragraph"
+          animation="gradient"
+          role="status"
+          :aria-label="t('ui.loading')"
+        />
 
-      <ProjectTable
-        v-else-if="credits !== null"
-        :projects="recent"
-        :empty="t('dashboard.noRecent')"
-        @names="projectNames = $event"
-      />
-    </t-card>
+        <ProjectTable
+          v-else-if="credits !== null"
+          compact
+          :projects="recent"
+          :empty="t('dashboard.noRecent')"
+          @names="projectNames = $event"
+        />
+      </t-card>
+    </div>
   </div>
 </template>
 
@@ -190,6 +193,7 @@ onUnmounted(() => {
   gap: 0.75rem;
 }
 .dashboard-grid {
+  container: dashboard / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
   gap: 1rem;
@@ -235,9 +239,37 @@ onUnmounted(() => {
   color: var(--td-text-color-secondary);
 }
 .scope,
-.dashboard-tasks,
-.dashboard-recent {
+.activity-grid {
   grid-column: 1 / -1;
+}
+.activity-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+@container dashboard (min-width: 60rem) {
+  .activity-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+.dashboard-recent :deep(.t-tag) {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: var(--td-comp-size-xs);
+}
+.activity-grid :deep(.project-title) {
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+.activity-grid :deep(.project-title > span:first-child:not(:only-child)) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-grid :deep(.project-title > .numeric) {
+  flex-shrink: 0;
 }
 .dashboard-balance {
   font-size: 1.625rem;
