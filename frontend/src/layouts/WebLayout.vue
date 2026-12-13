@@ -2,13 +2,17 @@
 import SiteHeader from '@/components/common/SiteHeader.vue'
 import SkipLink from '@/components/common/SkipLink.vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 const { t } = useI18n({ useScope: 'global' })
+const route = useRoute()
 </script>
 <template>
   <t-layout class="web-layout">
     <SkipLink />
     <SiteHeader />
-    <t-content id="main-content" tabindex="-1"><RouterView /></t-content>
+    <t-content id="main-content" tabindex="-1" :class="{ 'login-content': route.name === 'login' }">
+      <RouterView />
+    </t-content>
     <div class="site-footer-wrapper">
       <t-footer class="site-footer shell" role="contentinfo">
         <div>
@@ -32,6 +36,10 @@ const { t } = useI18n({ useScope: 'global' })
 </template>
 
 <style scoped>
+.login-content {
+  display: flex;
+  flex-direction: column;
+}
 .site-footer-wrapper {
   margin-top: auto;
   background-color: var(--td-bg-color-container);
