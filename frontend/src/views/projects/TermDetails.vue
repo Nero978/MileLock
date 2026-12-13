@@ -40,16 +40,18 @@ const { t, locale } = useI18n()
 </template>
 <style scoped>
 .details {
+  color: var(--td-text-color-primary);
   overflow-wrap: anywhere;
 }
 dt {
-  color: var(--td-text-color-secondary);
+  font-weight: 600;
 }
 dd {
   white-space: pre-wrap;
   margin: 4px 0;
 }
 code {
+  color: var(--td-text-color-secondary);
   display: block;
   margin-top: 8px;
 }

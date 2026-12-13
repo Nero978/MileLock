@@ -7,7 +7,7 @@ import UserIdentity from '@/components/common/UserIdentity.vue'
 import ProjectTitle from '@/components/common/ProjectTitle.vue'
 import { formatEther, BrowserProvider, isError, isAddress, ZeroAddress } from 'ethers'
 import { InfoCircleIcon, JumpIcon, MoreIcon, RefreshIcon } from 'tdesign-icons-vue-next'
-import { computed, h, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, h, reactive, ref, shallowReactive, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { getProjectProfile, saveProjectProfile } from '@/api/projects.js'
@@ -23,8 +23,8 @@ import {
   states,
 } from '@/contracts/milelock.js'
 import { prepareActivity } from '@/utils/activity.js'
-import { emptyTerms, prepareTerms } from '@/utils/terms.js'
-import { createContentDraft, confirmContentVersion } from '@/api/content.js'
+import { emptyTerms, prepareTerms, resolveTerms } from '@/utils/terms.js'
+import { createContentDraft, confirmContentVersion, listTerms } from '@/api/content.js'
 import { projectParticipants, WorkspaceInputError } from '@/utils/inputs.js'
 import MilestoneActions from './MilestoneActions.vue'
 import ProjectTimeline from './ProjectTimeline.vue'
@@ -58,21 +58,94 @@ const canEditProfile = computed(
 )
 const tab = ref('overview')
 watch(canViewProfile, (allowed) => {
+  if (allowed && route.query.tab === 'timeline') tab.value = 'timeline'
   if (!allowed && tab.value === 'timeline') tab.value = 'overview'
 })
-const activeMilestoneId = ref('')
+const milestoneTab = ref('terms')
 watch(
   [projectId, () => route.query.milestone, () => route.query.tab],
   ([, id, section]) => {
-    tab.value = section === 'disputes' ? 'disputes' : id ? 'milestones' : 'overview'
-    activeMilestoneId.value = typeof id === 'string' ? id : ''
+    tab.value =
+      section === 'timeline' && canViewProfile.value
+        ? 'timeline'
+        : id || section === 'milestones'
+          ? 'milestones'
+          : 'overview'
+    milestoneTab.value = ['delivery', 'changes', 'disputes'].includes(section) ? section : 'terms'
   },
   { immediate: true },
 )
-const activeMilestone = computed(() => {
-  const milestones = project.value?.milestones ?? []
-  return milestones.find(({ id }) => String(id) === activeMilestoneId.value) ?? milestones[0]
-})
+const activeMilestone = computed(() =>
+  project.value?.milestones.find(({ id }) => String(id) === route.query.milestone),
+)
+// The list and the drawer share verified terms for this project snapshot.
+const milestoneTerms = shallowReactive(new Map())
+watch([project, account, deployment, canViewProfile], () => milestoneTerms.clear())
+watch(
+  [
+    project,
+    account,
+    deployment,
+    canViewProfile,
+    tab,
+    () => (tab.value === 'timeline' ? activeMilestone.value : null),
+  ],
+  async ([current, , manifest, allowed, section, selected], _, onCleanup) => {
+    if (!current || !allowed || !manifest || (section !== 'milestones' && !selected)) return
+    let stale = false
+    onCleanup(() => {
+      stale = true
+    })
+    const queue = (selected ? [selected] : current.milestones).filter(
+      (item) => !milestoneTerms.get(item.id)?.records,
+    )
+    async function readNext() {
+      while (!stale && queue.length) {
+        const index = queue.indexOf(activeMilestone.value)
+        const item = queue.splice(Math.max(0, index), 1)[0]
+        try {
+          const bindings = await listTerms({
+            chain_id: Number(chainId),
+            registry: manifest.contracts.ProjectRegistry,
+            project_id: String(current.id),
+            milestone_id: String(item.id),
+          })
+          if (stale) return
+          const records = resolveTerms(item, bindings)
+          const creation = bindings.find(
+            (row) => row.milestone_id === String(item.id) && row.proposal_id === '0',
+          )
+          const hash = creation?.content?.tx_hash
+          const creationHash =
+            records.versions.get(1n)?.status === 'verified' && /^0x[0-9a-f]{64}$/i.test(hash)
+              ? hash
+              : null
+          milestoneTerms.set(item.id, { records, creationHash })
+        } catch {
+          if (!stale) milestoneTerms.set(item.id, { failed: true })
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: 3 }, readNext))
+  },
+  { immediate: true },
+)
+async function openDetails(id) {
+  // Newly indexed events can arrive after the project snapshot was loaded.
+  if (!project.value?.milestones.some((item) => String(item.id) === String(id))) {
+    const current = projectId.value
+    await refresh()
+    if (projectId.value !== current) return
+    if (!project.value?.milestones.some((item) => String(item.id) === String(id))) {
+      if (!readStatus.value) MessagePlugin.warning(t('work.errors.read'))
+      return
+    }
+  }
+  return router.replace({ query: { ...route.query, milestone: String(id), tab: tab.value } })
+}
+function closeDetails() {
+  return router.replace({ query: { ...route.query, milestone: undefined, tab: tab.value } })
+}
 const newProject = reactive({ freelancer: '', arbitrator: '' })
 const terms = ref(emptyTerms())
 const drawerOpen = ref(false)
@@ -153,7 +226,8 @@ const transactionTheme = computed(() => {
   return 'info'
 })
 const milestoneColumns = computed(() => [
-  { colKey: 'id', title: t('work.milestones'), minWidth: 115 },
+  { colKey: 'id', title: t('work.milestones'), width: 108 },
+  { colKey: 'name', title: t('terms.name'), minWidth: 155 },
   { colKey: 'state', title: t('dashboard.status'), minWidth: 124 },
   { colKey: 'amount', title: t('work.amount'), minWidth: 155 },
   { colKey: 'dueAt', title: t('work.deadline'), minWidth: 175 },
@@ -550,7 +624,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              {{ t('work.tx.explorer') }}
+              {{ t('ui.explore') }}
               <template #suffixIcon><JumpIcon /></template>
             </t-link>
           </div>
@@ -707,8 +781,6 @@ function saveTerms(form, milestone, promptMilestone = false) {
           <t-tabs v-model="tab" class="project-tabs">
             <t-tab-panel value="overview" :label="t('ui.overview')" />
             <t-tab-panel value="milestones" :label="t('work.milestones')" />
-            <t-tab-panel value="changes" :label="t('work.changeOrders')" />
-            <t-tab-panel value="disputes" :label="t('ui.disputes')" />
             <t-tab-panel v-if="canViewProfile" value="timeline" :label="t('timeline.title')" />
           </t-tabs>
           <div v-show="tab === 'overview'">
@@ -787,7 +859,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
               {{ t('work.acceptProject') }}
             </t-button>
           </div>
-          <template v-if="tab !== 'overview' && tab !== 'timeline'">
+          <template v-if="tab === 'milestones'">
             <div v-if="canAddMilestone" class="tab-actions">
               <t-button theme="primary" variant="text" :disabled="busy" @click="drawerOpen = true">
                 <template #icon><AddIcon /></template>{{ t('work.addMilestone') }}
@@ -798,17 +870,32 @@ function saveTerms(form, milestone, promptMilestone = false) {
               :columns="milestoneColumns"
               :data="project.milestones"
               row-key="id"
+              class="milestone-table"
               hover
+              @row-click="({ row }) => openDetails(row.id)"
             >
-              <template #id="{ row }"
-                ><t-button
+              <template #id="{ row }">
+                <t-button
+                  theme="primary"
+                  variant="text"
                   size="small"
-                  :variant="activeMilestone.id === row.id ? 'base' : 'text'"
-                  :aria-pressed="activeMilestone.id === row.id"
-                  @click="activeMilestoneId = String(row.id)"
-                  >#{{ String(row.id) }}</t-button
-                ></template
-              >
+                  :aria-label="t('work.milestoneNumber', { id: String(row.id) })"
+                  @click.stop="openDetails(row.id)"
+                >
+                  <span class="numeric">#{{ String(row.id) }}</span>
+                  <template #suffix><ChevronRightIcon /></template>
+                </t-button>
+              </template>
+              <template #name="{ row }">
+                <t-skeleton
+                  v-if="canViewProfile && !milestoneTerms.has(row.id)"
+                  theme="text"
+                  animation="gradient"
+                />
+                <span v-else class="milestone-name">{{
+                  milestoneTerms.get(row.id)?.records?.name || '—'
+                }}</span>
+              </template>
               <template #state="{ row }"
                 ><t-tag
                   :theme="
@@ -867,31 +954,54 @@ function saveTerms(form, milestone, promptMilestone = false) {
               </template>
             </t-drawer>
           </template>
+          <ProjectTimeline
+            v-if="tab === 'timeline' && project && deployment && canViewProfile"
+            :key="account"
+            :participants="participants"
+            :milestone-terms="milestoneTerms"
+            :registry="deployment.contracts.ProjectRegistry"
+            :project-id="String(project.id)"
+            @open-milestone="openDetails"
+          />
         </t-card>
         <p v-else-if="route.name !== 'project-new' && !loading && !readStatus">
           {{ t('work.selectProject') }}
         </p>
 
-        <MilestoneActions
-          v-if="project && activeMilestone && tab !== 'overview' && tab !== 'timeline'"
-          :key="String(project.id) + ':' + String(activeMilestone.id)"
-          :tab="tab"
-          :milestone="activeMilestone"
-          :role="role"
-          :accepted="project.accepted"
-          :enabled="walletMatchesSession"
-          :busy="busy"
-          :project="project"
-          @save-activity="saveActivity"
-          @save-terms="saveTerms"
-          @execute="execute"
-        />
-        <ProjectTimeline
-          v-if="tab === 'timeline' && project && deployment && canViewProfile"
-          :key="account"
-          :registry="deployment.contracts.ProjectRegistry"
-          :project-id="String(project.id)"
-        />
+        <t-drawer
+          v-if="project"
+          :visible="Boolean(activeMilestone)"
+          :close-btn="true"
+          placement="right"
+          size="min(760px, 100vw)"
+          :footer="false"
+          destroy-on-close
+          @close="closeDetails"
+        >
+          <template #header>
+            <span v-if="activeMilestone" class="numeric">{{
+              t('work.milestoneNumber', { id: String(activeMilestone.id) })
+            }}</span>
+          </template>
+          <div class="workspace-layout">
+            <t-alert v-if="transaction.hash && busy" theme="info" :message="t(transaction.key)" />
+            <MilestoneActions
+              v-if="activeMilestone"
+              :key="String(project.id) + ':' + String(activeMilestone.id)"
+              v-model:tab="milestoneTab"
+              :milestone="activeMilestone"
+              :terms-data="milestoneTerms.get(activeMilestone.id)"
+              :role="role"
+              :accepted="project.accepted"
+              :enabled="walletMatchesSession"
+              :busy="busy"
+              :project="project"
+              @save-activity="saveActivity"
+              @save-terms="saveTerms"
+              @execute="execute"
+            />
+          </div>
+        </t-drawer>
       </template>
     </div>
   </div>
@@ -966,13 +1076,21 @@ function saveTerms(form, milestone, promptMilestone = false) {
   gap: 16px;
   padding-block: 12px;
 }
-.tab-actions {
+.workspace-detail :deep(.tab-actions) {
   display: flex;
   justify-content: flex-end;
   margin-bottom: 12px;
 }
 .workspace-detail :deep(.t-empty) {
   padding-block: clamp(32px, 6vh, 64px);
+}
+.milestone-table :deep(tbody tr) {
+  cursor: pointer;
+}
+.milestone-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  color: var(--td-text-color-primary);
 }
 .project-tabs {
   margin-block: 16px;

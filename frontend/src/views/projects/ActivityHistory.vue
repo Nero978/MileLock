@@ -31,7 +31,7 @@ function safeLink(link) {
         }}</t-tag>
         <t-tag v-else theme="danger">{{ t('activity.mismatch') }}</t-tag>
         <a :href="explorer + '/tx/' + entry.tx" target="_blank" rel="noopener noreferrer">{{
-          t('work.tx.explorer')
+          t('ui.explore')
         }}</a>
       </t-space>
       <div>

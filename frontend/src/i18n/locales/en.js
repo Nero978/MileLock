@@ -1,5 +1,10 @@
 export default {
   timeline: {
+    actor: 'Actor',
+    amount: 'Amount',
+    version: 'Terms version',
+    details: 'Event details',
+    digest: 'On-chain hash',
     running: 'Syncing finalized events…',
     finality: 'New transactions appear after finalization and the next refresh.',
     partial: 'More blocks remain. Refresh again to continue.',
@@ -122,6 +127,17 @@ export default {
     },
   },
   ui: {
+    creationTx: 'Milestone creation transaction',
+    stepHints: {
+      0: 'Client funds escrow',
+      1: 'Freelancer submits work',
+      2: 'Client reviews delivery',
+      3: 'Arbitrator reviews evidence',
+      4: 'Funds allocated',
+    },
+    termDetails: 'Terms',
+    deliveryReview: 'Delivery & review',
+    noDelivery: 'No deliveries yet.',
     untitledProject: 'Untitled project',
     copy: 'Copy address',
     copied: 'Address copied',
@@ -347,7 +363,6 @@ export default {
       confirmed: 'Transaction confirmed.',
       declined: 'Transaction declined.',
       cancelled: 'Transaction cancelled.',
-      explorer: 'View on Sepolia Etherscan',
     },
     errors: {
       projectId: 'Enter a valid project ID.',

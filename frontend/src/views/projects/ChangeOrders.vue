@@ -67,7 +67,7 @@ function topUp(proposal) {
 </script>
 
 <template>
-  <t-card :title="t('work.changeOrders')">
+  <section :aria-label="t('work.changeOrders')">
     <template v-if="enabled">
       <t-button variant="text" theme="primary" :aria-expanded="showForm" @click="proposalForm">
         <template #icon><CloseIcon v-if="showForm" /><AddIcon v-else /></template>
@@ -152,7 +152,7 @@ function topUp(proposal) {
         </div>
       </li>
     </ul>
-  </t-card>
+  </section>
 </template>
 
 <style scoped>

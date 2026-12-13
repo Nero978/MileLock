@@ -1,5 +1,10 @@
 export default {
   timeline: {
+    actor: '操作人',
+    amount: '金額',
+    version: '條款版本',
+    details: '事件詳情',
+    digest: '鏈上摘要',
     running: '正在同步已最終確認的事件…',
     finality: '新交易需等待區塊最終確認，再重新整理時間線即可查看。',
     partial: '仍有歷史區塊待同步，稍後重新整理可繼續。',
@@ -121,6 +126,17 @@ export default {
     },
   },
   ui: {
+    creationTx: '里程碑建立交易',
+    stepHints: {
+      0: '客戶託管款項',
+      1: '服務方提交成果',
+      2: '客戶核對交付',
+      3: '仲裁員審閱證據',
+      4: '款項已分配',
+    },
+    termDetails: '條款詳情',
+    deliveryReview: '交付與驗收',
+    noDelivery: '尚無交付紀錄。',
     untitledProject: '未命名專案',
     copy: '複製地址',
     copied: '地址已複製',
@@ -342,7 +358,6 @@ export default {
       confirmed: '交易已確認。',
       declined: '已拒絕交易。',
       cancelled: '交易已取消。',
-      explorer: '在 Sepolia Etherscan 檢視',
     },
     errors: {
       projectId: '請輸入有效的專案 ID。',

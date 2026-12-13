@@ -150,7 +150,7 @@ async function withdraw() {
       }}</t-button>
       <p v-if="transactionHash">
         <a :href="explorer + '/tx/' + transactionHash" target="_blank" rel="noopener noreferrer">{{
-          t('work.tx.explorer')
+          t('ui.explore')
         }}</a>
       </p>
     </t-card>
@@ -196,7 +196,7 @@ async function withdraw() {
               query: task.milestoneId
                 ? {
                     milestone: String(task.milestoneId),
-                    tab: task.action === 'rule' ? 'disputes' : undefined,
+                    tab: { rule: 'disputes', deliver: 'delivery', review: 'delivery' }[task.action],
                   }
                 : {},
             }"

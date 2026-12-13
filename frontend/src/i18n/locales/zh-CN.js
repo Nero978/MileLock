@@ -1,5 +1,10 @@
 export default {
   timeline: {
+    actor: '操作人',
+    amount: '金额',
+    version: '条款版本',
+    details: '事件详情',
+    digest: '链上摘要',
     running: '正在同步已最终确认的事件…',
     finality: '新交易需等待区块最终确认，再刷新时间线即可查看。',
     partial: '还有历史区块待同步，稍后刷新可继续。',
@@ -121,6 +126,17 @@ export default {
     },
   },
   ui: {
+    creationTx: '里程碑创建交易',
+    stepHints: {
+      0: '客户托管款项',
+      1: '服务方提交成果',
+      2: '客户核对交付',
+      3: '仲裁员审阅证据',
+      4: '款项已分配',
+    },
+    termDetails: '条款详情',
+    deliveryReview: '交付与验收',
+    noDelivery: '暂无交付记录。',
     untitledProject: '未命名项目',
     copy: '复制地址',
     copied: '地址已复制',
@@ -342,7 +358,6 @@ export default {
       confirmed: '交易已确认。',
       declined: '已拒绝交易。',
       cancelled: '交易已取消。',
-      explorer: '在 Sepolia Etherscan 查看',
     },
     errors: {
       projectId: '请输入有效的项目 ID。',
