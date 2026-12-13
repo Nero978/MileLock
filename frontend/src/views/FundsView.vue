@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { BrowserProvider, formatEther } from 'ethers'
 import { useI18n } from 'vue-i18n'
 import { RefreshIcon, JumpIcon, ArrowUpIcon, ArrowDownIcon } from 'tdesign-icons-vue-next'
@@ -11,7 +11,7 @@ import WithdrawButton from '@/components/common/WithdrawButton.vue'
 import WalletRecoveryDialog from '@/components/common/WalletRecoveryDialog.vue'
 import { useDapp } from '@/composables/useDapp.js'
 import { useFunds } from '@/composables/useFunds.js'
-import { chainId, explorer, getContracts } from '@/contracts/milelock.js'
+import { chainId, explorer, getContracts, projectIdOf } from '@/contracts/milelock.js'
 import { formatUnixSeconds } from '@/utils/dateTime.js'
 import { fundFilters } from '@/utils/funds.js'
 
@@ -56,22 +56,33 @@ watch(
 )
 
 const view = ref('transactions')
-const kind = ref('')
-const project = ref('')
-const start = ref('')
-const end = ref('')
+const form = reactive({ kind: '', project: '', dates: [] })
 const filters = ref({})
 const history = computed(() => view.value === 'withdrawals')
+const types = computed(() =>
+  ['approval', 'award', 'refund', 'withdrawal'].map((value) => ({
+    value,
+    label: t('funds.' + value),
+  })),
+)
 function apply() {
+  const project = form.project.trim()
+  if (!history.value && project && projectIdOf(project) === null) {
+    MessagePlugin.warning(t('work.errors.projectId'))
+    return
+  }
+  const [start, end] = form.dates ?? []
   filters.value = fundFilters(
-    history.value ? '' : kind.value,
-    history.value ? '' : project.value,
-    start.value,
-    end.value,
+    history.value ? '' : form.kind,
+    history.value ? '' : project,
+    start,
+    end,
   )
 }
 function reset() {
-  kind.value = project.value = start.value = end.value = ''
+  form.kind = ''
+  form.project = ''
+  form.dates = []
   apply()
 }
 watch(view, reset, { flush: 'sync' })
@@ -147,31 +158,36 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
           :label="t('funds.' + key)"
         />
       </t-tabs>
-      <form class="filters" @submit.prevent="apply">
+      <t-form class="filters" :data="form" @submit="apply">
         <template v-if="!history">
-          <select v-model="kind" :aria-label="t('funds.types')">
-            <option value="">{{ t('funds.types') }}</option>
-            <option
-              v-for="key in ['approval', 'award', 'refund', 'withdrawal']"
-              :key="key"
-              :value="key"
-            >
-              {{ t('funds.' + key) }}
-            </option>
-          </select>
-          <input
-            v-model.trim="project"
-            inputmode="numeric"
-            pattern="[1-9][0-9]{0,77}"
+          <t-select
+            v-model="form.kind"
+            clearable
+            :options="types"
+            :placeholder="t('funds.types')"
+            :aria-label="t('funds.types')"
+          />
+          <t-input
+            v-model="form.project"
+            clearable
+            maxlength="78"
+            :input-props="{ inputmode: 'numeric' }"
             :placeholder="t('funds.project')"
             :aria-label="t('funds.project')"
           />
         </template>
-        <input v-model="start" type="date" :max="end || undefined" :aria-label="t('funds.start')" />
-        <input v-model="end" type="date" :min="start || undefined" :aria-label="t('funds.end')" />
-        <t-button variant="outline" type="submit">{{ t('funds.filter') }}</t-button>
-        <t-button variant="text" @click="reset">{{ t('funds.reset') }}</t-button>
-      </form>
+        <t-date-range-picker
+          v-model="form.dates"
+          clearable
+          value-type="YYYY-MM-DD"
+          :placeholder="[t('funds.start'), t('funds.end')]"
+          :popup-props="{ overlayClassName: 'funds-calendar' }"
+        />
+        <t-space>
+          <t-button variant="outline" type="submit">{{ t('funds.filter') }}</t-button>
+          <t-button variant="text" @click="reset">{{ t('funds.reset') }}</t-button>
+        </t-space>
+      </t-form>
       <div class="note" role="status">
         <span v-if="through != null"
           >{{ t('timeline.indexedThrough', { block: through }) }} ·
@@ -290,20 +306,14 @@ li {
 .filters {
   margin: 20px 0 14px;
 }
-select,
-input {
-  font: inherit;
-  color: inherit;
-  background: var(--td-bg-color-container);
-  border: 1px solid var(--td-component-border);
-  padding: 0 10px;
-  height: 32px;
-  box-sizing: border-box;
-  border-radius: var(--td-radius-default);
+.filters > :deep(.t-select__wrap),
+.filters > :deep(.t-input__wrap) {
+  flex: 0 1 155px;
   min-width: 0;
 }
-input {
-  width: 155px;
+.filters > :deep(.t-date-range-picker) {
+  flex: 0 1 290px;
+  min-width: 0;
 }
 small,
 .note,
@@ -377,9 +387,19 @@ a {
     grid-column: 2;
     grid-row: 1/3;
   }
-  .filters input,
-  .filters select {
+  .filters > :deep(.t-select__wrap),
+  .filters > :deep(.t-input__wrap) {
     flex: 1 1 125px;
+  }
+}
+@media (max-width: 640px) {
+  .filters > :deep(.t-date-range-picker) {
+    flex-basis: 100%;
+  }
+  :global(.funds-calendar .t-date-range-picker__panel-content-wrapper) {
+    flex-direction: column;
+    max-height: 70vh;
+    overflow-y: auto;
   }
 }
 </style>
