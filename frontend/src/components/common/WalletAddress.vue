@@ -1,6 +1,6 @@
 <script setup>
+import ExplorerLink from '@/components/common/ExplorerLink.vue'
 import { useI18n } from 'vue-i18n'
-import { explorer } from '@/contracts/milelock.js'
 import { shortAddress, copyAddress } from '@/utils/address.js'
 defineProps({ address: { type: String, required: true } })
 const { t } = useI18n()
@@ -8,13 +8,9 @@ const { t } = useI18n()
 <template>
   <span class="address">
     <t-tooltip :content="address"
-      ><a
-        :href="explorer + '/address/' + address"
-        target="_blank"
-        rel="noopener noreferrer"
-        :aria-label="t('ui.explore') + ' ' + address"
-        >{{ shortAddress(address) }}</a
-      ></t-tooltip
+      ><ExplorerLink address :value="address" :aria-label="t('ui.explore') + ' ' + address">{{
+        shortAddress(address)
+      }}</ExplorerLink></t-tooltip
     >
     <t-button
       size="small"
@@ -32,10 +28,5 @@ const { t } = useI18n()
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-}
-a {
-  font-family: monospace;
-  color: var(--td-brand-color);
-  overflow-wrap: anywhere;
 }
 </style>

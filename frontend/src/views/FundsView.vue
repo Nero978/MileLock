@@ -1,8 +1,10 @@
 <script setup>
+import { projectLocation } from '@/utils/projectTabs.js'
+import ExplorerLink from '@/components/common/ExplorerLink.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { BrowserProvider, formatEther } from 'ethers'
 import { useI18n } from 'vue-i18n'
-import { RefreshIcon, JumpIcon, ArrowUpIcon, ArrowDownIcon } from 'tdesign-icons-vue-next'
+import { RefreshIcon, ArrowUpIcon, ArrowDownIcon } from 'tdesign-icons-vue-next'
 import { api } from '@/api/client.js'
 import PageHeader from '@/components/common/PageHeader.vue'
 import WalletAddress from '@/components/common/WalletAddress.vue'
@@ -11,7 +13,7 @@ import WithdrawButton from '@/components/common/WithdrawButton.vue'
 import WalletRecoveryDialog from '@/components/common/WalletRecoveryDialog.vue'
 import { useDapp } from '@/composables/useDapp.js'
 import { useFunds } from '@/composables/useFunds.js'
-import { chainId, explorer, getContracts, projectIdOf } from '@/contracts/milelock.js'
+import { chainId, getContracts, projectIdOf } from '@/contracts/milelock.js'
 import { formatUnixSeconds } from '@/utils/dateTime.js'
 import { fundFilters } from '@/utils/funds.js'
 
@@ -78,6 +80,7 @@ function apply() {
     start,
     end,
   )
+  return true
 }
 function reset() {
   form.kind = ''
@@ -103,6 +106,22 @@ const { summary, rows, next, state, through, loading, failed, load } = useFunds(
     return data
   },
 )
+const pendingAction = ref(null)
+watch(
+  loading,
+  (value) => {
+    if (!value) pendingAction.value = null
+  },
+  { flush: 'sync' },
+)
+function submit(action) {
+  if (loading.value || pendingAction.value || !ready.value) return
+  pendingAction.value = action
+  if (action === 'refresh') refresh()
+  else if (action === 'more') void load(next.value)
+  else if (action === 'reset') reset()
+  else if (!apply()) pendingAction.value = null
+}
 function refresh() {
   revision.value++
   void load()
@@ -112,7 +131,11 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
 
 <template>
   <PageHeader :title="t('funds.title')">
-    <t-button variant="outline" :disabled="!ready" :loading="loading" @click="refresh"
+    <t-button
+      variant="outline"
+      :disabled="!ready || loading"
+      :loading="pendingAction === 'refresh'"
+      @click="submit('refresh')"
       ><template #icon><RefreshIcon /></template>{{ t('ui.refresh') }}</t-button
     >
   </PageHeader>
@@ -158,7 +181,7 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
           :label="t('funds.' + key)"
         />
       </t-tabs>
-      <t-form class="filters" :data="form" @submit="apply">
+      <t-form class="filters" :data="form" :disabled="loading" @submit="submit('filter')">
         <template v-if="!history">
           <t-select
             v-model="form.kind"
@@ -184,8 +207,12 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
           :popup-props="{ overlayClassName: 'funds-calendar' }"
         />
         <t-space>
-          <t-button variant="outline" type="submit">{{ t('funds.filter') }}</t-button>
-          <t-button variant="text" @click="reset">{{ t('funds.reset') }}</t-button>
+          <t-button variant="outline" type="submit" :loading="pendingAction === 'filter'">{{
+            t('funds.filter')
+          }}</t-button>
+          <t-button variant="text" :loading="pendingAction === 'reset'" @click="submit('reset')">{{
+            t('funds.reset')
+          }}</t-button>
         </t-space>
       </t-form>
       <div class="note" role="status">
@@ -212,32 +239,32 @@ const eth = (amount) => (amount == null ? '—' : formatEther(amount) + ' ETH')
           </div>
           <router-link
             v-if="row.project_id"
-            :to="{
-              name: 'project-detail',
-              params: { id: row.project_id },
-              query: {
-                milestone: row.milestone_id,
-                tab: row.kind === 'approval' ? 'delivery' : 'disputes',
-              },
-            }"
+            :to="
+              projectLocation(
+                row.project_id,
+                'milestones',
+                row.milestone_id,
+                row.kind === 'approval' ? 'delivery' : 'disputes',
+              )
+            "
             >{{ t('funds.source', { project: row.project_id, id: row.milestone_id }) }}</router-link
           >
           <WalletAddress v-else :address="row.account" />
           <div class="amount">
             <b class="numeric">{{ row.kind === 'withdrawal' ? '−' : '+' }}{{ eth(row.amount) }}</b>
-            <a
-              :href="explorer + '/tx/' + row.tx_hash"
-              target="_blank"
-              rel="noopener noreferrer"
-              :title="row.tx_hash"
-              >{{ t('funds.confirmed') }} <JumpIcon
-            /></a>
+            <ExplorerLink :value="row.tx_hash">{{ t('funds.confirmed') }}</ExplorerLink>
           </div>
         </li>
       </ul>
-      <t-button v-if="next" block variant="text" :loading="loading" @click="load(next)">{{
-        t('timeline.more')
-      }}</t-button>
+      <t-button
+        v-if="next"
+        block
+        variant="text"
+        :disabled="loading"
+        :loading="pendingAction === 'more'"
+        @click="submit('more')"
+        >{{ t('timeline.more') }}</t-button
+      >
     </t-card>
   </template>
 </template>
@@ -321,8 +348,7 @@ small,
 .stats span {
   color: var(--td-text-color-secondary);
 }
-small,
-.amount a {
+small {
   display: block;
   margin-top: 4px;
   font-size: 12px;
@@ -349,6 +375,10 @@ li {
   --ink: var(--td-brand-color);
 }
 .amount {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
   text-align: right;
   color: var(--ink);
   font-size: 16px;

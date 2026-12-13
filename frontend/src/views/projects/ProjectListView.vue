@@ -45,6 +45,7 @@ const statusOptions = computed(() => [
   { value: 'all', label: t('dashboard.allStatuses') },
   ...Object.keys(statusThemes).map((value) => ({ value, label: t('projectStatus.' + value) })),
 ])
+const searching = ref(false)
 let requestId = 0
 
 async function loadPage(cursor = pages.value.at(-1)) {
@@ -53,7 +54,10 @@ async function loadPage(cursor = pages.value.at(-1)) {
   loading.value = ready.value
   projects.value = []
   next.value = null
-  if (!ready.value) return
+  if (!ready.value) {
+    searching.value = false
+    return
+  }
 
   try {
     const result = await listProjects(Number(chainId), deployment.value.contracts.ProjectRegistry, {
@@ -78,7 +82,10 @@ async function loadPage(cursor = pages.value.at(-1)) {
   } catch {
     if (current === requestId) failed.value = true
   } finally {
-    if (current === requestId) loading.value = false
+    if (current === requestId) {
+      loading.value = false
+      searching.value = false
+    }
   }
 }
 
@@ -107,6 +114,9 @@ function newer() {
 }
 
 function searchProjects() {
+  if (loading.value || searching.value || !ready.value || titleQuery.value === search.title.trim())
+    return
+  searching.value = true
   titleQuery.value = search.title.trim()
 }
 </script>
@@ -118,7 +128,7 @@ function searchProjects() {
   <WalletRecoveryDialog v-model="recovery" />
   <t-card>
     <div class="list-filters">
-      <t-form :data="search" @submit="searchProjects">
+      <t-form :disabled="loading || !ready" :data="search" @submit="searchProjects">
         <t-input
           v-model="search.title"
           clearable
@@ -126,7 +136,9 @@ function searchProjects() {
           :aria-label="t('work.profile.name')"
           maxlength="120"
         />
-        <t-button type="submit" variant="outline">{{ t('ui.search') }}</t-button>
+        <t-button :loading="searching" type="submit" variant="outline">{{
+          t('ui.search')
+        }}</t-button>
       </t-form>
       <template v-if="ready">
         <t-select v-model="role" :options="roleOptions" :aria-label="t('dashboard.allRoles')" />

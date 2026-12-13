@@ -1,4 +1,5 @@
 <script setup>
+import { dialogLock } from '@/composables/useSubmission.js'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { updateNickname } from '@/api/users.js'
@@ -13,7 +14,7 @@ watch(visible, (open) => {
   if (open) draft.value = props.nickname
 })
 async function save() {
-  if (busy.value) return
+  if (!visible.value || busy.value || draft.value.trim() === props.nickname) return
   const name = draft.value.trim()
   if ([...name].length < 2 || [...name].length > 32) {
     MessagePlugin.warning(t('profile.hint'))
@@ -33,6 +34,7 @@ async function save() {
 </script>
 <template>
   <t-dialog
+    v-bind="dialogLock(busy)"
     :visible="visible"
     width="min(440px, 92vw)"
     :header="t('profile.rename')"

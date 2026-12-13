@@ -1,4 +1,7 @@
 <script setup>
+import { projectTabs, projectLocation } from '@/utils/projectTabs.js'
+import ExplorerLink from '@/components/common/ExplorerLink.vue'
+import { useSubmission, dialogLock } from '@/composables/useSubmission.js'
 import {
   broadcast,
   belongsTo,
@@ -24,7 +27,7 @@ import { sessionUser } from '@/api/session.js'
 import {
   chainId,
   createdProjectId,
-  explorer,
+  explorerUrl,
   getContracts,
   projectIdOf,
   readProject,
@@ -65,27 +68,26 @@ const canViewProfile = computed(() => walletMatchesSession.value && role.value !
 const canEditProfile = computed(
   () => role.value === 'client' && walletMatchesSession.value && Boolean(sessionUser.value),
 )
-const tab = ref('overview')
-watch(canViewProfile, (allowed) => {
-  if (allowed && route.query.tab === 'timeline') tab.value = 'timeline'
-  if (!allowed && tab.value === 'timeline') tab.value = 'overview'
-})
-const milestoneTab = ref('terms')
-watch(
-  [projectId, () => route.query.milestone, () => route.query.tab],
-  ([, id, section]) => {
-    tab.value =
-      section === 'timeline' && canViewProfile.value
-        ? 'timeline'
-        : id || section === 'milestones'
-          ? 'milestones'
-          : 'overview'
-    milestoneTab.value = ['delivery', 'changes', 'disputes'].includes(section) ? section : 'terms'
-  },
-  { immediate: true },
+const detail = ref(null)
+const selection = computed(() =>
+  projectTabs(route, canViewProfile.value, router.options.history.state),
 )
+const tab = computed(() => selection.value.project)
+function navigateProject(project, milestone, section) {
+  return router.replace(projectLocation(route.params.id, project, milestone, section, route.query))
+}
+const milestoneTab = computed({
+  get: () => selection.value.milestone,
+  set: (section) => {
+    if (!busy.value && route.params.milestone)
+      navigateProject(tab.value, route.params.milestone, section)
+  },
+})
+function changeTab(section) {
+  if (!profileSaving.value && !busy.value) navigateProject(section)
+}
 const activeMilestone = computed(() =>
-  project.value?.milestones.find(({ id }) => String(id) === route.query.milestone),
+  project.value?.milestones.find(({ id }) => String(id) === route.params.milestone),
 )
 // The list and the drawer share verified terms for this project snapshot.
 const milestoneTerms = shallowReactive(new Map())
@@ -150,10 +152,10 @@ async function openDetails(id) {
       return
     }
   }
-  return router.replace({ query: { ...route.query, milestone: String(id), tab: tab.value } })
+  return navigateProject(tab.value, id)
 }
 function closeDetails() {
-  return router.replace({ query: { ...route.query, milestone: undefined, tab: tab.value } })
+  return navigateProject(tab.value)
 }
 const newProject = reactive({ freelancer: '', arbitrator: '' })
 const terms = ref(emptyTerms())
@@ -168,7 +170,7 @@ function closeMilestone() {
   terms.value = emptyTerms()
 }
 watch([projectId, account, canAddMilestone], closeMilestone)
-const retrying = ref(false)
+const retrying = ref(null)
 const pending = shallowRef([])
 function savePending(item, remove = false) {
   const key = pendingKey(item)
@@ -217,7 +219,7 @@ const pendingHere = computed(() =>
 )
 async function syncContent(item, knownReceipt, silent = false) {
   if (retrying.value || !pendingHere.value.includes(item)) return
-  retrying.value = true
+  retrying.value = item.id
   try {
     const receipt =
       knownReceipt ??
@@ -246,17 +248,17 @@ async function syncContent(item, knownReceipt, silent = false) {
   } catch {
     if (!silent) MessagePlugin.warning(t('terms.retry'))
   } finally {
-    retrying.value = false
+    retrying.value = null
   }
 }
 
 const profile = reactive({ name: '', brief: '', requirements: '' })
 const participants = shallowRef({})
 const profileStatus = ref('')
-const profileSaving = ref(false)
+const { busy: profileSaving, run: submitProfile } = useSubmission()
 const readStatus = ref('')
 const loading = ref(false)
-const busy = ref(false)
+const { active: activeAction, busy, run: submitTransaction } = useSubmission()
 const transaction = ref({ key: '', hash: '', persistent: false })
 const transactionTheme = computed(() => {
   if (transaction.value.key === 'work.tx.confirmed') return 'success'
@@ -395,7 +397,7 @@ function projectAction({ value }) {
   if (value === 'refresh') return refresh()
   if (value === 'explore')
     return window.open(
-      explorer + '/address/' + deployment.value.contracts.ProjectRegistry + '#readContract',
+      explorerUrl(deployment.value.contracts.ProjectRegistry, true, true),
       '_blank',
       'noopener,noreferrer',
     )
@@ -445,7 +447,10 @@ async function saveProfile({ validateResult }) {
     return
   }
   const version = profileVersion
-  profileSaving.value = true
+  return submitProfile('profile', () => persistProfile(version))
+}
+
+async function persistProfile(version) {
   profileStatus.value = ''
   try {
     const data = await saveProjectProfile(
@@ -474,8 +479,6 @@ async function saveProfile({ validateResult }) {
           ? 'work.auth.required'
           : 'work.profile.saveFailed'
     MessagePlugin.error(t(key))
-  } finally {
-    profileSaving.value = false
   }
 }
 
@@ -508,7 +511,14 @@ async function execute(operation, options = {}) {
     return
   }
   if (!canRead.value || !walletMatchesSession.value) return
-  busy.value = true
+  const action =
+    options.action ??
+    options.activity?.kind ??
+    (options.created ? 'create' : options.promptMilestone ? 'milestone' : 'change_order')
+  return submitTransaction(action, () => sendTransaction(operation, options))
+}
+
+async function sendTransaction(operation, options) {
   transaction.value = {
     key: options.promptMilestone ? 'work.tx.confirmMilestone' : 'work.tx.sign',
     hash: '',
@@ -623,8 +633,6 @@ async function execute(operation, options = {}) {
               ? 'work.tx.cancelled'
               : (contractError ?? 'work.errors.transaction'),
     }
-  } finally {
-    busy.value = false
   }
 }
 
@@ -650,6 +658,7 @@ watch(
 )
 
 function createProject({ validateResult }) {
+  if (busy.value || review.value) return
   if (validateResult !== true) return
   try {
     review.value = projectParticipants(account.value, newProject.freelancer, newProject.arbitrator)
@@ -658,11 +667,11 @@ function createProject({ validateResult }) {
     else throw error
   }
 }
-function confirmCreate() {
+async function confirmCreate() {
   const participants = review.value
-  review.value = null
-  if (participants)
-    return execute(({ registry }) => registry.createProject(...participants), { created: true })
+  if (!participants || busy.value) return
+  await execute(({ registry }) => registry.createProject(...participants), { created: true })
+  if (review.value === participants) review.value = null
 }
 
 function saveActivity(kind, form, milestone, open) {
@@ -715,15 +724,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
         <template #message>
           <div class="transaction-status">
             <span>{{ t(transaction.key) }}</span>
-            <t-link
-              theme="primary"
-              :href="explorer + '/tx/' + transaction.hash"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {{ t('ui.explore') }}
-              <template #suffixIcon><JumpIcon /></template>
-            </t-link>
+            <ExplorerLink :value="transaction.hash"></ExplorerLink>
           </div>
         </template>
       </t-alert>
@@ -738,8 +739,8 @@ function saveTerms(form, milestone, promptMilestone = false) {
           <t-button
             variant="text"
             size="small"
-            :loading="retrying"
-            :disabled="busy"
+            :loading="retrying === item.id"
+            :disabled="busy || retrying !== null"
             @click="syncContent(item).then(refresh)"
           >
             <template #icon><RefreshIcon /></template>
@@ -771,13 +772,14 @@ function saveTerms(form, milestone, promptMilestone = false) {
           <t-dialog
             :visible="!!review"
             :header="t('ui.confirm')"
-            :confirm-btn="t('work.createProject')"
+            v-bind="dialogLock(busy)"
+            :confirm-btn="{ content: t('work.createProject'), loading: activeAction === 'create' }"
             width="min(540px, 94vw)"
-            @close="review = null"
+            @close="!busy && (review = null)"
             @confirm="confirmCreate"
           >
             <template v-if="review">
-              <t-alert theme="info" :message="t('ui.notice')" />
+              <t-alert theme="info" :message="t(busy ? transaction.key : 'ui.notice')" />
               <div
                 v-for="(field, index) in ['client', 'freelancer', 'arbitrator']"
                 :key="field"
@@ -799,6 +801,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
             :label-align="sidebar.isMobile ? 'top' : 'right'"
             :label-width="locale === 'en' ? 112 : 80"
             :data="newProject"
+            :disabled="busy || !!review"
             reset-type="empty"
             @submit="createProject"
           >
@@ -823,7 +826,9 @@ function saveTerms(form, milestone, promptMilestone = false) {
             </t-row>
             <t-form-item>
               <t-space break-line>
-                <t-button type="submit" :loading="busy">{{ t('ui.confirm') }}</t-button>
+                <t-button type="submit" :disabled="busy || !!review">{{
+                  t('ui.confirm')
+                }}</t-button>
                 <t-button type="reset" variant="outline" :disabled="busy">
                   {{ t('form.reset') }}
                 </t-button>
@@ -850,7 +855,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
                 size="medium"
                 variant="text"
                 shape="square"
-                :loading="loading"
+                :loading="loading && !busy"
                 :aria-label="t('ui.moreActions')"
                 :title="t('ui.moreActions')"
               >
@@ -872,7 +877,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
               :lookup="false"
             />
           </div>
-          <t-tabs v-model="tab" class="project-tabs">
+          <t-tabs :value="tab" class="project-tabs" @change="changeTab">
             <t-tab-panel value="overview" :label="t('ui.overview')" />
             <t-tab-panel value="milestones" :label="t('work.milestones')" />
             <t-tab-panel v-if="canViewProfile" value="timeline" :label="t('timeline.title')" />
@@ -911,6 +916,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
               class="workspace-form"
               label-align="top"
               :data="profile"
+              :disabled="profileSaving"
               @submit="saveProfile"
             >
               <h3>{{ t('work.profile.title') }}</h3>
@@ -946,11 +952,13 @@ function saveTerms(form, milestone, promptMilestone = false) {
               class="workspace-actions"
             >
               <t-button
+                :loading="activeAction === 'accept'"
                 :disabled="busy || !project.milestoneCount"
                 :aria-describedby="!project.milestoneCount ? 'accept-hint' : undefined"
                 @click="
-                  execute(({ registry }) =>
-                    registry.acceptProject(project.id, project.milestoneCount),
+                  execute(
+                    ({ registry }) => registry.acceptProject(project.id, project.milestoneCount),
+                    { action: 'accept' },
                   )
                 "
               >
@@ -1031,6 +1039,7 @@ function saveTerms(form, milestone, promptMilestone = false) {
               :close-on-esc-keydown="!busy"
               @close="!busy && closeMilestone()"
             >
+              <t-alert v-if="busy" theme="info" :message="t(transaction.key)" />
               <t-form
                 ref="milestoneForm"
                 :data="terms"
@@ -1049,9 +1058,13 @@ function saveTerms(form, milestone, promptMilestone = false) {
                     @click="closeMilestone"
                     >{{ t('dashboard.cancel') }}</t-button
                   >
-                  <t-button theme="primary" :loading="busy" @click="milestoneForm.submit()">{{
-                    t('work.addMilestone')
-                  }}</t-button>
+                  <t-button
+                    theme="primary"
+                    :loading="activeAction === 'milestone'"
+                    :disabled="busy"
+                    @click="milestoneForm.submit()"
+                    >{{ t('work.addMilestone') }}</t-button
+                  >
                 </t-space>
               </template>
             </t-drawer>
@@ -1073,12 +1086,14 @@ function saveTerms(form, milestone, promptMilestone = false) {
         <t-drawer
           v-if="project"
           :visible="Boolean(activeMilestone)"
-          :close-btn="true"
+          :footer="Boolean(detail?.actions.length)"
+          :close-btn="!busy"
+          :close-on-esc-keydown="!busy && !detail?.dialogOpen"
           placement="right"
           size="min(760px, 100vw)"
-          :footer="false"
+          :close-on-overlay-click="!busy && !detail?.dialogOpen"
           destroy-on-close
-          @close="closeDetails"
+          @close="!busy && !detail?.dialogOpen && closeDetails()"
         >
           <template #header>
             <span v-if="activeMilestone" class="numeric">{{
@@ -1086,23 +1101,42 @@ function saveTerms(form, milestone, promptMilestone = false) {
             }}</span>
           </template>
           <div class="workspace-layout">
-            <t-alert v-if="transaction.hash && busy" theme="info" :message="t(transaction.key)" />
+            <t-alert
+              v-if="busy && !detail?.dialogOpen"
+              theme="info"
+              :message="t(transaction.key)"
+            />
             <MilestoneActions
               v-if="activeMilestone"
+              ref="detail"
               :key="String(project.id) + ':' + String(activeMilestone.id)"
               v-model:tab="milestoneTab"
+              :status="busy ? t(transaction.key) : ''"
               :milestone="activeMilestone"
               :terms-data="milestoneTerms.get(activeMilestone.id)"
               :role="role"
               :accepted="project.accepted"
               :enabled="walletMatchesSession"
               :busy="busy"
+              :active-action="activeAction"
               :project="project"
               @save-activity="saveActivity"
               @save-terms="saveTerms"
               @execute="execute"
             />
           </div>
+          <template #footer>
+            <div class="detail-actions">
+              <t-button
+                v-for="action in detail?.actions"
+                :key="action.id"
+                :variant="action.secondary ? 'outline' : 'base'"
+                :disabled="busy"
+                @click="detail.open(action.id)"
+                ><span class="numeric eth-amount">{{ action.label }}</span></t-button
+              >
+            </div>
+          </template>
         </t-drawer>
       </template>
     </div>
@@ -1110,6 +1144,24 @@ function saveTerms(form, milestone, promptMilestone = false) {
 </template>
 
 <style scoped>
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.detail-actions :deep(.t-button) {
+  margin: 0;
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.detail-actions :deep(.t-button__text) {
+  white-space: normal;
+}
+
 .create-project-card {
   width: 100%;
   max-width: 72rem;

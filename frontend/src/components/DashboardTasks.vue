@@ -1,4 +1,5 @@
 <script setup>
+import { projectLocation } from '@/utils/projectTabs.js'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -37,13 +38,7 @@ const types = {
   rule: { icon: FileSearchIcon, tone: 'error', tab: 'disputes' },
 }
 function target(task) {
-  return {
-    name: 'project-detail',
-    params: { id: String(task.projectId) },
-    query: task.milestoneId
-      ? { milestone: String(task.milestoneId), tab: types[task.action].tab }
-      : {},
-  }
+  return projectLocation(task.projectId, 'overview', task.milestoneId, types[task.action].tab)
 }
 </script>
 

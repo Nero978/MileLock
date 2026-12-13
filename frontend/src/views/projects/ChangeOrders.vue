@@ -1,13 +1,10 @@
 <script setup>
+import RecordSteps from './RecordSteps.vue'
 import { formatEther } from 'ethers'
-import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { dateFromUnixSeconds } from '@/utils/dateTime.js'
 import { states } from '@/contracts/milelock.js'
-import { emptyTerms } from '@/utils/terms.js'
 import TermDetails from './TermDetails.vue'
 import WalletAddress from '@/components/common/WalletAddress.vue'
-import TermsFields from './TermsFields.vue'
 
 const props = defineProps({
   project: { type: Object, required: true },
@@ -16,30 +13,10 @@ const props = defineProps({
   role: { type: String, required: true },
   enabled: Boolean,
   busy: Boolean,
+  activeAction: { type: String, default: null },
 })
-const emit = defineEmits(['execute', 'save-terms'])
+const emit = defineEmits(['execute', 'apply'])
 const { t } = useI18n({ useScope: 'global' })
-const showForm = ref(false)
-const terms = ref(emptyTerms())
-
-function proposalForm() {
-  if (!showForm.value) {
-    terms.value = {
-      ...emptyTerms(),
-      amount: formatEther(props.milestone.amount),
-      dueAt: dateFromUnixSeconds(props.milestone.dueAt),
-      ...props.records.current.fields,
-      reason: '',
-    }
-  }
-  showForm.value = !showForm.value
-}
-
-function propose({ validateResult }) {
-  if (validateResult !== true) return
-  emit('save-terms', terms.value)
-}
-
 function current(proposal) {
   return (
     !proposal.applied &&
@@ -48,6 +25,10 @@ function current(proposal) {
   )
 }
 
+function changeEvent(proposal) {
+  if (proposal.applied) return 'Applied'
+  return current(proposal) ? 'Proposed' : 'Expired'
+}
 function changeStatus(proposal) {
   if (proposal.applied) return 'work.applied'
   if (!current(proposal)) return 'work.expired'
@@ -68,67 +49,60 @@ function topUp(proposal) {
 
 <template>
   <section :aria-label="t('work.changeOrders')">
-    <template v-if="enabled">
-      <t-button variant="text" theme="primary" :aria-expanded="showForm" @click="proposalForm">
-        <template #icon><CloseIcon v-if="showForm" /><AddIcon v-else /></template>
-        {{ t(showForm ? 'work.close' : 'work.propose') }}
-      </t-button>
-      <t-form
-        v-if="showForm"
-        class="workspace-form"
-        label-align="top"
-        :data="terms"
-        @submit="propose"
-      >
-        <TermsFields v-model="terms" change />
-
-        <t-button type="submit" :disabled="busy">{{ t('work.propose') }}</t-button>
-      </t-form>
-    </template>
-    <t-empty
-      v-if="!milestone.proposals.length && !showForm"
-      size="small"
-      :title="t('work.noChanges')"
-    />
-    <ul v-if="milestone.proposals.length" class="proposal-list">
-      <li v-for="proposal in milestone.proposals" :key="String(proposal.id)">
-        <strong class="numeric">{{ t('work.proposalNumber', { id: String(proposal.id) }) }}</strong>
-
-        <t-tag :theme="proposal.applied ? 'success' : 'default'">{{
-          t(changeStatus(proposal))
-        }}</t-tag>
-        <t-row :gutter="20">
-          <t-col :span="12" :md="6"
-            ><h4>
+    <t-empty v-if="!milestone.proposals.length" size="small" :title="t('work.noChanges')" />
+    <RecordSteps
+      v-else
+      v-slot="{ record: proposal, theme }"
+      :records="milestone.proposals"
+      :event-kind="changeEvent"
+      row-key="id"
+    >
+      <article>
+        <header>
+          <strong class="numeric">{{
+            t('work.proposalNumber', { id: String(proposal.id) })
+          }}</strong>
+          <t-tag variant="light" :theme="theme">{{ t(changeStatus(proposal)) }}</t-tag>
+        </header>
+        <div class="comparison">
+          <section>
+            <h4 class="numeric">
               {{ t('terms.before') }} ·
               {{ t('work.version', { version: String(proposal.baseVersion) }) }}
             </h4>
-            <TermDetails :record="records.versions.get(proposal.baseVersion)" :name="records.name"
-          /></t-col>
-          <t-col :span="12" :md="6"
-            ><h4>
+            <TermDetails :record="records.versions.get(proposal.baseVersion)" />
+          </section>
+          <section>
+            <h4 class="numeric">
               {{ t('terms.after')
               }}<template v-if="proposal.applied">
                 · {{ t('work.version', { version: String(proposal.baseVersion + 1n) }) }}</template
               >
             </h4>
-            <TermDetails :record="records.proposals.get(proposal.id)" :name="records.name"
-          /></t-col>
-        </t-row>
-        <p v-for="party in ['client', 'freelancer']" :key="party">
-          {{ t('work.roles.' + party) }} <WalletAddress :address="project[party]" /> ·
-          {{ t(proposal[party + 'Approved'] ? 'work.approved' : 'work.waiting') }}
-        </p>
+            <TermDetails :record="records.proposals.get(proposal.id)" />
+          </section>
+        </div>
+        <div class="parties">
+          <div v-for="party in ['client', 'freelancer']" :key="party" class="party">
+            <span>{{ t('work.roles.' + party) }}</span><WalletAddress :address="project[party]" />
+            <t-tag variant="light" :theme="proposal[party + 'Approved'] ? 'success' : 'default'">{{
+              t(proposal[party + 'Approved'] ? 'work.approved' : 'work.waiting')
+            }}</t-tag>
+          </div>
+        </div>
         <p v-if="current(proposal)" class="numeric">
           {{ t('terms.topUp') }} · {{ formatEther(topUp(proposal)) }} ETH
         </p>
         <div v-if="enabled && current(proposal)" class="workspace-actions">
           <t-button
+            :loading="activeAction === 'approve:' + proposal.id"
             variant="outline"
             :disabled="busy"
             @click="
-              emit('execute', ({ changes }) =>
-                changes.setApproval(proposal.id, !ownApproval(proposal)),
+              emit(
+                'execute',
+                ({ changes }) => changes.setApproval(proposal.id, !ownApproval(proposal)),
+                { action: 'approve:' + proposal.id },
               )
             "
           >
@@ -137,32 +111,84 @@ function topUp(proposal) {
           <t-button
             v-if="role === 'client' && proposal.clientApproved && proposal.freelancerApproved"
             :disabled="busy"
-            @click="
-              emit('execute', ({ changes }) =>
-                changes.applyChange(proposal.id, { value: topUp(proposal) }),
-              )
-            "
+            @click="emit('apply', proposal, topUp(proposal))"
           >
-            {{
+            <span class="numeric eth-amount">{{
               topUp(proposal) > 0n
                 ? t('work.applyWithTopUp', { amount: formatEther(topUp(proposal)) })
                 : t('work.applyChange')
-            }}
+            }}</span>
           </t-button>
         </div>
-      </li>
-    </ul>
+      </article>
+    </RecordSteps>
   </section>
 </template>
 
 <style scoped>
-.proposal-list {
-  list-style: none;
-  padding: 0;
-  margin-bottom: 0;
+article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
-.proposal-list li {
-  border-top: 1px solid var(--td-component-border);
-  padding-block: 0.65rem;
+header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+header strong {
+  font-size: 16px;
+}
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 12px;
+}
+.comparison section {
+  min-width: 0;
+  padding: 14px;
+  border-radius: var(--td-radius-medium);
+  border: 1px solid var(--td-component-border);
+}
+h4 {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.parties {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  max-width: 360px;
+  gap: 8px 12px;
+  align-items: center;
+  justify-items: start;
+}
+.party {
+  display: contents;
+}
+@media (max-width: 400px) {
+  .parties {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 12px;
+  }
+  .party {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  .party > :last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+.party > span:first-child {
+  min-width: 4em;
+  color: var(--td-text-color-secondary);
+}
+p {
+  margin: 0;
 }
 </style>

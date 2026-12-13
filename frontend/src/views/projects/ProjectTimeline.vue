@@ -1,24 +1,16 @@
 <script setup>
-import { computed, h, ref } from 'vue'
+import HashValue from '@/components/common/HashValue.vue'
+import ExplorerLink from '@/components/common/ExplorerLink.vue'
+import { computed, ref } from 'vue'
 import { formatEther } from 'ethers'
 import { useI18n } from 'vue-i18n'
-import {
-  CheckCircleIcon,
-  EditIcon,
-  ErrorCircleIcon,
-  FileAddIcon,
-  FileExportIcon,
-  FileSearchIcon,
-  JumpIcon,
-  RefreshIcon,
-  RollbackIcon,
-  WalletIcon,
-} from 'tdesign-icons-vue-next'
+import { RefreshIcon } from 'tdesign-icons-vue-next'
+import { timelineEvent } from './timelineEvent.js'
 import { useSidebarStore } from '@/stores/sidebar.js'
 import { useProjectTimeline } from '@/composables/useProjectTimeline.js'
 import { getProjectTimeline } from '@/api/projects.js'
 import UserIdentity from '@/components/common/UserIdentity.vue'
-import { chainId, explorer } from '@/contracts/milelock.js'
+import { chainId } from '@/contracts/milelock.js'
 import { formatUnixSeconds } from '@/utils/dateTime.js'
 
 const emit = defineEmits(['open-milestone'])
@@ -86,26 +78,10 @@ const contentFields = {
   notes: 'timeline.notes',
   links: 'terms.links',
 }
-const eventStyles = {
-  ProjectCreated: ['primary', FileAddIcon],
-  ProjectAccepted: ['success', CheckCircleIcon],
-  TermsRecorded: ['primary', FileAddIcon],
-  Funded: ['success', WalletIcon],
-  Delivered: ['primary', FileExportIcon],
-  ReworkRequested: ['warning', RollbackIcon],
-  Settled: ['success', WalletIcon],
-  Proposed: ['warning', EditIcon],
-  ApprovalSet: ['warning', EditIcon],
-  Applied: ['success', CheckCircleIcon],
-  DisputeOpened: ['danger', ErrorCircleIcon],
-  EvidenceSubmitted: ['warning', FileSearchIcon],
-  RulingIssued: ['danger', FileSearchIcon],
-}
 const events = computed(() =>
   entries.value.map((entry) => {
-    const [theme, icon] = eventStyles[entry.kind] ?? ['primary', FileAddIcon]
     const fields = Object.entries(contentFields).filter(([field]) => entry.content?.fields[field])
-    return { ...entry, theme, fields, dot: () => h(icon, { size: '18px', class: theme }) }
+    return { ...entry, fields, ...timelineEvent(entry.kind) }
   }),
 )
 function safeLink(value) {
@@ -258,20 +234,13 @@ function safeLink(value) {
                   <span v-else class="original">{{ entry.content.fields[field] }}</span>
                 </t-descriptions-item>
                 <t-descriptions-item v-if="entry.details.digest" :label="t('timeline.digest')"
-                  ><code>{{ entry.details.digest }}</code></t-descriptions-item
-                >
+                  ><HashValue :value="entry.details.digest"
+                /></t-descriptions-item>
               </t-descriptions>
             </t-collapse-panel>
           </t-collapse>
           <footer>
-            <t-link
-              theme="primary"
-              :href="explorer + '/tx/' + entry.tx_hash"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {{ t('ui.explore') }}<template #suffixIcon><JumpIcon /></template>
-            </t-link>
+            <ExplorerLink :value="entry.tx_hash"></ExplorerLink>
           </footer>
         </article>
       </t-timeline-item>
@@ -311,18 +280,6 @@ function safeLink(value) {
 }
 .timeline :deep(.t-timeline-item__content) {
   min-width: 0;
-}
-.timeline :deep(.t-timeline-item__dot-content.primary) {
-  color: var(--td-brand-color);
-}
-.timeline :deep(.t-timeline-item__dot-content.success) {
-  color: var(--td-success-color);
-}
-.timeline :deep(.t-timeline-item__dot-content.warning) {
-  color: var(--td-warning-color);
-}
-.timeline :deep(.t-timeline-item__dot-content.danger) {
-  color: var(--td-error-color);
 }
 .milestone-link {
   max-width: 100%;

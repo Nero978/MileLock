@@ -2,6 +2,14 @@ import { Contract, ZeroAddress, getAddress, isAddress } from 'ethers'
 
 export const chainId = 11155111n
 export const explorer = 'https://sepolia.etherscan.io'
+export function explorerUrl(value, address = false, readContract = false) {
+  return (
+    explorer +
+    (address ? '/address/' : '/tx/') +
+    value +
+    (address && readContract ? '#readContract' : '')
+  )
+}
 export const states = { open: 0, funded: 1, submitted: 2, disputed: 3, settled: 4 }
 
 const errors = [
