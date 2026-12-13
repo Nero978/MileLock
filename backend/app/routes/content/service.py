@@ -9,9 +9,11 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.core.config import get_settings
 from app.db.session import get_engine
-from app.models import content_versions, term_bindings, users
+from app.models import activity_bindings, content_versions, term_bindings, users
+from app.routes.content.activity import verify_activity
 from app.routes.content.terms import verify_terms
 from app.schemas.content import (
+    BoundActivity,
     BoundTerms,
     ContentConfirmRequest,
     ContentDraftRequest,
@@ -21,7 +23,7 @@ from app.schemas.content import (
     ContentVersion,
 )
 from app.utils.chain import assert_successful_receipt, fetch_receipt, require_participant
-from app.utils.content_hash import content_hash, require_nonempty_hash_input
+from app.utils.content_hash import canonical_fields, content_hash, require_nonempty_hash_input
 from app.utils.jwt_session import SessionClaims
 
 
@@ -43,12 +45,6 @@ def wallet_for(claims: SessionClaims) -> str:
     if not address:
         raise HTTPException(status_code=401, detail="Authentication required")
     return to_checksum_address(address)
-
-
-def serialize_payload(kind: str, fields: dict) -> dict[str, str]:
-    from app.utils.content_hash import CONTENT_KINDS, normalize_field
-
-    return {name: normalize_field(fields.get(name, "")) for name in CONTENT_KINDS[kind]}
 
 
 def row_version(row) -> ContentVersion:
@@ -97,7 +93,7 @@ def create_draft(claims: SessionClaims, payload: ContentDraftRequest) -> Content
         raise HTTPException(status_code=400, detail="Unexpected chain id")
     wallet = wallet_for(claims)
     contract = to_checksum_address(payload.contract_address)
-    fields = serialize_payload(payload.kind, payload.fields)
+    fields = canonical_fields(payload.kind, payload.fields)
     digest = content_hash(payload.kind, fields)
     require_nonempty_hash_input(payload.kind, fields)
     now = int(time.time())
@@ -139,6 +135,8 @@ def confirm_version(
     settings = get_settings()
     wallet = wallet_for(claims)
     contract = to_checksum_address(payload.contract_address)
+    if payload.terms and payload.activity:
+        raise HTTPException(400, "Specify one binding context")
     if payload.chain_id != settings.chain_id:
         raise HTTPException(status_code=400, detail="Unexpected chain id")
 
@@ -155,6 +153,27 @@ def confirm_version(
         if row is None:
             raise HTTPException(status_code=404, detail="Content version not found")
         if row["status"] == "confirmed":
+            if (
+                payload.activity
+                and row["created_by"] == wallet
+                and row["contract_address"] == contract
+            ):
+                b = activity_bindings.c
+                ctx = payload.activity
+                if (
+                    connection.scalar(
+                        select(b.content_id).where(
+                            b.content_id == version_id,
+                            b.chain_id == payload.chain_id,
+                            b.tx == payload.tx_hash.lower(),
+                            b.registry == to_checksum_address(ctx.registry),
+                            b.project_id == str(ctx.project_id),
+                            b.milestone_id == str(ctx.milestone_id),
+                        )
+                    )
+                    is not None
+                ):
+                    return row_version(row)
             # A successful commit can outlive the HTTP response. Only replay the
             # same author's exact binding, without publishing another version.
             if (
@@ -197,6 +216,14 @@ def confirm_version(
             settings=settings,
         )
 
+        if payload.activity:
+            if row["kind"] != "approval" and not stored.get("summary", "").strip():
+                raise HTTPException(422, "Description required")
+            try:
+                binding = verify_activity(row, payload, receipt, wallet, stored, settings)
+                connection.execute(insert(activity_bindings).values(**binding))
+            except (KeyError, TypeError, ValueError, IntegrityError) as exc:
+                raise HTTPException(409, "Invalid or duplicate milestone action") from exc
         if payload.terms:
             binding = verify_terms(row, payload, receipt, wallet, settings)
             try:
@@ -210,7 +237,7 @@ def confirm_version(
                 content_versions.c.id != version_id,
             )
         )
-        if duplicate is not None:
+        if duplicate is not None and not payload.activity:
             raise HTTPException(
                 status_code=409, detail="Transaction already confirms another version"
             )
@@ -310,7 +337,7 @@ def list_versions(
 
 def update_draft(claims: SessionClaims, version_id: int, payload: ContentPayload) -> ContentVersion:
     wallet = wallet_for(claims)
-    fields = serialize_payload(payload.kind, payload.fields)
+    fields = canonical_fields(payload.kind, payload.fields)
     digest = content_hash(payload.kind, fields)
     require_nonempty_hash_input(payload.kind, fields)
     with db_connection() as connection:
@@ -370,3 +397,27 @@ def list_terms(claims, chain_id, registry, project_id, milestone_id):
     with db_connection() as connection:
         rows = connection.execute(query).mappings().all()
     return [BoundTerms(content=row_version(row), **row) for row in rows]
+
+
+def list_activity(claims, chain_id, registry, project_id, milestone_id):
+    settings = get_settings()
+    if chain_id != settings.chain_id:
+        raise HTTPException(400, "Unexpected chain id")
+    registry = to_checksum_address(registry)
+    require_participant(registry, project_id, wallet_for(claims), settings)
+    b = activity_bindings.c
+    query = (
+        select(content_versions, b.chain_digest, b.client_share, b.freelancer_share)
+        .join(activity_bindings)
+        .where(
+            b.chain_id == chain_id,
+            b.registry == registry,
+            b.project_id == str(project_id),
+            b.milestone_id == str(milestone_id),
+            content_versions.c.status == "confirmed",
+        )
+        .order_by(b.block_no, b.tx_index)
+    )
+    with db_connection() as connection:
+        rows = connection.execute(query).mappings().all()
+    return [BoundActivity(content=row_version(row), **row) for row in rows]

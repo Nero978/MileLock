@@ -1,4 +1,18 @@
 export default {
+  activity: {
+    settlementUnavailable: '暫時無法從鏈上核對結算金額。',
+    history: '交付與爭議紀錄',
+    delivery: '交付說明',
+    evidence: '證據說明',
+    rework: '返工意見',
+    approval: '驗收放款',
+    ruling: '裁決說明',
+    bound: '已關聯交易',
+    mismatch: '紀錄核對失敗',
+    review: '正在驗收交付 v{version}，確認後將放款。',
+    unavailable: '紀錄載入失敗，請重新整理。',
+    legacy: '目前交付缺少已核驗的原文，驗收前請核對鏈上摘要。',
+  },
   terms: {
     name: '里程碑名稱',
     scope: '工作範圍',

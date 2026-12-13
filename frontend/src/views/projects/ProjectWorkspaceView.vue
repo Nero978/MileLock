@@ -18,6 +18,7 @@ import {
   roleOf,
   states,
 } from '@/contracts/milelock.js'
+import { prepareActivity } from '@/utils/activity.js'
 import { emptyTerms, prepareTerms } from '@/utils/terms.js'
 import { createContentDraft, confirmContentVersion } from '@/api/content.js'
 import { projectParticipants, WorkspaceInputError } from '@/utils/inputs.js'
@@ -72,7 +73,9 @@ const storageKey = 'milelock.pendingTerms'
 try {
   const stored = JSON.parse(sessionStorage.getItem(storageKey))
   if (Array.isArray(stored))
-    pending.value = stored.filter((item) => Number.isSafeInteger(item?.id) && item?.request?.terms)
+    pending.value = stored.filter(
+      (item) => Number.isSafeInteger(item?.id) && (item?.request?.terms || item?.request?.activity),
+    )
 } catch {
   /* Storage may be unavailable. */
 }
@@ -81,9 +84,9 @@ const pendingHere = computed(() =>
     (item) =>
       walletMatchesSession.value &&
       item.author?.toLowerCase() === account.value.toLowerCase() &&
-      item.request.terms.registry?.toLowerCase() ===
+      (item.request.terms ?? item.request.activity).registry?.toLowerCase() ===
         deployment.value?.contracts.ProjectRegistry.toLowerCase() &&
-      item.request.terms.project_id === String(projectId.value),
+      (item.request.terms ?? item.request.activity).project_id === String(projectId.value),
   ),
 )
 function keepPending(items) {
@@ -94,7 +97,7 @@ function keepPending(items) {
     /* Retry in memory. */
   }
 }
-async function syncTerms(item) {
+async function syncContent(item) {
   retrying.value = true
   try {
     await confirmContentVersion(item.id, item.request)
@@ -330,15 +333,20 @@ async function execute(operation, options = {}) {
     const signer = await provider.getSigner(account.value)
     const contracts = getContracts(deployment.value.contracts, signer)
     let sync
-    if (options.terms) {
-      const { kind, fields, args } = prepareTerms(options.terms, options.milestone)
-      const contract = options.milestone ? contracts.changes : contracts.registry
+    if (options.terms || options.activity) {
+      const action = options.activity
+      const { kind, fields, args } = action ?? prepareTerms(options.terms, options.milestone)
+      const contract = action
+        ? contracts[action.target]
+        : options.milestone
+          ? contracts.changes
+          : contracts.registry
       const context = { chain_id: Number(chainId), contract_address: contract.target }
       const draft = await createContentDraft({
         ...context,
         kind,
         fields,
-        subject_key: 'terms:' + crypto.randomUUID(),
+        subject_key: kind + ':' + crypto.randomUUID(),
       }).catch(() => {
         throw new WorkspaceInputError('terms.draft')
       })
@@ -349,19 +357,26 @@ async function execute(operation, options = {}) {
         options.projectId !== projectId.value
       )
         throw new WorkspaceInputError('work.errors.unauthorized')
-      if (draft.content_hash !== args[2]) throw new WorkspaceInputError('terms.mismatch')
+      if (draft.content_hash !== (action?.digest ?? args[2]))
+        throw new WorkspaceInputError('terms.mismatch')
       sync = {
         id: draft.id,
         author: account.value,
         request: {
           ...context,
-          terms: { registry: contracts.registry.target, project_id: String(options.projectId) },
+          [action ? 'activity' : 'terms']: {
+            registry: contracts.registry.target,
+            project_id: String(options.projectId),
+            ...(action ? { milestone_id: String(options.milestone.id) } : {}),
+          },
         },
       }
       operation = () =>
-        options.milestone
-          ? contract.propose(options.milestone.id, ...args)
-          : contract.addMilestone(options.projectId, ...args)
+        action
+          ? contract[action.method](...args)
+          : options.milestone
+            ? contract.propose(options.milestone.id, ...args)
+            : contract.addMilestone(options.projectId, ...args)
     }
     const sent = await operation(contracts)
     transaction.value = { key: 'work.tx.pending', hash: sent.hash }
@@ -377,7 +392,7 @@ async function execute(operation, options = {}) {
     if (sync) {
       sync.request.tx_hash = receipt.hash
       keepPending([...pending.value, sync])
-      await syncTerms(sync)
+      await syncContent(sync)
       if (!options.milestone && projectId.value === options.projectId) terms.value = emptyTerms()
     }
     if (options.created) {
@@ -428,6 +443,17 @@ function confirmCreate() {
     return execute(({ registry }) => registry.createProject(...participants), { created: true })
 }
 
+function saveActivity(kind, form, milestone, open) {
+  try {
+    const payload = kind === 'delivery' ? { ...form, submissionId: crypto.randomUUID() } : form
+    const activity = prepareActivity(kind, payload, milestone, open)
+    return execute(null, { activity, projectId: milestone.projectId, milestone })
+  } catch (error) {
+    if (error instanceof WorkspaceInputError) MessagePlugin.warning(t(error.message))
+    else throw error
+  }
+}
+
 function addMilestone({ validateResult }) {
   if (validateResult !== true) return
   return saveTerms(terms.value)
@@ -470,7 +496,7 @@ function saveTerms(form, milestone) {
             variant="text"
             :loading="retrying"
             :disabled="busy"
-            @click="syncTerms(item).then(refresh)"
+            @click="syncContent(item).then(refresh)"
             >{{ t('status.retry') }}</t-button
           ></template
         >
@@ -722,6 +748,7 @@ function saveTerms(form, milestone) {
           :enabled="walletMatchesSession"
           :busy="busy"
           :project="project"
+          @save-activity="saveActivity"
           @save-terms="saveTerms"
           @execute="execute"
         />

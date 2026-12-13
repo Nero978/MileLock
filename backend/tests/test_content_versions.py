@@ -407,3 +407,223 @@ class ContentVersionTest(unittest.TestCase):
         ).json()[0]
         self.assertEqual((item["proposal_id"], item["base_version"]), ("42", "4"))
         self.assertEqual(item["content"]["payload"]["reason"], "New layout")
+
+    def setup_activity(self):
+        self.context = {
+            "registry": CONTRACT,
+            "project_id": secrets.randbits(63) + 1,
+            "milestone_id": 7,
+        }
+        self.escrow = "0x" + "33" * 20
+        self.disputes = "0x" + "44" * 20
+        self.arb = Account.create()
+        self.roles = {
+            "client": self.wallet.address,
+            "freelancer": self.other.address,
+            "arbitrator": self.arb.address,
+        }
+        self.tokens = {
+            key: self.login(user)
+            for key, user in [
+                ("client", self.wallet),
+                ("freelancer", self.other),
+                ("arbitrator", self.arb),
+            ]
+        }
+        self.enterContext(patch("app.utils.chain.read_project_roles", return_value=self.roles))
+
+        def read(contract, getter, args, outputs, settings):
+            return {
+                "changeOrders()": (CONTRACT,),
+                "escrow()": (self.escrow,),
+                "disputeResolution()": (self.disputes,),
+                "registry()": (CONTRACT,),
+                "getTerms(uint256)": (self.context["project_id"], 100, 1700000000, 2, b""),
+            }[getter]
+
+        self.enterContext(patch("app.routes.content.activity.read", side_effect=read))
+        self.rpc = self.enterContext(patch("app.routes.content.activity.rpc_call"))
+
+    def history(self, token):
+        return self.api.get(
+            "/api/content/activity",
+            params={**self.context, "chain_id": CHAIN_ID},
+            headers=self.auth(token),
+        )
+
+    def publish_activity(self, role, kind, fields, index, method, types, args, logs, expected=200):
+        from eth_abi import encode
+        from eth_utils import keccak
+
+        contract = self.disputes if kind in ("ruling", "evidence") else self.escrow
+        headers = self.auth(self.tokens[role])
+        self.tx_hash = "0x" + secrets.token_hex(32)
+        base = {"chain_id": CHAIN_ID, "contract_address": contract}
+        draft = self.api.post(
+            "/api/content/versions",
+            headers=headers,
+            json={**base, "kind": kind, "fields": fields, "subject_key": self.tx_hash},
+        ).json()
+        signature = method + "(uint256," + ",".join(types) + ")"
+        self.rpc.return_value = {
+            "from": self.roles[role],
+            "to": contract,
+            "hash": self.tx_hash,
+            "chainId": hex(CHAIN_ID),
+            "input": "0x"
+            + keccak(text=signature)[:4].hex()
+            + encode(["uint256", *types], [7, *args]).hex(),
+        }
+        self.receipt.update(
+            to=contract,
+            transactionHash=self.tx_hash,
+            blockNumber="0x50",
+            transactionIndex=hex(index),
+            logs=[],
+        )
+        for owner, event, data in logs:
+            topics = ["0x" + keccak(text=event).hex(), f"0x{7:064x}"]
+            if event.startswith("EvidenceSubmitted"):
+                topics.append(f"0x{int(self.roles[role], 16):064x}")
+            self.receipt["logs"].append({"address": owner, "topics": topics, "data": data})
+        url = f"/api/content/versions/{draft['id']}/confirm"
+        body = {**base, "activity": self.context, "tx_hash": self.tx_hash}
+        result = self.api.post(url, json=body, headers=headers)
+        self.assertEqual(result.status_code, expected, result.text)
+        if expected == 200:
+            self.assertEqual(self.api.post(url, json=body, headers=headers).status_code, 200)
+        return draft["content_hash"]
+
+    def test_delivery_rework_resubmission_and_approval(self):
+        self.setup_activity()
+
+        def deliver(index):
+            fields = {
+                "summary": "Build",
+                "links": "https://example.org/build",
+                "submissionId": str(index),
+            }
+            digest = content_hash("delivery", fields)
+            return self.publish_activity(
+                "freelancer",
+                "delivery",
+                fields,
+                index,
+                "submit",
+                ["uint64", "bytes32"],
+                [2, bytes.fromhex(digest[2:])],
+                [(self.escrow, "Delivered(uint256,bytes32)", digest)],
+            )
+
+        first = deliver(1)
+        # A delayed feedback sync must still sort before the second delivery.
+        second = deliver(3)
+        self.assertNotEqual(first, second)
+        self.publish_activity(
+            "client",
+            "rework",
+            {"summary": "Fix chart", "deliveryHash": first},
+            2,
+            "requestRework",
+            ["bytes32"],
+            [bytes.fromhex(first[2:])],
+            [(self.escrow, "ReworkRequested(uint256)", "0x")],
+        )
+        self.publish_activity(
+            "client",
+            "approval",
+            {"deliveryHash": second},
+            4,
+            "approve",
+            ["bytes32"],
+            [bytes.fromhex(second[2:])],
+            [(self.escrow, "Settled(uint256,uint256,uint256)", f"0x{0:064x}{100:064x}")],
+        )
+        for token in self.tokens.values():
+            result = self.history(token)
+            self.assertEqual(result.headers["Cache-Control"], "no-store")
+            rows = result.json()
+            self.assertEqual([r["chain_digest"] for r in rows], [first, first, second, second])
+            self.assertEqual(
+                [r["content"]["payload"].get("summary") for r in rows],
+                ["Build", "Fix chart", "Build", None],
+            )
+            self.assertEqual(rows[0]["content"]["payload"]["submissionId"], "1")
+            self.assertEqual(rows[2]["content"]["payload"]["submissionId"], "3")
+            self.assertEqual(rows[-1]["freelancer_share"], "100")
+
+    def test_append_evidence_and_bind_ruling(self):
+        self.setup_activity()
+        for i, (actor, method) in enumerate(
+            [("client", "openDispute"), ("freelancer", "submitEvidence")]
+        ):
+            fields = {"summary": actor, "links": "https://example.org/proof"}
+            digest = content_hash("evidence", fields)
+            self.publish_activity(
+                actor,
+                "evidence",
+                fields,
+                i,
+                method,
+                ["bytes32"],
+                [bytes.fromhex(digest[2:])],
+                [(self.disputes, "EvidenceSubmitted(uint256,address,bytes32)", digest)],
+            )
+        self.assertEqual(self.history(self.login(Account.create())).status_code, 403)
+        logs = [
+            (self.escrow, "Settled(uint256,uint256,uint256)", f"0x{25:064x}{75:064x}"),
+            (self.disputes, "RulingIssued(uint256,uint256)", f"0x{75:064x}"),
+        ]
+        for actor, share, status in [
+            ("client", 75, 403),
+            ("arbitrator", 50, 409),
+            ("arbitrator", 75, 200),
+        ]:
+            self.publish_activity(
+                actor,
+                "ruling",
+                {"summary": "Partial work", "share": str(share)},
+                3,
+                "rule",
+                ["uint256"],
+                [75],
+                logs,
+                status,
+            )
+        rows = self.history(self.tokens["client"]).json()
+        self.assertEqual(
+            [item["content"]["kind"] for item in rows], ["evidence", "evidence", "ruling"]
+        )
+        self.assertEqual(rows[-1]["content"]["tx_hash"], self.tx_hash)
+        self.assertEqual((rows[-1]["client_share"], rows[-1]["freelancer_share"]), ("25", "75"))
+
+    def test_mismatched_evidence_and_unrelated_settlement_are_rejected(self):
+        self.setup_activity()
+        fields = {"summary": "original"}
+        digest = content_hash("evidence", fields)
+        self.publish_activity(
+            "client",
+            "evidence",
+            fields,
+            1,
+            "submitEvidence",
+            ["bytes32"],
+            [bytes.fromhex(digest[2:])],
+            [(self.disputes, "EvidenceSubmitted(uint256,address,bytes32)", "0x" + "00" * 32)],
+            409,
+        )
+        self.publish_activity(
+            "arbitrator",
+            "ruling",
+            {"summary": "Refund", "share": "0"},
+            2,
+            "rule",
+            ["uint256"],
+            [0],
+            [
+                (self.disputes, "Settled(uint256,uint256,uint256)", f"0x{100:064x}{0:064x}"),
+                (self.disputes, "RulingIssued(uint256,uint256)", f"0x{0:064x}"),
+            ],
+            409,
+        )
+        self.assertEqual(self.history(self.tokens["arbitrator"]).json(), [])

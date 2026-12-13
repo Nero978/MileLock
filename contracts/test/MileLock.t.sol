@@ -15,9 +15,11 @@ interface Vm {
     function deal(address account, uint256 balance) external;
     function prank(address sender) external;
     function expectRevert(bytes4 selector) external;
+    function expectEmit(bool topic1, bool topic2, bool topic3, bool data, address emitter) external;
 }
 
 contract MileLockTest {
+    event EvidenceSubmitted(uint256 indexed milestoneId, address indexed participant, bytes32 evidenceHash);
     Vm private constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     address private constant CLIENT = address(0xCA);
     address private constant FREELANCER = address(0xFB);
@@ -143,6 +145,61 @@ contract MileLockTest {
         disputes.openDispute(milestoneId, EVIDENCE);
         (MilestoneEscrow.State state,,) = escrow.escrows(milestoneId);
         require(state == MilestoneEscrow.State.Disputed, "disputed");
+    }
+
+    function testApprovalUsesResubmittedDeliveryHash() public {
+        fundAndDeliver();
+        vm.prank(CLIENT);
+        escrow.requestRework(milestoneId, DELIVERY);
+        bytes32 revised = keccak256("Revised delivery");
+        vm.prank(FREELANCER);
+        escrow.submit(milestoneId, 1, revised);
+
+        vm.expectRevert(InvalidState.selector);
+        vm.prank(CLIENT);
+        escrow.approve(milestoneId, DELIVERY);
+        vm.prank(CLIENT);
+        escrow.approve(milestoneId, revised);
+
+        (MilestoneEscrow.State state, uint256 balance, bytes32 digest) = escrow.escrows(milestoneId);
+        require(state == MilestoneEscrow.State.Settled && balance == 0, "settled");
+        require(digest == revised && escrow.withdrawable(FREELANCER) == 1 ether, "revised payment");
+    }
+
+    function testDisputeEvidenceCanBeAppendedByBothParties() public {
+        fundAndDeliver();
+        vm.prank(CLIENT);
+        disputes.openDispute(milestoneId, EVIDENCE);
+
+        bytes32 addition = keccak256("Additional evidence");
+        vm.expectEmit(true, true, false, true, address(disputes));
+        emit EvidenceSubmitted(milestoneId, FREELANCER, addition);
+        vm.prank(FREELANCER);
+        disputes.submitEvidence(milestoneId, addition);
+
+        vm.expectEmit(true, true, false, true, address(disputes));
+        emit EvidenceSubmitted(milestoneId, CLIENT, addition);
+        vm.prank(CLIENT);
+        disputes.submitEvidence(milestoneId, addition);
+
+        vm.expectRevert(Unauthorized.selector);
+        vm.prank(address(0xFF));
+        disputes.submitEvidence(milestoneId, addition);
+    }
+
+    function testRulingCanRefundAllOrPayAll(uint8 outcome) public {
+        fundAndDeliver();
+        vm.prank(CLIENT);
+        disputes.openDispute(milestoneId, EVIDENCE);
+
+        uint256 payout = outcome % 2 == 0 ? 0 : 1 ether;
+        vm.prank(ARBITRATOR);
+        disputes.rule(milestoneId, payout);
+
+        (MilestoneEscrow.State state, uint256 balance,) = escrow.escrows(milestoneId);
+        require(state == MilestoneEscrow.State.Settled && balance == 0, "settled");
+        require(escrow.withdrawable(CLIENT) == 1 ether - payout, "client credit");
+        require(escrow.withdrawable(FREELANCER) == payout, "freelancer credit");
     }
 
     function fundAndDeliver() private {
