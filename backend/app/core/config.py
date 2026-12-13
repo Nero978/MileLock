@@ -1,6 +1,7 @@
 from functools import cache
 from urllib.parse import urlsplit
 
+from eth_utils import to_checksum_address
 from pydantic import AnyHttpUrl, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
@@ -20,6 +21,15 @@ class Settings(BaseSettings):
     resend_from_email: str = ""
     chain_id: int = 11155111
     chain_rpc_url: str = "https://ethereum-sepolia-rpc.publicnode.com"
+
+    timeline_start_blocks: dict[str, int] = {}
+
+    @field_validator("timeline_start_blocks")
+    @classmethod
+    def validate_start_blocks(cls, blocks: dict[str, int]) -> dict[str, int]:
+        if any(block < 0 for block in blocks.values()):
+            raise ValueError("Timeline deployment blocks must be nonnegative")
+        return {to_checksum_address(registry): block for registry, block in blocks.items()}
 
     @field_validator("auth_origin")
     @classmethod
