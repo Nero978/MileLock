@@ -94,8 +94,8 @@ function detail(id) {
     hover
   >
     <template #id="{ row }">
-      <RouterLink class="project-link" :to="detail(row.id)">
-        <ProjectTitle :id="row.id" :name="row.name ?? names[row.id]" />
+      <RouterLink :to="detail(row.id)">
+        <ProjectTitle :id="row.id" class="project-link" :name="row.name ?? names[row.id]" />
       </RouterLink>
       <div v-if="sidebar.isMobile" class="summary">
         <t-tag :theme="row.accepted ? 'success' : 'warning'" variant="light">{{
@@ -115,11 +115,13 @@ function detail(id) {
     <template #milestoneCount="{ row }"
       ><span class="numeric">{{ row.count }}</span></template
     >
-    <template #view="{ row }"
-      ><RouterLink class="project-link" :to="detail(row.id)">{{
-        t('ui.view')
-      }}</RouterLink></template
-    >
+    <template #view="{ row }">
+      <RouterLink v-slot="{ navigate, href }" :to="detail(row.id)" custom>
+        <t-link :href="href" theme="primary" @click="navigate">
+          {{ t('ui.view') }}
+        </t-link>
+      </RouterLink>
+    </template>
     <template #empty
       ><t-empty v-if="!loading" size="small" :title="empty" /><span v-else role="status">{{
         t('work.loading')
@@ -132,9 +134,10 @@ function detail(id) {
   overflow-wrap: anywhere;
   color: var(--td-brand-color);
   text-decoration: none;
+  transition: color 0.2s ease-in-out;
 }
 .project-link:hover {
-  text-decoration: underline;
+  color: var(--td-brand-color-hover);
 }
 .summary {
   display: flex;
