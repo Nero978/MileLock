@@ -7,6 +7,7 @@ import {
   DashboardIcon,
   RootListIcon,
   UserIcon,
+  WalletIcon,
 } from 'tdesign-icons-vue-next'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -20,6 +21,7 @@ const items = computed(() => [
   { name: 'dashboard', label: t('dashboard.title'), icon: DashboardIcon },
   { name: 'projects', label: t('ui.projects'), icon: RootListIcon },
   { name: 'project-new', label: t('work.createProject'), icon: AddCircleIcon },
+  { name: 'funds', label: t('funds.title'), icon: WalletIcon },
   { name: 'profile', label: t('profile.title'), icon: UserIcon },
   ...(sidebar.isMobile
     ? [{ name: 'status', label: t('nav.systemStatus'), icon: InfoCircleIcon }]

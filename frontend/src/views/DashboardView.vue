@@ -1,14 +1,15 @@
 <script setup>
+import { WalletIcon } from 'tdesign-icons-vue-next'
+import WithdrawButton from '@/components/common/WithdrawButton.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ProjectTable from '@/components/common/ProjectTable.vue'
-import { formatEther, BrowserProvider, isError } from 'ethers'
+import { formatEther, BrowserProvider } from 'ethers'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WalletRecoveryDialog from '@/components/common/WalletRecoveryDialog.vue'
 import { useDapp } from '@/composables/useDapp.js'
 import {
   chainId,
-  explorer,
   getContracts,
   readProjectPage,
   readRecentTasks,
@@ -31,11 +32,9 @@ const ready = computed(() =>
 const recoveryVisible = ref(false)
 const loading = ref(false)
 const failed = ref(false)
-const withdrawing = ref(false)
 const credits = ref(null)
 const recent = shallowRef([])
 const tasks = shallowRef([])
-const transactionHash = ref('')
 let requestId = 0
 
 async function refresh() {
@@ -72,37 +71,6 @@ watch([ready, account, deployment], refresh, { immediate: true })
 onUnmounted(() => {
   requestId++
 })
-
-async function withdraw() {
-  if (!ready.value || withdrawing.value || !credits.value) return
-  withdrawing.value = true
-  transactionHash.value = ''
-  try {
-    const provider = new BrowserProvider(wallet, Number(chainId), { cacheTimeout: -1 })
-    await provider.getNetwork()
-    const signer = await provider.getSigner(account.value)
-    const { escrow } = getContracts(deployment.value.contracts, signer)
-    const sent = await escrow.withdraw()
-    transactionHash.value = sent.hash
-    try {
-      await sent.wait(1)
-    } catch (error) {
-      if (!isError(error, 'TRANSACTION_REPLACED') || error.cancelled) throw error
-      transactionHash.value = error.receipt.hash
-    }
-    MessagePlugin.success(t('work.tx.confirmed'))
-    await refresh()
-  } catch (error) {
-    const key = isError(error, 'ACTION_REJECTED')
-      ? 'work.tx.declined'
-      : isError(error, 'TRANSACTION_REPLACED') && error.cancelled
-        ? 'work.tx.cancelled'
-        : 'work.errors.transaction'
-    MessagePlugin.warning(t(key))
-  } finally {
-    withdrawing.value = false
-  }
-}
 </script>
 
 <template>
@@ -145,14 +113,15 @@ async function withdraw() {
       <p v-else-if="credits !== null" class="dashboard-balance numeric">
         {{ formatEther(credits) }} ETH
       </p>
-      <t-button :loading="withdrawing" :disabled="!credits || withdrawing" @click="withdraw">{{
-        t('work.withdraw')
-      }}</t-button>
-      <p v-if="transactionHash">
-        <a :href="explorer + '/tx/' + transactionHash" target="_blank" rel="noopener noreferrer">{{
-          t('ui.explore')
-        }}</a>
-      </p>
+      <t-space break-line align="center">
+        <WithdrawButton :credits="credits" @confirmed="refresh" />
+        <RouterLink v-slot="{ href, navigate }" :to="{ name: 'funds' }" custom>
+          <t-link theme="primary" :href="href" @click="navigate">
+            <template #prefixIcon><WalletIcon /></template>
+            {{ t('funds.title') }}
+          </t-link>
+        </RouterLink>
+      </t-space>
     </t-card>
 
     <t-card>

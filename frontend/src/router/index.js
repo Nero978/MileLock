@@ -48,6 +48,12 @@ export const router = createRouter({
           meta: { titleKey: 'dashboard.title' },
         },
         {
+          path: 'funds',
+          name: 'funds',
+          component: () => import('@/views/FundsView.vue'),
+          meta: { titleKey: 'funds.title' },
+        },
+        {
           path: 'projects',
           name: 'projects',
           component: () => import('@/views/projects/ProjectListView.vue'),

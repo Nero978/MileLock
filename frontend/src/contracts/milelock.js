@@ -29,6 +29,7 @@ const interfaces = {
     'function requestRework(uint256, bytes32)',
     'function approve(uint256, bytes32)',
     'function withdraw()',
+    'event Withdrawal(address indexed account, uint256 amount)',
     'event Settled(uint256 indexed milestoneId, uint256 clientShare, uint256 freelancerShare)',
   ],
   ChangeOrderManager: [

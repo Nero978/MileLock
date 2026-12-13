@@ -365,6 +365,63 @@ class EventIndexTest(unittest.TestCase):
         self.actor = address()
         self.assertEqual(self.api.get(url).status_code, 403)
 
+    def funds(self, view="transactions", **params):
+        with patch("app.routes.funds.wallet_for", return_value=self.actor):
+            response = self.api.get(
+                "/api/funds/" + view, params={"registry": self.registry, "refresh": False, **params}
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        return response.json()
+
+    def test_account_history_and_exact_totals(self):
+        amount = 2**200 + 3
+        self.emit("Settled", 10, 0, [self.milestone + 1], [0, amount])
+        tx = self.emit("Settled", 11, 0, [self.milestone], [25, 75])
+        self.emit("RulingIssued", 11, 1, [self.milestone], [75], tx=tx)
+        self.emit("Withdrawal", 11, 2, [self.freelancer], [amount + 75])
+        self.emit("Withdrawal", 12, 0, [self.client_wallet], [25])
+        self.emit("Withdrawal", 12, 1, [self.client_wallet], [999])
+        self.entries[-1]["address"] = self.disputes
+        self.indexer().sync_batch(10, 10)
+        self.assertEqual(len(self.fetch_rows()), 3)
+        self.assertEqual([r["kind"] for r in self.funds()["items"]], ["withdrawal", "refund"])
+        self.actor = self.freelancer
+        summary = self.funds("summary")
+        self.assertEqual(summary["incoming"], str(amount + 75))
+        self.assertEqual(summary["withdrawn"], str(amount + 75))
+        first = self.funds(limit=1)
+        self.assertIsNone(first["items"][0]["project_id"])
+        self.assertEqual(first["items"], self.funds("withdrawals")["items"])
+        rest = self.funds(before=first["next_cursor"])
+        self.assertEqual([r["kind"] for r in rest["items"]], ["award", "approval"])
+        self.assertEqual(
+            self.funds(project_id=self.project, kind="award")["items"], rest["items"][:1]
+        )
+        self.assertEqual(self.funds(until=1700000011)["items"], rest["items"][1:])
+        self.actor = self.arbitrator
+        self.assertEqual(self.funds()["items"], [])
+        self.assertEqual(self.funds("summary")["incoming"], "0")
+
+    def test_pre_upgrade_cursor_backfills_without_replaying_project_rows(self):
+        from app.models import index_cursors
+
+        indexer = self.indexer()
+        indexer.cursor(10)
+        with self.engine.begin() as conn:
+            conn.execute(update(index_cursors).filter_by(**indexer.scope).values(next_block=12))
+        self.emit("Withdrawal", 10, 0, [self.actor], [99])
+        self.emit("Delivered", 11, 0, [self.milestone], [bytes(32)])
+        self.emit("Withdrawal", 12, 0, [self.actor], [55])
+        self.assertTrue(indexer.sync_batch(10, 1))
+        self.assertEqual(indexer.cursor(10)["next_block"], 12)
+        self.assertTrue(indexer.sync_batch(10, 5))
+        self.assertFalse(indexer.sync_batch(10, 5))
+        self.assertEqual(self.fetch_rows(), [])
+        self.assertEqual(self.funds("summary")["withdrawn"], "154")
+        indexer.rebuild(10)
+        self.assertEqual(self.funds()["items"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

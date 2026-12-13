@@ -20,6 +20,7 @@ LATER_REVISIONS = (
     "0008_activity_bindings",
     "0009_project_event_index",
     "0010_timeline_sync",
+    "0011_fund_entries",
 )
 
 
@@ -59,6 +60,7 @@ class LegacySessionMigrationTest(unittest.TestCase):
                 "activity_bindings",
                 "event_index_cursors",
                 "project_events",
+                "fund_entries",
             },
         )
         self.assertEqual(compare_metadata(self.context, metadata), [])

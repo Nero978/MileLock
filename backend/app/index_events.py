@@ -16,7 +16,9 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from app.core.config import get_settings
 from app.db.session import get_engine
 from app.models import index_cursors, project_events
+from app.models.timeline import fund_entries
 from app.routes.content.terms import read
+from app.utils import chain
 from app.utils.chain import rpc_call
 
 log = logging.getLogger(__name__)
@@ -58,6 +60,7 @@ EVENTS = {
         Event("registry", "ProjectCreated", (PROJECT, ACTOR, ("freelancer", "address"))),
         Event("registry", "ProjectAccepted", (PROJECT,)),
         Event("registry", "TermsRecorded", (MILESTONE,), (("version", "uint64"),)),
+        Event("escrow", "Withdrawal", (ACTOR,), (("amount", UINT),)),
         Event("escrow", "Funded", (MILESTONE,), (("amount", UINT),)),
         Event("escrow", "Delivered", (MILESTONE,), (DIGEST,)),
         Event("escrow", "ReworkRequested", (MILESTONE,)),
@@ -131,6 +134,7 @@ class EventIndexer:
     def rebuild(self, start_block):
         with self.engine.begin() as connection:
             connection.execute(delete(index_cursors).filter_by(**self.scope))
+            connection.execute(delete(fund_entries).filter_by(**self.scope))
             connection.execute(delete(project_events).filter_by(**self.scope))
             connection.execute(
                 insert(index_cursors).values(
@@ -141,13 +145,19 @@ class EventIndexer:
                 )
             )
 
-    def collect(self, contracts, start, end):
+    def collect(self, contracts, start, end, *, timeline_start):
+        # During backfill the sender and unrelated project history are already indexed.
+        topics = [
+            topic
+            for topic, event in EVENTS.items()
+            if end >= timeline_start or event.name in ("Withdrawal", "Settled", "RulingIssued")
+        ]
         entries = self.rpc(
             "eth_getLogs",
             [
                 {
                     "address": list(contracts.values()),
-                    "topics": [list(EVENTS)],
+                    "topics": [topics],
                     "fromBlock": hex(start),
                     "toBlock": hex(end),
                 }
@@ -158,6 +168,13 @@ class EventIndexer:
             if entry.get("removed"):
                 raise ValueError("RPC returned a removed log for a finalized block")
             event = EVENTS[entry["topics"][0]]
+            block_no = int(entry["blockNumber"], 16)
+            if block_no < timeline_start and event.name not in (
+                "Withdrawal",
+                "Settled",
+                "RulingIssued",
+            ):
+                continue
             if entry["address"].lower() != contracts[event.contract].lower():
                 continue
             fields = event.decode(entry)
@@ -176,7 +193,7 @@ class EventIndexer:
                         self.settings,
                     )[0]
                 milestone_id = proposals[proposal_id]
-            if project_id is None:
+            if project_id is None and event.name != "Withdrawal":
                 if milestone_id not in milestones:
                     milestones[milestone_id] = read(
                         self.registry,
@@ -186,18 +203,17 @@ class EventIndexer:
                         self.settings,
                     )[0]
                 project_id = milestones[milestone_id]
-            if not project_id:
+            if not project_id and event.name != "Withdrawal":
                 raise ValueError("RPC returned an event without a project")
             tx = entry["transactionHash"].lower()
             actor = fields.pop("actor", None)
-            if actor is None:
+            if actor is None and block_no >= timeline_start:
                 if tx not in senders:
                     transaction = self.rpc("eth_getTransactionByHash", [tx])
                     if not transaction.get("from"):
                         raise HTTPException(503, "Missing transaction sender")
                     senders[tx] = transaction["from"]
                 actor = senders[tx]
-            block_no = int(entry["blockNumber"], 16)
             block_hash = entry["blockHash"]
             if block_hash not in points:
                 block = self.rpc("eth_getBlockByHash", [block_hash, False])
@@ -211,7 +227,7 @@ class EventIndexer:
                 **self.scope,
                 "tx_hash": tx,
                 "log_index": index,
-                "project_id": str(project_id),
+                "project_id": str(project_id) if project_id is not None else None,
                 "milestone_id": str(milestone_id) if milestone_id is not None else None,
                 "proposal_id": str(proposal_id) if proposal_id is not None else None,
                 "kind": event.name,
@@ -227,13 +243,43 @@ class EventIndexer:
             }
         return list(rows.values())
 
+    def ledger(self, rows):
+        # All logs of one transaction are in the same block, even for wallet batches.
+        rulings = {(r["tx_hash"], r["milestone_id"]) for r in rows if r["kind"] == "RulingIssued"}
+        projects = {}
+        for row in rows:
+            if row["kind"] not in ("Withdrawal", "Settled"):
+                continue
+            fields = json.loads(row["details_json"])
+            base = {
+                k: v
+                for k, v in row.items()
+                if k not in ("actor", "details_json", "proposal_id", "kind")
+            }
+            if row["kind"] == "Withdrawal":
+                yield dict(base, account=row["actor"], kind="withdrawal", amount=fields["amount"])
+                continue
+            pid = row["project_id"]
+            if pid not in projects:
+                projects[pid] = chain.read_project_roles(self.registry, int(pid), self.settings)
+            ruled = (row["tx_hash"], row["milestone_id"]) in rulings
+            for role, kind in (
+                ("client", "refund"),
+                ("freelancer", "award" if ruled else "approval"),
+            ):
+                amount = fields[role + "_share"]
+                if int(amount):
+                    yield dict(base, account=projects[pid][role], kind=kind, amount=amount)
+
     def sync_batch(self, start_block, batch_size, *, generation=None):
         if int(self.rpc("eth_chainId", []), 16) != self.settings.chain_id:
             raise ValueError("RPC network does not match CHAIN_ID")
         cursor = self.cursor(start_block)
         if generation is not None and cursor["generation"] != generation:
             return False
-        start = cursor["next_block"]
+        # Pre-upgrade cursors replay only the missing ledger, preserving timeline rows.
+        funds_start = cursor["funds_next_block"]
+        start = start_block if funds_start is None else funds_start
         finalized = self.rpc("eth_getBlockByNumber", ["finalized", False])
         if not finalized.get("number"):
             raise HTTPException(503, "Missing finalized block number")
@@ -242,15 +288,28 @@ class EventIndexer:
         self.has_more = end < tip
         if end < start:
             return False
-        rows = self.collect(self.contracts(), start, end)
+        rows = self.collect(self.contracts(), start, end, timeline_start=cursor["next_block"])
+        entries = list(self.ledger(rows))
+        rows = [
+            r
+            for r in rows
+            if r["kind"] != "Withdrawal" and r["block_number"] >= cursor["next_block"]
+        ]
         with self.engine.begin() as connection:
             result = connection.execute(
                 update(index_cursors)
-                .filter_by(**self.scope, next_block=start, generation=cursor["generation"])
-                .values(next_block=end + 1)
+                .filter_by(
+                    **self.scope,
+                    next_block=cursor["next_block"],
+                    funds_next_block=funds_start,
+                    generation=cursor["generation"],
+                )
+                .values(next_block=max(cursor["next_block"], end + 1), funds_next_block=end + 1)
             )
             # The events and next block commit together. A racing worker or rebuild
             # invalidates this batch before any event is written.
+            if result.rowcount == 1 and entries:
+                connection.execute(insert(fund_entries), entries)
             if result.rowcount == 1 and rows:
                 connection.execute(insert(project_events), rows)
         return result.rowcount == 1

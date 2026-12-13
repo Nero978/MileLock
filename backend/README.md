@@ -109,3 +109,15 @@ uv run --locked python -m app.index_events --registry "$REGISTRY" --start-block 
 ```
 
 已有游标优先于环境变量。若要更改起始区块或重建，请在上面的命令追加 `--rebuild`，并同步修改配置。重建会清空该网络和 Registry 的时间线及游标，保留链下原文和其他部署的索引。
+
+### 资金中心
+
+部署前执行 `uv run --locked alembic upgrade head`。迁移 `0011_fund_entries` 保留项目时间线和已有游标。首次同步从原部署起始区块回填资金记录。时间线和资金中心共用同步任务，已有时间线不会重复写入。大范围回填可运行上面的索引 CLI，无需 `--rebuild`。
+
+登录后，以下 GET 接口均需传入 `registry`，服务端从会话确定钱包地址。金额为以 Wei 为单位的十进制字符串。
+
+- `/api/funds/summary` 返回累计结算入账和累计已提现金额。
+- `/api/funds/transactions` 可按 `kind`、`project_id` 筛选。类型包括 approval、award、refund 和 withdrawal。
+- `/api/funds/withdrawals` 只返回提款。提款以合约 Withdrawal 事件的账户为准，可跨项目合并，项目和里程碑编号为空。
+
+列表支持时间戳区间 `[since, until)` 和 `before` 游标分页。历史记录仅含最终确认的区块，同步进度见 `indexed_through` 和 `sync_state`。轮询和翻页传 `refresh=false`。可提现余额由前端直接向合约查询。
