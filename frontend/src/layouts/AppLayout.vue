@@ -26,13 +26,15 @@ onUnmounted(sidebar.closeMobile)
   <t-layout class="app-layout">
     <SkipLink />
     <SiteHeader
-      ><template #navigation><SidebarToggle v-if="sidebar.isMobile" /></template
+      ><template #navigation><SidebarToggle /></template
     ></SiteHeader>
     <t-layout class="app-frame">
-      <t-aside v-if="!sidebar.isMobile && !sidebar.collapsed" class="app-sidebar" width="232px">
-        <div class="sidebar-toolbar">
-          <SidebarToggle />
-        </div>
+      <t-aside
+        v-if="!sidebar.isMobile"
+        class="app-sidebar"
+        :inert="sidebar.collapsed"
+        :width="sidebar.collapsed ? '0px' : '232px'"
+      >
         <WorkspaceSidebar id="workspace-navigation" />
       </t-aside>
       <t-drawer
@@ -51,9 +53,6 @@ onUnmounted(sidebar.closeMobile)
         <WorkspaceSidebar id="workspace-mobile-navigation" @navigate="sidebar.closeMobile" />
       </t-drawer>
       <t-content id="main-content" ref="mainContent" class="app-main" tabindex="-1">
-        <div v-if="!sidebar.isMobile && sidebar.collapsed" class="content-toolbar">
-          <SidebarToggle />
-        </div>
         <RouterView />
       </t-content>
     </t-layout>
@@ -74,22 +73,30 @@ onUnmounted(sidebar.closeMobile)
   font: inherit;
 }
 .app-sidebar {
-  display: flex;
-  flex-direction: column;
   flex-shrink: 0;
-  min-height: 0;
-  border-right: 1px solid var(--td-component-border);
-  background: var(--td-bg-color-container);
-}
-.sidebar-toolbar {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.75rem 1rem;
-  color: var(--td-text-color-placeholder);
+  min-width: 0;
+  overflow: hidden;
+  transition: width 240ms cubic-bezier(0.2, 0, 0, 1);
 }
 .app-sidebar :deep(.workspace-navigation) {
-  flex: 1;
+  box-sizing: border-box;
+  width: 232px;
+  padding-top: 12px;
+  background: var(--td-bg-color-container);
+  border-right: 1px solid var(--td-component-border);
+  transition:
+    transform 240ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 160ms ease;
+}
+.app-sidebar[inert] :deep(.workspace-navigation) {
+  transform: translateX(-100%);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar,
+  .app-sidebar :deep(.workspace-navigation) {
+    transition: none;
+  }
 }
 .app-main {
   min-width: 0;
@@ -97,11 +104,5 @@ onUnmounted(sidebar.closeMobile)
   overflow-y: auto;
   background: var(--td-bg-color-page);
   padding: 0 clamp(1rem, 3vw, 3rem) 3rem;
-}
-.content-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  padding-block: 0.75rem;
 }
 </style>
