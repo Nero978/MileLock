@@ -1,5 +1,6 @@
 export default {
   activity: {
+    settlementUnavailable: 'Settlement amounts could not be verified on-chain.',
     history: 'Delivery and dispute history',
     delivery: 'Delivery description',
     evidence: 'Evidence description',

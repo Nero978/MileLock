@@ -56,6 +56,20 @@ test('two identical submissions stay distinct and a tampered current version nev
   assert.equal(result.entries[1].fields, null)
 })
 
+test('a resubmission with unchanged text has its own digest before the original syncs', () => {
+  const form = { summary: 'Build 1', links: 'https://example.org/build' }
+  const first = prepareActivity('delivery', { ...form, submissionId: 'first' }, milestone)
+  const second = prepareActivity('delivery', { ...form, submissionId: 'second' }, milestone)
+  const original = confirmed(first, 'a')
+  assert.equal(first.digest, '0xba4a03ee520f380775d8c6c939f9db30eb50006ecffcac7dc3d7cff153006d97')
+  assert.notEqual(first.digest, second.digest)
+  assert.equal(activityHistory([original], second.digest).current, undefined)
+  assert.equal(
+    activityHistory([original, confirmed(second, 'b')], second.digest).current.version,
+    2,
+  )
+})
+
 test('opening and appending evidence preserve original links and detect a wrong event', () => {
   const form = { summary: ' proof ', links: 'https://example.org/proof' }
   const first = prepareActivity('evidence', form, reviewed, true)

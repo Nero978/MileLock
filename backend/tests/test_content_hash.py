@@ -56,3 +56,14 @@ class ContentHashTest(unittest.TestCase):
         )
         self.assertTrue(delivery.startswith("0x"))
         self.assertEqual(len(delivery), 66)
+
+    def test_new_delivery_hash_includes_submission_id_without_changing_legacy(self):
+        fields = {"summary": "Build 1", "links": "https://example.org/build"}
+        self.assertEqual(
+            content_hash("delivery", fields),
+            "0x44d9a1ab4f5766fa49a2b6a934aea39ac2e11b3d26a094e1050953e7a61568fb",
+        )
+        self.assertEqual(
+            content_hash("delivery", {**fields, "submissionId": "first"}),
+            "0xba4a03ee520f380775d8c6c939f9db30eb50006ecffcac7dc3d7cff153006d97",
+        )

@@ -12,6 +12,7 @@ export function prepareActivity(kind, form, milestone, open = false) {
   switch (kind) {
     case 'delivery':
       fields = { summary, links, notes: '' }
+      if (form.submissionId) fields.submissionId = form.submissionId
       method = 'submit'
       args = [id, version, contentHash(kind, fields)]
       break

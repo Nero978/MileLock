@@ -29,6 +29,7 @@ const interfaces = {
     'function requestRework(uint256, bytes32)',
     'function approve(uint256, bytes32)',
     'function withdraw()',
+    'event Settled(uint256 indexed milestoneId, uint256 clientShare, uint256 freelancerShare)',
   ],
   ChangeOrderManager: [
     'function proposalCount() view returns (uint256)',
@@ -41,6 +42,7 @@ const interfaces = {
     'function openDispute(uint256, bytes32)',
     'function submitEvidence(uint256, bytes32)',
     'function rule(uint256, uint256)',
+    'event RulingIssued(uint256 indexed milestoneId, uint256 freelancerShare)',
   ],
 }
 
@@ -63,6 +65,44 @@ export function getContracts(addresses, runner) {
     (name) => new Contract(addresses[name], [...interfaces[name], ...errors], runner),
   )
   return { registry, escrow, changes, disputes }
+}
+
+export async function readSettlement(provider, addresses, milestone, { kind, tx }) {
+  if (kind !== 'approval' && kind !== 'ruling') return null
+
+  const { escrow, disputes } = getContracts(addresses, provider)
+  const source = kind === 'ruling' ? disputes : escrow
+  const receipt = await provider.getTransactionReceipt(tx)
+  if (
+    receipt?.status !== 1 ||
+    receipt.hash.toLowerCase() !== tx.toLowerCase() ||
+    receipt.to?.toLowerCase() !== source.target.toLowerCase()
+  )
+    return null
+
+  function findEvent(contract, name) {
+    const topic = contract.interface.getEvent(name).topicHash
+    const events = receipt.logs
+      .filter(
+        (log) =>
+          !log.removed &&
+          log.address.toLowerCase() === contract.target.toLowerCase() &&
+          log.topics[0] === topic,
+      )
+      .map((log) => contract.interface.parseLog(log).args)
+      .filter((args) => args.milestoneId === milestone.id)
+    return events.length === 1 ? events[0] : null
+  }
+
+  const settled = findEvent(escrow, 'Settled')
+  if (!settled || settled.clientShare + settled.freelancerShare !== milestone.amount) return null
+  if (
+    kind === 'ruling'
+      ? findEvent(disputes, 'RulingIssued')?.freelancerShare !== settled.freelancerShare
+      : settled.clientShare !== 0n
+  )
+    return null
+  return { tx, client: settled.clientShare, freelancer: settled.freelancerShare }
 }
 
 export function roleOf(project, address) {

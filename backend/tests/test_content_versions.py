@@ -498,7 +498,11 @@ class ContentVersionTest(unittest.TestCase):
         self.setup_activity()
 
         def deliver(index):
-            fields = {"summary": f"Build {index}", "links": "https://example.org/build"}
+            fields = {
+                "summary": "Build",
+                "links": "https://example.org/build",
+                "submissionId": str(index),
+            }
             digest = content_hash("delivery", fields)
             return self.publish_activity(
                 "freelancer",
@@ -514,6 +518,7 @@ class ContentVersionTest(unittest.TestCase):
         first = deliver(1)
         # A delayed feedback sync must still sort before the second delivery.
         second = deliver(3)
+        self.assertNotEqual(first, second)
         self.publish_activity(
             "client",
             "rework",
@@ -541,8 +546,10 @@ class ContentVersionTest(unittest.TestCase):
             self.assertEqual([r["chain_digest"] for r in rows], [first, first, second, second])
             self.assertEqual(
                 [r["content"]["payload"].get("summary") for r in rows],
-                ["Build 1", "Fix chart", "Build 3", None],
+                ["Build", "Fix chart", "Build", None],
             )
+            self.assertEqual(rows[0]["content"]["payload"]["submissionId"], "1")
+            self.assertEqual(rows[2]["content"]["payload"]["submissionId"], "3")
             self.assertEqual(rows[-1]["freelancer_share"], "100")
 
     def test_append_evidence_and_bind_ruling(self):

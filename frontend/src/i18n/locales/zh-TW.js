@@ -1,5 +1,6 @@
 export default {
   activity: {
+    settlementUnavailable: '暫時無法從鏈上核對結算金額。',
     history: '交付與爭議紀錄',
     delivery: '交付說明',
     evidence: '證據說明',

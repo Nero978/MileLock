@@ -2,7 +2,10 @@
 import { formatEther } from 'ethers'
 import { explorer } from '@/contracts/milelock.js'
 import { useI18n } from 'vue-i18n'
-defineProps({ entries: { type: Array, required: true } })
+defineProps({
+  entries: { type: Array, required: true },
+  settlement: { type: Object, default: null },
+})
 const { t } = useI18n()
 function safeLink(link) {
   try {
@@ -44,9 +47,12 @@ function safeLink(link) {
       >
       <p v-if="entry.fields?.notes">{{ entry.fields.notes }}</p>
       <code v-if="entry.digest">{{ entry.digest }}</code>
-      <p v-if="entry.client != null" class="numeric">
-        {{ t('work.roles.client') }} {{ formatEther(entry.client) }} ETH ·
-        {{ t('work.roles.freelancer') }} {{ formatEther(entry.freelancer) }} ETH
+      <p v-if="settlement?.tx === entry.tx" class="numeric">
+        {{ t('work.roles.client') }} {{ formatEther(settlement.client) }} ETH ·
+        {{ t('work.roles.freelancer') }} {{ formatEther(settlement.freelancer) }} ETH
+      </p>
+      <p v-else-if="entry.kind === 'approval' || entry.kind === 'ruling'">
+        {{ t('activity.settlementUnavailable') }}
       </p>
     </article>
   </section>

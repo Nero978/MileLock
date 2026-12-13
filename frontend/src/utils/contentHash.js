@@ -19,12 +19,16 @@ export function normalizeField(value) {
 export function canonicalValues(kind, payload = {}) {
   const fields = CONTENT_KINDS[kind]
   if (!fields) throw new Error(`Unsupported content kind: ${kind}`)
-  return [kind, ...fields.map((name) => normalizeField(payload[name]))]
+  const values = [kind, ...fields.map((name) => normalizeField(payload[name]))]
+  const submissionId = kind === 'delivery' ? normalizeField(payload.submissionId) : ''
+  if (submissionId) values.push(submissionId)
+  return values
 }
 
 export function contentHash(kind, payload = {}) {
   const values = canonicalValues(kind, payload)
-  if (!values.slice(1).some(Boolean)) throw new Error('Content payload is empty')
+  if (!values.slice(1, CONTENT_KINDS[kind].length + 1).some(Boolean))
+    throw new Error('Content payload is empty')
   const types = values.map(() => 'string')
   return keccak256(AbiCoder.defaultAbiCoder().encode(types, values))
 }

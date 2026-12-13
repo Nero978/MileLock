@@ -23,7 +23,7 @@ from app.schemas.content import (
     ContentVersion,
 )
 from app.utils.chain import assert_successful_receipt, fetch_receipt, require_participant
-from app.utils.content_hash import content_hash, require_nonempty_hash_input
+from app.utils.content_hash import canonical_fields, content_hash, require_nonempty_hash_input
 from app.utils.jwt_session import SessionClaims
 
 
@@ -45,12 +45,6 @@ def wallet_for(claims: SessionClaims) -> str:
     if not address:
         raise HTTPException(status_code=401, detail="Authentication required")
     return to_checksum_address(address)
-
-
-def serialize_payload(kind: str, fields: dict) -> dict[str, str]:
-    from app.utils.content_hash import CONTENT_KINDS, normalize_field
-
-    return {name: normalize_field(fields.get(name, "")) for name in CONTENT_KINDS[kind]}
 
 
 def row_version(row) -> ContentVersion:
@@ -99,7 +93,7 @@ def create_draft(claims: SessionClaims, payload: ContentDraftRequest) -> Content
         raise HTTPException(status_code=400, detail="Unexpected chain id")
     wallet = wallet_for(claims)
     contract = to_checksum_address(payload.contract_address)
-    fields = serialize_payload(payload.kind, payload.fields)
+    fields = canonical_fields(payload.kind, payload.fields)
     digest = content_hash(payload.kind, fields)
     require_nonempty_hash_input(payload.kind, fields)
     now = int(time.time())
@@ -343,7 +337,7 @@ def list_versions(
 
 def update_draft(claims: SessionClaims, version_id: int, payload: ContentPayload) -> ContentVersion:
     wallet = wallet_for(claims)
-    fields = serialize_payload(payload.kind, payload.fields)
+    fields = canonical_fields(payload.kind, payload.fields)
     digest = content_hash(payload.kind, fields)
     require_nonempty_hash_input(payload.kind, fields)
     with db_connection() as connection:

@@ -1,5 +1,6 @@
 export default {
   activity: {
+    settlementUnavailable: '暂时无法从链上核对结算金额。',
     history: '交付与争议记录',
     delivery: '交付说明',
     evidence: '证据说明',

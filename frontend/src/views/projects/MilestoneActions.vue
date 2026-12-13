@@ -1,5 +1,5 @@
 <script setup>
-import { ZeroHash, formatEther } from 'ethers'
+import { BrowserProvider, ZeroHash, formatEther } from 'ethers'
 import { computed, reactive, shallowRef, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -10,7 +10,7 @@ import { listActivity, listTerms } from '@/api/content.js'
 import { resolveTerms } from '@/utils/terms.js'
 import { useDapp } from '@/composables/useDapp.js'
 import TermDetails from './TermDetails.vue'
-import { chainId, states } from '@/contracts/milelock.js'
+import { chainId, readSettlement, states } from '@/contracts/milelock.js'
 
 const props = defineProps({
   tab: { type: String, required: true },
@@ -23,9 +23,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['execute', 'save-terms', 'save-activity'])
 const { t } = useI18n({ useScope: 'global' })
-const { deployment, account } = useDapp()
+const { deployment, account, wallet } = useDapp()
 const originals = shallowRef([])
 const activity = shallowRef([])
+const settlement = shallowRef(null)
 const history = computed(() => activityHistory(activity.value, props.milestone.deliveryHash))
 const activityFailed = ref(false)
 const loading = ref(false)
@@ -33,22 +34,23 @@ const failed = ref(false)
 const records = computed(() => resolveTerms(props.milestone, originals.value))
 watch(
   [() => props.milestone, () => props.enabled, () => props.role, account, deployment],
-  async ([milestone, enabled, role], _, onCleanup) => {
+  async ([milestone, enabled, role, , manifest], _, onCleanup) => {
     let stale = false
     onCleanup(() => {
       stale = true
     })
     originals.value = []
     activity.value = []
+    settlement.value = null
     activityFailed.value = false
     failed.value = false
     loading.value = false
-    if (!enabled || role === 'viewer' || !deployment.value) return
+    if (!enabled || role === 'viewer' || !manifest) return
     loading.value = true
     try {
       const params = {
         chain_id: Number(chainId),
-        registry: deployment.value.contracts.ProjectRegistry,
+        registry: manifest.contracts.ProjectRegistry,
         project_id: String(milestone.projectId),
         milestone_id: String(milestone.id),
       }
@@ -58,6 +60,21 @@ watch(
       else failed.value = true
       if (actions.status === 'fulfilled') activity.value = actions.value
       else activityFailed.value = true
+      if (Number(milestone.state) === states.settled) {
+        const finalAction = history.value.entries.findLast(({ kind }) =>
+          ['approval', 'ruling'].includes(kind),
+        )
+        if (finalAction) {
+          const provider = new BrowserProvider(wallet, Number(chainId))
+          const result = await readSettlement(
+            provider,
+            manifest.contracts,
+            milestone,
+            finalAction,
+          ).catch(() => null)
+          if (!stale) settlement.value = result
+        }
+      }
     } finally {
       if (!stale) loading.value = false
     }
@@ -154,7 +171,7 @@ function publish(kind, form, { validateResult }) {
 
     <template v-if="tab !== 'changes' && !loading && enabled && role !== 'viewer'">
       <t-alert v-if="activityFailed" theme="warning" :message="t('activity.unavailable')" />
-      <ActivityHistory v-else :entries="history.entries" />
+      <ActivityHistory v-else :entries="history.entries" :settlement="settlement" />
     </template>
     <template v-if="tab === 'milestones' && enabled && accepted">
       <div v-if="role === 'client' && state === states.open" class="workspace-actions">

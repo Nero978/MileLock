@@ -445,7 +445,8 @@ function confirmCreate() {
 
 function saveActivity(kind, form, milestone, open) {
   try {
-    const activity = prepareActivity(kind, form, milestone, open)
+    const payload = kind === 'delivery' ? { ...form, submissionId: crypto.randomUUID() } : form
+    const activity = prepareActivity(kind, payload, milestone, open)
     return execute(null, { activity, projectId: milestone.projectId, milestone })
   } catch (error) {
     if (error instanceof WorkspaceInputError) MessagePlugin.warning(t(error.message))
