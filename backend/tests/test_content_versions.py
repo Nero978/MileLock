@@ -26,6 +26,21 @@ FIELDS = {
 }
 
 
+def delegated(tx, *, mode=bytes(32), copies=1, value=0):
+    from eth_abi import encode
+
+    execution = bytes.fromhex(tx["to"][2:]) + value.to_bytes(32) + bytes.fromhex(tx["input"][2:])
+    return {
+        "type": "0x2",
+        "to": "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3",
+        "input": "0xcef6d209"
+        + encode(
+            ["bytes[]", "bytes32[]", "bytes[]"],
+            [[b"context"] * copies, [mode] * copies, [execution] * copies],
+        ).hex(),
+    }
+
+
 class ContentVersionTest(unittest.TestCase):
     def setUp(self):
         if os.getenv("MILELOCK_TEST_MYSQL") == "1":
@@ -320,6 +335,12 @@ class ContentVersionTest(unittest.TestCase):
                 self.assertEqual(result.json()["id"], draft["id"])
 
     def test_terms_check_calldata_and_limit_shared_reads_to_participants(self):
+        self.check_terms_binding(False)
+
+    def test_delegated_terms_check_calldata_and_limit_shared_reads_to_participants(self):
+        self.check_terms_binding(True)
+
+    def check_terms_binding(self, delegate):
         from eth_abi import encode
         from eth_utils import keccak
 
@@ -370,6 +391,9 @@ class ContentVersionTest(unittest.TestCase):
                     [project_id, 2**100, 2000000000, digest],
                 ).hex()
             )
+            if delegate:
+                tx.update(delegated({**tx, "to": CONTRACT}))
+                self.receipt["to"] = tx["to"]
             result = self.api.post(url, json=request, headers=self.auth(token))
             self.assertEqual(result.status_code, expected, result.text)
         retry = self.api.post(url, json=request, headers=self.auth(token))
@@ -394,7 +418,10 @@ class ContentVersionTest(unittest.TestCase):
     def test_forwarded_change_requires_author_approval(self):
         self.check_change(True)
 
-    def check_change(self, wrapped):
+    def test_delegated_change(self):
+        self.check_change(True, delegate=True)
+
+    def check_change(self, wrapped, delegate=False):
         from eth_abi import encode
         from eth_utils import keccak
 
@@ -472,8 +499,11 @@ class ContentVersionTest(unittest.TestCase):
 
         self.enterContext(patch("app.routes.content.terms.rpc_call", side_effect=rpc))
         if wrapped:
-            tx.update(to=self.wallet.address, type="0x4", input="0x1234")
-            self.receipt["to"] = self.wallet.address
+            if delegate:
+                tx.update(delegated(tx))
+            else:
+                tx.update(to=self.wallet.address, type="0x4", input="0x1234")
+            self.receipt["to"] = tx["to"]
             self.receipt["logs"].append(
                 {
                     "address": manager,
@@ -590,6 +620,8 @@ class ContentVersionTest(unittest.TestCase):
             if event.startswith("EvidenceSubmitted"):
                 topics.append(f"0x{int(self.roles[role], 16):064x}")
             self.receipt["logs"].append({"address": owner, "topics": topics, "data": data})
+        if getattr(self, "delegate", False):
+            envelope = delegated(self.rpc.return_value)
         if envelope:
             self.rpc.return_value.update(envelope)
             self.receipt["to"] = envelope["to"]
@@ -602,6 +634,13 @@ class ContentVersionTest(unittest.TestCase):
         return draft["content_hash"]
 
     def test_delivery_rework_resubmission_and_approval(self):
+        self.check_delivery_rework_resubmission_and_approval(False)
+
+    def test_delegated_delivery_rework_resubmission_and_approval(self):
+        self.check_delivery_rework_resubmission_and_approval(True)
+
+    def check_delivery_rework_resubmission_and_approval(self, delegate):
+        self.delegate = delegate
         self.setup_activity()
 
         def deliver(index):
@@ -660,6 +699,13 @@ class ContentVersionTest(unittest.TestCase):
             self.assertEqual(rows[-1]["freelancer_share"], "100")
 
     def test_append_evidence_and_bind_ruling(self):
+        self.check_append_evidence_and_bind_ruling(False)
+
+    def test_delegated_append_evidence_and_bind_ruling(self):
+        self.check_append_evidence_and_bind_ruling(True)
+
+    def check_append_evidence_and_bind_ruling(self, delegate):
+        self.delegate = delegate
         self.setup_activity()
         for i, (actor, method) in enumerate(
             [("client", "openDispute"), ("freelancer", "submitEvidence")]
@@ -703,6 +749,33 @@ class ContentVersionTest(unittest.TestCase):
         )
         self.assertEqual(rows[-1]["content"]["tx_hash"], self.tx_hash)
         self.assertEqual((rows[-1]["client_share"], rows[-1]["freelancer_share"]), ("25", "75"))
+
+    def test_invalid_delegated_delivery(self):
+        self.setup_activity()
+        fields = {"summary": "Build"}
+        digest = content_hash("delivery", fields)
+        call = {"to": self.escrow, "input": f"0x3dea8537{7:064x}{2:064x}{digest[2:]}"}
+        for envelope in (
+            delegated({**call, "input": "0xdeadbeef"}),
+            {**delegated(call), "to": self.other.address},
+            delegated(call, copies=2),
+            delegated(call, value=1),
+            delegated(call, mode=bytes([1]) + bytes(31)),
+            delegated({**call, "to": self.disputes}),
+            {**delegated(call), "input": "0xcef6d209deadbeef"},
+        ):
+            self.publish_activity(
+                "freelancer",
+                "delivery",
+                fields,
+                1,
+                "submit",
+                ["uint64", "bytes32"],
+                [2, bytes.fromhex(digest[2:])],
+                [(self.escrow, "Delivered(uint256,bytes32)", digest)],
+                409,
+                envelope=envelope,
+            )
 
     def test_executor_ruling_requires_matching_trusted_events(self):
         self.setup_activity()
