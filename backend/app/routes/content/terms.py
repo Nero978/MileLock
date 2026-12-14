@@ -5,6 +5,7 @@ from eth_abi.exceptions import DecodingError
 from eth_utils import keccak, to_checksum_address
 from fastapi import HTTPException
 
+from app.routes.content.delegation import resolve_call
 from app.utils.chain import require_participant, rpc_call
 
 
@@ -54,11 +55,9 @@ def verify_terms(row, request, receipt, wallet, settings):
     check(int(tx.get("chainId", "0x0"), 16) == settings.chain_id)
     wrapped = target != contract.lower()
     digest = bytes.fromhex(row["content_hash"][2:])
-    if wrapped:
-        check(tx.get("type") == "0x4")
-    else:
+    calldata = resolve_call(tx, contract, settings.chain_id)
+    if calldata is not None:
         method = "propose" if change else "addMilestone"
-        calldata = tx.get("input", "")
         check(calldata.startswith(selector(method + "(uint256,uint256,uint64,bytes32)")))
         check(len(calldata) == 266)
         try:
@@ -104,7 +103,7 @@ def verify_terms(row, request, receipt, wallet, settings):
                 ]
                 and int(approval["data"], 16) == 1
             )
-        else:
+        if calldata is not None:
             check(milestone == subject)
         values = read(
             contract,
@@ -113,7 +112,7 @@ def verify_terms(row, request, receipt, wallet, settings):
             ["uint256", "uint256", "uint64", "uint64", "bytes32", "bool", "bool", "bool"],
             settings,
         )
-        if wrapped:
+        if calldata is None:
             amount, due = values[1], values[3]
         base = values[2]
         check(values[:5] == (milestone, amount, base, due, digest))
@@ -127,7 +126,7 @@ def verify_terms(row, request, receipt, wallet, settings):
         check(terms[0] == project_id)
     else:
         check(int(log["data"], 16) == 1)
-        if wrapped:
+        if calldata is None:
             # Fail closed if the node lacks historical state or a later change
             # in this same block has already overwritten the initial terms.
             check(bool(receipt.get("blockNumber")))

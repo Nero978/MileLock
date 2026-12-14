@@ -4,6 +4,7 @@ from eth_abi import decode, encode
 from eth_utils import keccak, to_checksum_address
 from fastapi import HTTPException
 
+from app.routes.content.delegation import resolve_call
 from app.routes.content.terms import read, selector
 from app.utils.chain import require_participant, rpc_call
 
@@ -55,13 +56,13 @@ def verify_activity(row, request, receipt, wallet, fields, settings):
     check(target and target == (receipt.get("to") or "").lower())
     # A type-4 wallet can route rule() through an executor. Only the registered
     # arbitrator can trigger RulingIssued, and resolve emits the matching Settled.
-    wrapped = kind == "ruling" and target != contract.lower() and tx.get("type") == "0x4"
-    check(wrapped or target == contract.lower())
+    calldata = resolve_call(tx, contract, settings.chain_id)
+    check(calldata is not None or kind == "ruling")
 
     def call(method, types, values):
         signature = method + "(uint256," + ",".join(types) + ")"
         expected = selector(signature) + encode(["uint256", *types], [mid, *values]).hex()
-        return tx["input"].lower() == expected
+        return calldata == expected
 
     def event(owner, signature, participant=False):
         topics = ["0x" + keccak(text=signature).hex(), f"0x{mid:064x}"]
@@ -110,7 +111,7 @@ def verify_activity(row, request, receipt, wallet, fields, settings):
         check(client + freelancer == terms[1])
         if kind == "ruling":
             check(fields["share"] == str(freelancer))
-            if not wrapped:
+            if calldata is not None:
                 check(call("rule", ["uint256"], [freelancer]))
             check(event(contract, "RulingIssued(uint256,uint256)") == f"0x{freelancer:064x}")
             digest = None
