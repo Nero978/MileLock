@@ -25,7 +25,7 @@
     "tdesign-icons-vue-next": "^0.4.12",
     "tdesign-vue-next": "^1.18.0",
     "vue": "^3.5.0",
-    "vue-i18n": "^11.4.29",
+    "vue-i18n": "^11.5.2",
     "vue-router": "^5.6.1"
   },
   "devDependencies": {
