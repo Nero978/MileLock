@@ -633,7 +633,7 @@ wheels = [
 
 [[package]]
 name = "fastapi"
-version = "0.168.0"
+version = "0.170.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
@@ -644,9 +644,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/55/bd/f8baf322449c82a5482d7a14255fead0ce1f8466e7c609f905270c8a3f2c/fastapi-0.168.0.tar.gz", hash = "sha256:7f7f382445916c61eea70106ba4929099f661c17caf63f4e1d05e8013ec4e78d", size = 565019, upload-time = "2026-12-11T22:46:17.484Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a4/15/095901a85766cb2ea965ac18739ebe09949e3daaee9c37245f0da88e0611/fastapi-0.170.5.tar.gz", hash = "sha256:56be5afd3ba7e95434e310d590d3478247d17266815142535082f4f81171a83f", size = 584339, upload-time = "2026-12-30T10:19:00.118Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cb/0a/9fed16b3e438813648fab616ec85298f2b2293c6dc2fd489a3d31c7186b4/fastapi-0.168.0-py3-none-any.whl", hash = "sha256:9f16e57ab409c564c4e344bc40630150a37777f68166e83cac170ec23617bc98", size = 162023, upload-time = "2026-12-11T22:46:15.92Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/16/275779cc40f1e2c61dd31ac1858ec1828a6c28bece30e70dac5eef4b84bb/fastapi-0.170.5-py3-none-any.whl", hash = "sha256:4db712b65eb88f1017ae91b7ad5d8dc96f8edca97ba57464a721fb18694ca468", size = 170924, upload-time = "2026-12-30T10:18:58.524Z" },
 ]
 
 [[package]]
@@ -869,7 +869,7 @@ requires-dist = [
     { name = "eth-account", specifier = ">=0.13,<1" },
     { name = "eth-keys", specifier = ">=0.7,<1" },
     { name = "eth-utils", specifier = ">=5,<7" },
-    { name = "fastapi", specifier = ">=0.115,<1" },
+    { name = "fastapi", specifier = ">=0.170.5,<1" },
     { name = "pydantic-settings", specifier = ">=2,<3" },
     { name = "pyjwt", specifier = ">=2.10,<3" },
     { name = "pymysql", extras = ["rsa"], specifier = ">=1.2.4,<2" },
